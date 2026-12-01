@@ -18,8 +18,14 @@
   }
 
   load(data, template) {
+   this.page.classList.remove('dark-paper');
    if (data && data.html) {
     this.page.innerHTML = data.html;
+   } else if (template === 'newsletter') {
+    this.page.innerHTML = `<div style="height:170px;border-radius:16px;background:radial-gradient(circle at 22% 35%, #67b6f5 0%, #3d8de0 48%, #82c4f8 49%, #82c4f8 72%, #b9ddf9 73%);margin-bottom:22px;display:flex;align-items:flex-end;padding:20px;color:#0f172a"><div><small style="opacity:.75;font-weight:700">2026년 12월 · 호</small></div></div><h1>뉴스레터 제목</h1><p style="font-size:14pt;color:#475569;margin-bottom:18px">뉴스레터 부제를 입력하세요</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:18px"><div><h2>이번 호 주요 소식</h2><p>핵심 소식과 주요 일정을 독자 눈높이에 맞춰 깔끔하게 전달합니다.</p></div><div><h2>편집자 노트</h2><p>새로운 프로젝트 성과와 다음 마일스톤 안내를 요약해 적어보세요.</p></div></div>`;
+   } else if (template === 'dark') {
+    this.page.classList.add('dark-paper');
+    this.page.innerHTML = `<h1>제목 없음</h1><p>어두운 캔버스 위에서 집중력 있게 글을 작성해 보세요.</p>`;
    } else if (template === 'report') {
     this.page.innerHTML = `<h1>업무 보고서</h1><p style="color:#6b7280">작성일: ${new Date().toISOString().slice(0, 10)} · 작성자: 홍길동</p><h2>1. 개요</h2><p>이번 분기 핵심 목표와 추진 배경을 간결하게 정리합니다.</p><h2>2. 주요 진행 내용</h2><ul><li>핵심 기능 설계 및 구현 완료</li><li>성능 최적화 및 품질 검증 진행</li></ul><h2>3. 다음 단계</h2><table><tr><th>항목</th><th>담당</th><th>일정</th></tr><tr><td>최종 점검</td><td>개발팀</td><td>이번 주 금요일</td></tr><tr><td>배포 및 안내</td><td>운영팀</td><td>다음 주 월요일</td></tr></table>`;
    } else if (template === 'minutes') {
@@ -173,7 +179,7 @@
    this.history = [];
    this.future = [];
    this.zoom = 100;
-   this.mount.innerHTML = `<div class="graphs-wrap"><div class="graphs-grid-wrap"><table class="graphs-table"></table></div><div class="graphs-chart" hidden></div><div class="graphs-tabs"></div></div>`;
+   this.mount.innerHTML = `<div class="graphs-wrap"><div class="graphs-tabs"></div><div class="graphs-grid-wrap"><table class="graphs-table"></table></div><div class="graphs-chart" hidden></div></div>`;
    this.table = this.mount.querySelector('.graphs-table');
    this.tabsEl = this.mount.querySelector('.graphs-tabs');
    this.chartEl = this.mount.querySelector('.graphs-chart');
@@ -234,14 +240,14 @@
     this.activeSheet = data.active || 0;
    } else if (template === 'budget') {
     this.sheets = [{
-     name: '월간 예산',
+     name: '예산',
      cells: {
-      A1: { v: '항목', b: true, bg: '#edf4f0' }, B1: { v: '구분', b: true, bg: '#edf4f0' }, C1: { v: '예산', b: true, bg: '#edf4f0' }, D1: { v: '지출', b: true, bg: '#edf4f0' }, E1: { v: '잔액', b: true, bg: '#edf4f0' },
-      A2: { v: '주거 · 관리비' }, B2: { v: '고정' }, C2: { v: '850000', fmt: 'currency' }, D2: { v: '850000', fmt: 'currency' }, E2: { v: '=C2-D2', fmt: 'currency' },
-      A3: { v: '식비 · 생활' }, B3: { v: '변동' }, C3: { v: '600000', fmt: 'currency' }, D3: { v: '465000', fmt: 'currency' }, E3: { v: '=C3-D3', fmt: 'currency' },
-      A4: { v: '교통 · 통신' }, B4: { v: '고정' }, C4: { v: '180000', fmt: 'currency' }, D4: { v: '162000', fmt: 'currency' }, E4: { v: '=C4-D4', fmt: 'currency' },
-      A5: { v: '여가 · 구독' }, B5: { v: '변동' }, C5: { v: '200000', fmt: 'currency' }, D5: { v: '124000', fmt: 'currency' }, E5: { v: '=C5-D5', fmt: 'currency' },
-      A6: { v: '합계', b: true, bg: '#f4f6f9' }, B6: { v: '', bg: '#f4f6f9' }, C6: { v: '=SUM(C2:C5)', b: true, fmt: 'currency', bg: '#f4f6f9' }, D6: { v: '=SUM(D2:D5)', b: true, fmt: 'currency', bg: '#f4f6f9' }, E6: { v: '=SUM(E2:E5)', b: true, fmt: 'currency', bg: '#f4f6f9' }
+      A1: { v: '문서 제목 — 월간 예산', b: true, bg: '#7cb342', color: '#ffffff' }, B1: { v: '수입', b: true, bg: '#8bc34a', color: '#ffffff' }, C1: { v: '지출', b: true, bg: '#9ccc65', color: '#ffffff' }, D1: { v: '순이익', b: true, bg: '#aed581', color: '#1b2029' }, E1: { v: '비고', b: true, bg: '#c5e1a5', color: '#1b2029' },
+      A2: { v: '1월' }, B2: { v: '850000', fmt: 'currency' }, C2: { v: '420000', fmt: 'currency' }, D2: { v: '=B2-C2', fmt: 'currency' }, E2: { v: '정상' },
+      A3: { v: '2월' }, B3: { v: '920000', fmt: 'currency' }, C3: { v: '465000', fmt: 'currency' }, D3: { v: '=B3-C3', fmt: 'currency' }, E3: { v: '절감' },
+      A4: { v: '3월' }, B4: { v: '980000', fmt: 'currency' }, C4: { v: '410000', fmt: 'currency' }, D4: { v: '=B4-C4', fmt: 'currency' }, E4: { v: '초과 달성' },
+      A5: { v: '4월' }, B5: { v: '1050000', fmt: 'currency' }, C5: { v: '495000', fmt: 'currency' }, D5: { v: '=B5-C5', fmt: 'currency' }, E5: { v: '안정' },
+      A6: { v: '합계', b: true, bg: '#eef5e6' }, B6: { v: '=SUM(B2:B5)', b: true, fmt: 'currency', bg: '#eef5e6' }, C6: { v: '=SUM(C2:C5)', b: true, fmt: 'currency', bg: '#eef5e6' }, D6: { v: '=SUM(D2:D5)', b: true, fmt: 'currency', bg: '#eef5e6' }, E6: { v: '', bg: '#eef5e6' }
      }
     }];
     this.activeSheet = 0;
@@ -377,8 +383,18 @@
    }
    html += '</tbody>';
    this.table.innerHTML = html;
-   this.tabsEl.innerHTML = this.sheets.map((s, i) => `<button class="sheet-tab ${i === this.activeSheet ? 'active' : ''}" data-sheet="${i}">${esc(s.name)}</button>`).join('') + `<button class="sheet-add" data-add-sheet="1" title="시트 추가">＋</button>`;
+   this.tabsEl.innerHTML = `<button class="sheet-add" data-add-sheet="1" title="시트 추가">＋</button>` + this.sheets.map((s, i) => `<button class="sheet-tab ${i === this.activeSheet ? 'active' : ''}" data-sheet="${i}">${esc(s.name)}</button>`).join('');
    this.setZoom(this.zoom);
+  }
+
+  renameSheet(newName) {
+   if (!this.sheet) return;
+   const clean = String(newName || '').trim();
+   if (clean && clean !== this.sheet.name) {
+    this.sheet.name = clean;
+    this.renderAll();
+    this.notify(true);
+   }
   }
 
   getCellTd(r, c) { return this.table.querySelector(`td[data-r="${r}"][data-c="${c}"]`); }
@@ -609,13 +625,14 @@
     this.active = data.active || 0;
    } else if (template === 'pitch') {
     this.slides = [
-     { id: 's-1', bg: '#f6f8fc', transition: 'fade', duration: 0.5, notes: '오프닝 인사 및 주제 소개', items: [
-      { id: 'e-1', type: 'text', x: 8, y: 26, w: 84, h: 20, text: '새로운 가능성', size: 46, bold: true, color: '#1d2430', align: 'left' },
-      { id: 'e-2', type: 'text', x: 8, y: 50, w: 72, h: 16, text: '프로젝트 제안 · 워크스페이스 팀', size: 22, bold: false, color: '#647084', align: 'left' }
+     { id: 's-1', bg: '#f2f3f5', transition: 'fade', duration: 0.5, notes: '오프닝 인사 및 주제 소개', items: [
+      { id: 'e-1', type: 'text', x: 8, y: 28, w: 84, h: 18, text: '프레젠테이션 제목', size: 44, bold: true, color: '#1b2029', align: 'left' },
+      { id: 'e-2', type: 'text', x: 8, y: 49, w: 72, h: 12, text: '프레젠테이션 부제', size: 22, bold: false, color: '#46505e', align: 'left' },
+      { id: 'e-date', type: 'text', x: 8, y: 78, w: 50, h: 10, text: '저자 및 날짜', size: 15, bold: false, color: '#6b7380', align: 'left' }
      ] },
-     { id: 's-2', bg: '#ffffff', transition: 'push', duration: 0.5, notes: '핵심 문제와 해결 방향 설명', items: [
+     { id: 's-2', bg: '#ffffff', transition: 'push', duration: 0.5, notes: '핵심 목표 설명', items: [
       { id: 'e-3', type: 'text', x: 8, y: 12, w: 84, h: 14, text: '핵심 목표', size: 34, bold: true, color: '#1d2430', align: 'left' },
-      { id: 'e-4', type: 'text', x: 8, y: 32, w: 84, h: 48, text: '• 더 빠른 실행과 가벼운 리소스\n• 직관적인 편집 경험\n• 일관된 모던 글래스 디자인', size: 24, bold: false, color: '#333d4b', align: 'left' }
+      { id: 'e-4', type: 'text', x: 8, y: 32, w: 84, h: 48, text: '• 더 빠른 실행과 가벼운 리소스\n• 직관적인 편집 경험\n• 일관된 리퀴드 글래스 디자인', size: 24, bold: false, color: '#333d4b', align: 'left' }
      ] }
     ];
     this.active = 0;
@@ -645,12 +662,21 @@
      ] }
     ];
     this.active = 0;
+   } else if (template === 'dark') {
+    this.slides = [{
+     id: 's-1', bg: '#121620', transition: 'fade', duration: 0.5, notes: '',
+     items: [
+      { id: 'e-1', type: 'text', x: 10, y: 30, w: 80, h: 18, text: '프레젠테이션 제목', size: 44, bold: true, color: '#f8fafc', align: 'center' },
+      { id: 'e-2', type: 'text', x: 15, y: 52, w: 70, h: 14, text: '다크 에디션 테마', size: 20, bold: false, color: '#94a3b8', align: 'center' }
+     ]
+    }];
+    this.active = 0;
    } else {
     this.slides = [{
-     id: 's-1', bg: '#ffffff', transition: 'fade', duration: 0.5, notes: '',
+     id: 's-1', bg: '#f2f3f5', transition: 'fade', duration: 0.5, notes: '',
      items: [
-      { id: 'e-1', type: 'text', x: 10, y: 30, w: 80, h: 18, text: '제목을 입력하세요', size: 42, bold: true, color: '#1d2430', align: 'center' },
-      { id: 'e-2', type: 'text', x: 15, y: 52, w: 70, h: 14, text: '부제목을 입력하세요', size: 20, bold: false, color: '#6f7989', align: 'center' }
+      { id: 'e-1', type: 'text', x: 10, y: 30, w: 80, h: 18, text: '프레젠테이션 제목', size: 42, bold: true, color: '#1d2430', align: 'center' },
+      { id: 'e-2', type: 'text', x: 15, y: 52, w: 70, h: 14, text: '프레젠테이션 부제', size: 20, bold: false, color: '#6f7989', align: 'center' }
      ]
     }];
     this.active = 0;

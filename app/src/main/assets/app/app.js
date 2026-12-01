@@ -41,6 +41,7 @@
   if (msg.event) {
    if (msg.event === 'openArg' && msg.data?.path) openFile(msg.data.path);
    if (msg.event === 'templateArg') openNew(msg.data?.template || 'blank');
+   if (msg.event === 'openPicker') openFile(null);
    return;
   }
   const task = pending.get(msg.id);
@@ -64,8 +65,22 @@
 
  function updateHeader() {
   $('document-title').textContent = editor ? docTitle : '';
+  if ($('ed-doc-title')) $('ed-doc-title').textContent = editor ? docTitle : '무제';
   $('save-state').textContent = !editor ? '' : docModified ? '수정됨' : docImported ? '가져온 문서' : docPath ? '저장됨' : '';
+  if ($('zoom-pill')) $('zoom-pill').textContent = (editor?.zoom || 100) + '% ⌄';
   call('setTitle', { title: editor ? docTitle : '', modified: docModified }).catch(() => {});
+ }
+
+ function templatePreviewHtml(id) {
+  if (id === 'blank') return '<div class="paper-blank"></div>';
+  if (id === 'dark') return '<div class="paper-dark"><span>제목</span></div>';
+  if (id === 'newsletter') return '<div class="paper-newsletter"><div class="pn-arcs"></div><div class="pn-lines"></div></div>';
+  if (id === 'budget') return '<div class="paper-budget"><div class="pb-head">문서 제목</div><div class="pb-bars"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="pb-tbl"></div></div>';
+  if (id === 'schedule' || id === 'sales') return '<div class="paper-cells"></div>';
+  if (id === 'pitch') return '<div class="paper-slide-title"><strong>프레젠테이션 제목</strong><small>프레젠테이션 부제</small></div>';
+  if (id === 'launch') return '<div class="paper-slide" style="background:#161b26"><strong style="color:#f8fafc">제품 런칭</strong><small style="color:#94a3b8">Launch Deck</small></div>';
+  if (id === 'weekly') return '<div class="paper-slide"><strong>주간 성과 보고</strong><small>핵심 지표 요약</small></div>';
+  return '<div class="paper-lines"></div>';
  }
 
  function renderStart(section = startSection) {
@@ -78,48 +93,71 @@
   document.querySelectorAll('[data-start]').forEach(b => b.classList.toggle('selected', b.dataset.start === section));
   let html = '';
   const kind = info.kind;
-  const app = APPS[kind] || APPS.workspace;
   const q = startQuery.trim().toLowerCase();
   const filteredRecent = (info.recent || []).filter(it => !q || (it.name || '').toLowerCase().includes(q) || (it.path || '').toLowerCase().includes(q));
   if (info.recovery && kind !== 'workspace') {
    html += `<div class="recovery-banner"><span>저장되지 않은 작업의 복구 사본이 있습니다.</span><button data-action="recover">다시 열기</button></div>`;
   }
+
+  const catalog = [
+   { id: 'blank', kind: kind === 'workspace' ? 'typing' : kind, cat: 'basic', name: '빈 페이지', sub: '깔끔한 기본 문서', selected: true },
+   { id: 'newsletter', kind: 'typing', cat: 'business', name: '그라데이션 뉴스레터', sub: '다채로운 색상 에디션' },
+   { id: 'dark', kind: kind === 'present' ? 'present' : 'typing', cat: 'basic', name: '검은색 빈 페이지', sub: '고대비 다크 에디션' },
+   { id: 'budget', kind: 'graphs', cat: 'finance', name: '월간 예산 시트', sub: '수입 · 지출 · 막대 그래프', selected: kind === 'graphs' },
+   { id: 'report', kind: 'typing', cat: 'business', name: '업무 보고서', sub: '개요 · 진행 내용 · 일정 표' },
+   { id: 'minutes', kind: 'typing', cat: 'business', name: '회의록', sub: '안건 · 결정 사항 · 액션' },
+   { id: 'schedule', kind: 'graphs', cat: 'business', name: '주간 일정표', sub: '담당자 · 진행률 추적' },
+   { id: 'sales', kind: 'graphs', cat: 'finance', name: '매출 · 손익 분석', sub: '분기 합계 · 평균 계산' },
+   { id: 'pitch', kind: 'present', cat: 'basic', name: '프레젠테이션 제목', sub: '포스터 · 깔끔한 타이틀' },
+   { id: 'launch', kind: 'present', cat: 'business', name: '제품 런칭 덱', sub: '다크 키노트 테마' }
+  ];
+
+  const suiteTabsHtml = `<div class="suite-strip">
+   <button class="suite-pill${kind === 'workspace' ? ' active' : ''}" data-launch="workspace"><img src="assets/workspace.png" alt=""><span>전체</span></button>
+   <button class="suite-pill${kind === 'typing' ? ' active' : ''}" data-launch="typing"><img src="assets/typing.png" alt=""><span>타이핑</span></button>
+   <button class="suite-pill${kind === 'graphs' ? ' active' : ''}" data-launch="graphs"><img src="assets/graphs.png" alt=""><span>그래프즈</span></button>
+   <button class="suite-pill${kind === 'present' ? ' active' : ''}" data-launch="present"><img src="assets/present.png" alt=""><span>프레젠트</span></button>
+  </div>`;
+
   if (q) {
-   html += `<h2>"${esc(startQuery.trim())}" 검색 결과</h2><p class="subtitle">최근 문서 ${filteredRecent.length}건</p>` + recentList(filteredRecent);
+   const matchedTmpl = catalog.filter(t => t.name.toLowerCase().includes(q) || t.sub.toLowerCase().includes(q));
+   html += `<h2>"${esc(startQuery.trim())}" 검색 결과</h2><p class="subtitle">최근 문서 ${filteredRecent.length}건 · 템플릿 ${matchedTmpl.length}건</p>` +
+    (matchedTmpl.length ? `<div class="template-grid">${matchedTmpl.map(t => `<button class="template" data-tmpl-kind="${t.kind}" data-template="${t.id}"><div class="template-paper">${templatePreviewHtml(t.id)}</div><b>${t.name}</b><span class="description">${t.sub}</span></button>`).join('')}</div>` : '') +
+    `<div class="section-heading"><h3>최근 문서</h3></div>` + recentList(filteredRecent);
   } else if (section === 'recent') {
-   html += `<h2>최근 문서</h2><p class="subtitle">마지막으로 작업한 문서를 이어서 열어보세요. 별표로 상단 고정할 수 있습니다.</p>` + recentList(filteredRecent);
-  } else if (kind === 'workspace') {
-   html += `<h2>오늘의 작업을 시작하세요</h2><p class="subtitle">문서와 숫자, 이야기를 한곳에서.</p><div class="app-cards">` +
-    ['typing', 'graphs', 'present'].map(k => {
-     const item = APPS[k];
-     return `<button class="app-card" data-launch="${k}"><img src="assets/${k}.png" alt=""><b>${item.name}</b><span>${item.description.replace('\n', '<br>')}</span></button>`;
-    }).join('') +
-    `</div><div class="section-heading"><h3>최근 작업</h3><button class="text-button" data-start="open">문서 열기</button></div>` +
-    recentList(filteredRecent.slice(0, 8));
+   html += `<h2>최근 사용</h2><p class="subtitle">마지막으로 작업한 문서를 이어서 열어보세요. 별표로 상단 고정할 수 있습니다.</p>` + recentList(filteredRecent);
   } else {
-   const templates = kind === 'typing'
-    ? [
-       ['report', '업무 보고서', '개요·진행 내용·일정 표', '<div class="paper-lines"></div>'],
-       ['minutes', '회의록', '안건·결정 사항·담당 액션', '<div class="paper-lines"></div>'],
-       ['resume', '이력서 · 소개서', '경력·학력·핵심 역량 정리', '<div class="paper-lines"></div>'],
-       ['plan', '프로젝트 계획서', '목표·마일스톤·체크리스트', '<div class="paper-lines"></div>']
-      ]
-    : kind === 'graphs'
-     ? [
-        ['budget', '월간 예산', '수입과 지출을 수식으로 정리', '<div class="paper-cells"></div>'],
-        ['schedule', '주간 일정표', '담당자별 업무 진행률 추적', '<div class="paper-cells"></div>'],
-        ['sales', '매출·손익 분석', '분기 합계·평균·성장률 자동 계산', '<div class="paper-cells"></div>']
-       ]
-     : [
-        ['pitch', '프로젝트 제안', '넓은 화면에 또렷한 메시지', '<div class="paper-slide"><strong>새로운 가능성</strong><small>프로젝트 제안 · 워크스페이스</small></div>'],
-        ['weekly', '주간 성과 보고', '핵심 지표·성과·다음 주 계획', '<div class="paper-slide"><strong>주간 성과 보고</strong><small>핵심 지표 요약</small></div>'],
-        ['launch', '제품 런칭 덱', '다크 슬레이트 발표 테마', '<div class="paper-slide" style="background:#1e293b"><strong style="color:#f8fafc">제품 런칭</strong><small style="color:#94a3b8">Launch Keynote</small></div>']
-       ];
-   html += `<h2>새 ${app.noun}</h2><p class="subtitle">빈 작업에서 시작하거나 실무 템플릿을 골라보세요.</p><div class="template-grid">` +
-    `<button class="template" data-template="blank"><div class="template-paper"><span class="blank-label">＋</span></div><b>빈 ${app.noun}</b><span class="description">내용을 자유롭게 구성</span></button>` +
-    templates.map(t => `<button class="template" data-template="${t[0]}"><div class="template-paper">${t[3]}</div><b>${t[1]}</b><span class="description">${t[2]}</span></button>`).join('') +
-    `</div><div class="section-heading"><h3>최근 작업</h3><button class="text-button" data-start="open">다른 문서 열기</button></div>` +
-    recentList(filteredRecent.slice(0, 6));
+   const bySuite = kind === 'workspace' ? catalog : catalog.filter(t => t.kind === kind);
+   const filteredCat = section === 'new' ? bySuite : bySuite.filter(t => t.cat === section);
+   const listToShow = filteredCat.length ? filteredCat : bySuite;
+   const basics = listToShow.filter(t => t.cat === 'basic');
+   const featured = listToShow.filter(t => t.cat !== 'basic');
+
+   html += `<div class="chooser-head"><div><h2>템플릿 선택</h2><p class="subtitle">${kind === 'workspace' ? '문서 · 스프레드시트 · 프레젠테이션을 한곳에서 시작하세요.' : APPS[kind].description.replace('\n', ' ')}</p></div>${suiteTabsHtml}</div>`;
+
+   if (kind === 'workspace' && section === 'new') {
+    html += `<div class="app-cards">` +
+     ['typing', 'graphs', 'present'].map(k => {
+      const item = APPS[k];
+      return `<button class="app-card" data-launch="${k}"><img src="assets/${k}.png" alt=""><b>${item.name}</b><span>${item.description.replace('\n', '<br>')}</span></button>`;
+     }).join('') + `</div>`;
+   }
+
+   if (filteredRecent.length && section === 'new') {
+    html += `<div class="section-heading"><h3>최근 사용</h3><button class="text-button" data-start="open">문서 열기</button></div>` +
+     recentList(filteredRecent.slice(0, 4));
+   }
+
+   const renderGrid = arr => `<div class="template-grid">${arr.map(t =>
+    `<button class="template${t.selected ? ' selected' : ''}" data-tmpl-kind="${t.kind}" data-template="${t.id}"><div class="template-paper">${templatePreviewHtml(t.id)}</div><b>${t.name}</b><span class="description">${t.sub}</span></button>`
+   ).join('')}</div>`;
+
+   if (basics.length) {
+    html += `<div class="section-heading"><h3>기본</h3></div>` + renderGrid(basics);
+   }
+   if (featured.length) {
+    html += `<div class="section-heading"><h3>프리미엄 · 실무</h3></div>` + renderGrid(featured);
+   }
   }
   const sc = $('start-content');
   sc.classList.remove('ws-anim-page');
@@ -196,7 +234,8 @@
 
  function renderInspector() {
   const kind = info.kind;
-  let html = `<div style="display:flex;align-items:center;justify-content:space-between;margin:0 -16px 14px;padding:12px 16px;border-bottom:1px solid var(--line)"><h3 style="margin:0;padding:0;border:0">서식 · 도구</h3><button id="close-inspector" style="width:28px;height:28px;border-radius:999px;background:rgba(120,130,150,.14);font-size:15px;display:grid;place-items:center" aria-label="닫기">×</button></div>`;
+  const titleName = kind === 'graphs' ? '시트' : kind === 'present' ? '슬라이드' : '포맷';
+  let html = `<div class="insp-head"><h3>${titleName}</h3><div class="insp-seg"><button id="insp-mode-format" class="active">포맷</button><button id="insp-mode-ai">✦ AI</button></div><button id="close-inspector" class="insp-close" aria-label="닫기">×</button></div>`;
   html += `<section class="inspector-section ai-box" id="ai-panel" hidden>
    <h4>✦ AI 도우미 <span class="npu-badge">${esc(info.npu || '로컬 AI')}</span></h4>
    <div class="ai-actions">
@@ -208,17 +247,37 @@
    <div id="ai-output" class="ai-output" hidden></div>
    <button class="inspector-action ai-insert" id="ai-insert-btn" hidden>결과를 문서에 삽입</button>
   </section>`;
-  html += `<section class="inspector-section"><h4>텍스트</h4><div class="field"><span>글자 색</span><input type="color" id="insp-color" value="#1d2430"></div><button class="inspector-action" data-action="bold">굵게 (Ctrl+B)</button><button class="inspector-action" data-action="italic">기울임 (Ctrl+I)</button>${kind === 'typing' ? '<button class="inspector-action" data-action="hilite">형광펜 강조</button><button class="inspector-action" data-action="strike">취소선</button>' : ''}</section>`;
+  html += `<div id="format-panel">`;
   if (kind === 'typing') {
+   html += `<section class="inspector-section"><h4>텍스트 · 서체</h4>
+    <div class="insp-pill-row"><button class="insp-mini-btn" data-action="bold"><b>B</b></button><button class="insp-mini-btn" data-action="italic"><i>I</i></button><button class="insp-mini-btn" data-action="underline"><u>U</u></button><button class="insp-mini-btn" data-action="strike"><s>S</s></button></div>
+    <div class="insp-pill-row" style="margin-top:6px"><button class="insp-mini-btn" data-action="alignLeft">${SVG.alignL}</button><button class="insp-mini-btn" data-action="alignCenter">${SVG.alignC}</button><button class="insp-mini-btn" data-action="alignRight">${SVG.alignR}</button></div>
+    <div class="field" style="margin-top:10px"><span>글자 색</span><input type="color" id="insp-color" value="#1d2430"></div>
+    <button class="inspector-action" data-action="hilite">형광펜 강조</button></section>`;
    html += `<section class="inspector-section"><h4>문서 개요 (목차)</h4><div id="doc-outline" class="doc-outline"><span class="hint">제목 1~3을 넣으면 개요가 자동 생성됩니다.</span></div></section>`;
    html += `<section class="inspector-section"><h4>한컴 특수문자</h4><div class="sym-grid">${['※','·','★','☆','■','□','▶','→','✓','℃','₩','©'].map(s => `<button class="sym-btn" data-symbol="${s}">${s}</button>`).join('')}</div></section>`;
    html += `<h4>문단 스타일</h4><button class="inspector-action" data-action="h1">제목 1 (큰 제목)</button><button class="inspector-action" data-action="h2">제목 2 (소제목)</button><button class="inspector-action" data-action="p">본문</button><button class="inspector-action" data-action="table">표 삽입 (3×3)</button>`;
   } else if (kind === 'graphs') {
-   html += `<h4>셀과 데이터</h4><div class="field"><span>셀 배경</span><input type="color" id="insp-bg" value="#edf4f0"></div><button class="inspector-action" data-action="currency">통화 서식 (₩)</button><button class="inspector-action" data-action="percent">백분율 (%)</button><button class="inspector-action" data-action="autosum">자동 합계 (=SUM)</button><button class="inspector-action" data-action="chart">막대 차트 보기</button><p class="hint">수식은 =SUM(A1:A5), =AVERAGE(B1:B5), =C2-D2처럼 입력하세요.</p>`;
+   const shName = editor?.sheet?.name || '예산';
+   html += `<section class="inspector-section"><h4>시트 이름</h4><input id="insp-sheet-name" class="insp-input" value="${esc(shName)}" placeholder="시트 이름 입력"></section>`;
+   html += `<section class="inspector-section"><h4>셀 색상 · 서식</h4>
+    <div class="field"><span>셀 배경 색상</span><input type="color" id="insp-bg" value="#7cb342"></div>
+    <div class="field"><span>글자 색</span><input type="color" id="insp-color" value="#1d2430"></div>
+    <div class="insp-pill-row" style="margin-top:8px"><button class="insp-mini-btn" data-action="currency">₩</button><button class="insp-mini-btn" data-action="percent">%</button><button class="insp-mini-btn" data-action="autosum">Σ</button></div></section>`;
+   html += `<h4>시트 도구</h4><button class="inspector-action" data-action="chart">막대 차트 보기</button><button class="inspector-action" data-action="sortAsc">오름차순 정렬</button><button class="inspector-action" data-action="sortDesc">내림차순 정렬</button><p class="hint">수식은 =SUM(A1:A5), =AVERAGE(B1:B5), =B2-C2처럼 입력하세요.</p>`;
   } else if (kind === 'present') {
-   html += `<h4>슬라이드 전환</h4><label class="field"><span>효과</span><select id="transition-effect"><option value="fade">페이드</option><option value="push">밀기</option><option value="wipe">닦아내기</option><option value="none">없음</option></select></label><button class="inspector-action" data-action="showCurrent">현재 슬라이드부터 발표</button><h4>개체 추가</h4><button class="inspector-action" data-action="addText">텍스트 상자 추가</button><button class="inspector-action" data-action="addShape">도형 추가</button><button class="inspector-action" data-action="image">그림 삽입</button><button class="inspector-action" data-action="deleteItem">선택 개체 삭제</button>`;
+   html += `<section class="inspector-section"><h4>슬라이드 레이아웃</h4><div class="insp-slide-card"><div><strong>제목 및 부제</strong><small>${editor ? (editor.active + 1) + ' / ' + editor.slides.length : '1 / 1'}</small></div></div></section>`;
+   html += `<section class="inspector-section"><h4>배경 테마</h4><div class="insp-seg-grid"><button class="insp-mini-btn" data-action="themeLight">표준</button><button class="insp-mini-btn" data-action="themeSlate">다크</button><button class="insp-mini-btn" data-action="themeWarm">웜</button><button class="insp-mini-btn" data-action="themeMint">민트</button></div></section>`;
+   html += `<section class="inspector-section"><h4>슬라이드 전환</h4><label class="field"><span>효과</span><select id="transition-effect"><option value="fade">페이드</option><option value="push">밀기</option><option value="wipe">닦아내기</option><option value="none">없음</option></select></label><button class="inspector-action" data-action="showCurrent">현재 슬라이드부터 발표</button></section>`;
+   html += `<h4>개체 · 슬라이드</h4><button class="inspector-action" data-action="addSlide">새 슬라이드 추가</button><button class="inspector-action" data-action="addText">텍스트 상자 추가</button><button class="inspector-action" data-action="addShape">도형 추가</button><button class="inspector-action" data-action="image">그림 삽입</button><button class="inspector-action" data-action="deleteItem">선택 개체 삭제</button>`;
   }
+  html += `</div>`;
   $('inspector').innerHTML = html;
+  const sn = $('insp-sheet-name');
+  if (sn && editor?.renameSheet) {
+   sn.addEventListener('change', e => editor.renameSheet(e.target.value));
+   sn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); editor.renameSheet(e.target.value); sn.blur(); } });
+  }
  }
 
  function mountEditor() {
@@ -229,6 +288,7 @@
   void ed.offsetWidth;
   ed.classList.add('ws-anim-page');
   $('formula-bar').hidden = info.kind !== 'graphs';
+  if ($('btn-play-deck')) $('btn-play-deck').hidden = info.kind !== 'present';
   renderTabs();
   renderRibbon();
   renderInspector();
@@ -250,6 +310,9 @@
     }
    }
    if (state.stats) $('document-stats').textContent = state.stats;
+   if ($('insp-sheet-name') && editor?.sheet && document.activeElement !== $('insp-sheet-name')) {
+    $('insp-sheet-name').value = editor.sheet.name;
+   }
    if (state.headings && $('doc-outline')) {
     $('doc-outline').innerHTML = state.headings.length
      ? state.headings.map(h => `<button class="outline-item lv-${h.tag}" data-outline-idx="${h.index}">${esc(h.text)}</button>`).join('')
@@ -465,7 +528,34 @@
    syncSettingsUi();
    return;
   }
-  if (btn.dataset.template) { openNew(btn.dataset.template); return; }
+  if (btn.dataset.template) {
+   const tk = btn.dataset.tmplKind;
+   if (tk && info && tk !== info.kind && APPS[tk]) {
+    info.kind = tk;
+    const app = APPS[tk];
+    document.documentElement.style.setProperty('--accent', app.color);
+    document.documentElement.style.setProperty('--soft', app.soft);
+   }
+   openNew(btn.dataset.template);
+   return;
+  }
+  if (btn.id === 'zoom-pill' && editor?.setZoom) {
+   const steps = [75, 100, 125, 150];
+   const next = steps[(steps.indexOf(editor.zoom) + 1) % steps.length];
+   editor.setZoom(next);
+   if ($('zoom')) $('zoom').value = String(next);
+   if ($('zoom-label')) $('zoom-label').value = next + '%';
+   btn.textContent = next + '% ⌄';
+   return;
+  }
+  if (btn.id === 'insp-mode-format' || btn.id === 'insp-mode-ai') {
+   const ai = btn.id === 'insp-mode-ai';
+   if ($('insp-mode-format')) $('insp-mode-format').classList.toggle('active', !ai);
+   if ($('insp-mode-ai')) $('insp-mode-ai').classList.toggle('active', ai);
+   if ($('ai-panel')) $('ai-panel').hidden = !ai;
+   if ($('format-panel')) $('format-panel').hidden = ai;
+   return;
+  }
   if (btn.dataset.tab) { tab = btn.dataset.tab; renderTabs(); renderRibbon(); return; }
   if (btn.dataset.start) { if (btn.dataset.start === 'open') await openFile(null); else renderStart(btn.dataset.start); return; }
   if (btn.id === 'toggle-inspector') { const cur = !$('inspector').hidden; inspectorShown = !cur; $('inspector').hidden = !inspectorShown; return; }
@@ -473,7 +563,12 @@
   if (btn.id === 'toggle-ai') {
    const wasHidden = $('inspector').hidden;
    inspectorShown = true; $('inspector').hidden = false;
-   const ap = $('ai-panel'); if (ap) ap.hidden = wasHidden ? false : !ap.hidden;
+   const ap = $('ai-panel'), fp = $('format-panel');
+   const showAi = wasHidden ? true : (ap ? ap.hidden : true);
+   if (ap) ap.hidden = !showAi;
+   if (fp) fp.hidden = showAi;
+   if ($('insp-mode-ai')) $('insp-mode-ai').classList.toggle('active', showAi);
+   if ($('insp-mode-format')) $('insp-mode-format').classList.toggle('active', !showAi);
    return;
   }
   if (btn.dataset.symbol && editor?.exec) { editor.exec('symbol', btn.dataset.symbol); return; }
@@ -515,7 +610,7 @@
   if (e.target.id === 'font-color' || e.target.id === 'insp-color') editor.exec(info.kind === 'typing' ? 'foreColor' : 'color', e.target.value);
   if (e.target.id === 'insp-bg') editor.exec('bg', e.target.value);
   if (e.target.id === 'transition-effect') editor.exec('transition', { effect: e.target.value, duration: 0.5 });
-  if (e.target.id === 'zoom') { const z = Number(e.target.value); $('zoom-label').value = z + '%'; editor.setZoom(z); }
+  if (e.target.id === 'zoom') { const z = Number(e.target.value); $('zoom-label').value = z + '%'; if ($('zoom-pill')) $('zoom-pill').textContent = z + '% ⌄'; editor.setZoom(z); }
  });
 
  $('cell-formula').addEventListener('keydown', e => {

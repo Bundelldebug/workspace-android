@@ -1,4 +1,4 @@
-/* One UI Book — Stable Apple-inspired Liquid Glass (GPU backdrop-filter + specular rim)
+/* Stable Liquid Glass (GPU backdrop-filter + specular rim)
  * Zero SVG backdrop-filter distortion leaks, crisp text legibility, 60fps native compositing. */
 :root {
   --lg-ease: cubic-bezier(.22, 1, .36, 1);

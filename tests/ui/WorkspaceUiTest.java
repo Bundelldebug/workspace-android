@@ -147,8 +147,24 @@ public class WorkspaceUiTest {
         ActivityController<MainActivity> ctrl = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity act = ctrl.get();
         assertEquals("워크스페이스", act.getString(R.string.app_name));
-        assertEquals("9.5.8", MainActivity.VERSION);
+        assertEquals("9.5 A1A1", MainActivity.VERSION);
         assertNotNull(act.web);
+        // Verify next-gen versioning ("9.5.8" < "9.5 A1A1" < "9.5 A1A2" < "9.5 A1B1" < "9.5 A2A1" < "9.5 B1A1")
+        assertTrue(Updater.newer("9.5 A1A1", "9.5.8"));
+        assertTrue(Updater.newer("v9.5-A1A2", "9.5 A1A1"));
+        assertTrue(Updater.newer("9.5 A1B1", "9.5 A1A9"));
+        assertTrue(Updater.newer("9.5 A2A1", "9.5 A1Z9"));
+        assertTrue(Updater.newer("9.5 B1A1", "9.5 A9Z9"));
+        assertFalse(Updater.newer("9.5.8", "9.5 A1A1"));
+        assertEquals("9.5 A1A2", Updater.nextVersion("9.5 A1A1"));
+        try (java.io.InputStream htmlIn = act.getAssets().open("app/index.html");
+             java.io.InputStream jsIn = act.getAssets().open("app/app.js")) {
+            String html = new String(OfficeCodec.readAll(htmlIn), StandardCharsets.UTF_8);
+            String js = new String(OfficeCodec.readAll(jsIn), StandardCharsets.UTF_8);
+            assertTrue(html.contains("9.5 A1A1"));
+            assertTrue(html.contains("모든 템플릿"));
+            assertTrue(js.contains("템플릿 선택"));
+        }
         // Verify mobile CSS strictly guards hidden elements so #editor/#inspector never leak on Start screen
         try (java.io.InputStream cssIn = act.getAssets().open("app/android-mobile.css")) {
             String css = new String(OfficeCodec.readAll(cssIn), StandardCharsets.UTF_8);
@@ -216,5 +232,55 @@ public class WorkspaceUiTest {
         assertTrue(Updater.isTrustedReleaseUrl("https://objects.githubusercontent.com/release/Workspace_Android.apk"));
         assertFalse(Updater.isTrustedReleaseUrl("http://github.com/Bundelldebug/workspace-android/releases/download/v9.5.8/Workspace_Android.apk"));
         assertFalse(Updater.isTrustedReleaseUrl("https://evil.example.com/Workspace_Android.apk"));
+    }
+
+    @Test @Config(qualifiers = "ko-rKR-w412dp-h915dp-xxhdpi")
+    public void appleClearWidgetRenders() throws Exception {
+        Context base = RuntimeEnvironment.getApplication();
+        String p1 = OfficeCodec.saveLocal(base, "", "분기 업무 보고서", "typing",
+                new JSONObject().put("kind", "typing").put("html", "<h1>보고서</h1>"));
+        String p2 = OfficeCodec.saveLocal(base, "", "12월 월간 예산", "graphs",
+                new JSONObject().put("kind", "graphs").put("sheets", new JSONArray()));
+
+        for (boolean night : new boolean[]{false, true}) {
+            android.content.res.Configuration cfg =
+                    new android.content.res.Configuration(base.getResources().getConfiguration());
+            cfg.uiMode = (cfg.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    | (night ? android.content.res.Configuration.UI_MODE_NIGHT_YES
+                             : android.content.res.Configuration.UI_MODE_NIGHT_NO);
+            Context themed = base.createConfigurationContext(cfg);
+
+            android.widget.FrameLayout wall = new android.widget.FrameLayout(themed);
+            wall.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    night ? new int[]{0xFF3E1838, 0xFFB83258, 0xFF1D4E89}
+                          : new int[]{0xFF3A49D8, 0xFF2B60E0, 0xFF0E298C}));
+            int pad = Math.round(22 * themed.getResources().getDisplayMetrics().density);
+            wall.setPadding(pad, pad, pad, pad);
+
+            android.widget.RemoteViews rv = WorkspaceWidget.build(themed);
+            assertNotNull(rv);
+            android.view.View applied = rv.apply(themed, wall);
+            assertNotNull(applied);
+            assertNotNull(applied.findViewById(R.id.ww_root));
+            assertNotNull(applied.findViewById(R.id.ww_row1));
+            assertNotNull(applied.findViewById(R.id.ww_new_typing));
+            wall.addView(applied, new android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+
+            wall.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(760, android.view.View.MeasureSpec.EXACTLY));
+            wall.layout(0, 0, 1080, 760);
+            Bitmap bmp = Bitmap.createBitmap(1080, 760, Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(bmp);
+            wall.draw(cv);
+            try (FileOutputStream fos = new FileOutputStream(new File(outDir, night ? "widget-workspace-dark.png" : "widget-workspace-light.png"))) {
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
+            }
+            bmp.recycle();
+        }
+        OfficeCodec.removeRecent(base, p1);
+        OfficeCodec.removeRecent(base, p2);
     }
 }

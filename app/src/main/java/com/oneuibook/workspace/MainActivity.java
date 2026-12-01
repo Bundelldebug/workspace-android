@@ -27,17 +27,19 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * One UI Book 워크스페이스 (안드로이드) — PC판 워크스페이스(OneUI_Workspace_Native/app)의
- * 아이콘·UI·리본·서식 패널·편집기(타이핑/그래프즈/프레젠트)를 WebView + AndroidHost 브리지로 그대로 이식.
+ * 워크스페이스 (안드로이드) — 문서/시트/프레젠테이션(타이핑/그래프즈/프레젠트) 편집기,
+ * 리본·서식 패널·템플릿 선택기를 WebView + AndroidHost 브리지로 구현.
  */
 public final class MainActivity extends Activity {
-    static final String VERSION = "9.5.8";
+    static final String VERSION = "9.5 A1A1";
     static final String ASSET_ORIGIN = "https://appassets.workspace.local";
     private static final int REQ_OPEN = 5001, REQ_SAVE_AS = 5002, REQ_IMAGE = 5003;
 
     WebView web;
     String currentKind = "workspace";
     private String pendingOpenPath = null;
+    private String pendingTemplate = null;
+    private boolean pendingOpenPicker = false;
     private int pendingRpcId = -1;
     private JSONObject pendingSaveDoc;
     private String pendingSaveKind = "typing";
@@ -101,6 +103,13 @@ public final class MainActivity extends Activity {
                     String p = pendingOpenPath;
                     pendingOpenPath = null;
                     try { emitEvent("openArg", new JSONObject().put("path", p)); } catch (Exception ignored) {}
+                } else if (pendingTemplate != null) {
+                    String t = pendingTemplate;
+                    pendingTemplate = null;
+                    try { emitEvent("templateArg", new JSONObject().put("template", t)); } catch (Exception ignored) {}
+                } else if (pendingOpenPicker) {
+                    pendingOpenPicker = false;
+                    try { emitEvent("openPicker", new JSONObject()); } catch (Exception ignored) {}
                 }
             }
         });
@@ -119,6 +128,11 @@ public final class MainActivity extends Activity {
         handleIncomingIntent(getIntent(), false);
         web.loadUrl(ASSET_ORIGIN + "/index.html?kind=" + Uri.encode(currentKind));
         Updater.autoCheck(this);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        WorkspaceWidget.updateAll(this);
     }
 
     /** Safely normalizes virtual HTTPS asset paths under assets/app/, rejecting traversal attempts. */
@@ -182,7 +196,26 @@ public final class MainActivity extends Activity {
     }
 
     private boolean handleIncomingIntent(Intent intent, boolean reload) {
-        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return false;
+        if (intent == null) return false;
+        String newKind = intent.getStringExtra("new_kind");
+        if ("typing".equals(newKind) || "graphs".equals(newKind) || "present".equals(newKind)) {
+            currentKind = newKind;
+            String tmpl = intent.getStringExtra("new_template");
+            pendingTemplate = (tmpl != null && !tmpl.isEmpty()) ? tmpl : "blank";
+            return true;
+        }
+        String openPath = intent.getStringExtra("open_path");
+        if (openPath != null && !openPath.isEmpty()) {
+            String ok = intent.getStringExtra("open_kind");
+            if (ok != null && !ok.isEmpty()) currentKind = ok;
+            pendingOpenPath = openPath;
+            return true;
+        }
+        if (intent.getBooleanExtra("open_picker", false)) {
+            pendingOpenPicker = true;
+            return false;
+        }
+        if (!Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return false;
         try {
             Uri uri = intent.getData();
             String name = queryDisplayName(uri);
@@ -376,6 +409,7 @@ public final class MainActivity extends Activity {
                         } else {
                             String savedPath = OfficeCodec.saveLocal(MainActivity.this, args.optString("path", ""), suggested, kind, doc);
                             String title = new java.io.File(savedPath).getName();
+                            WorkspaceWidget.updateAll(MainActivity.this);
                             reply(id, true, new JSONObject().put("path", savedPath).put("title", title), null);
                         }
                         break;
@@ -432,12 +466,14 @@ public final class MainActivity extends Activity {
                     case "pinRecent": {
                         String path = args.optString("path", "");
                         boolean pinned = OfficeCodec.togglePinRecent(MainActivity.this, path);
+                        WorkspaceWidget.updateAll(MainActivity.this);
                         reply(id, true, new JSONObject().put("pinned", pinned).put("recent", OfficeCodec.getRecent(MainActivity.this, currentKind)), null);
                         break;
                     }
                     case "deleteRecent": {
                         String path = args.optString("path", "");
                         OfficeCodec.removeRecent(MainActivity.this, path);
+                        WorkspaceWidget.updateAll(MainActivity.this);
                         reply(id, true, new JSONObject().put("recent", OfficeCodec.getRecent(MainActivity.this, currentKind)), null);
                         break;
                     }

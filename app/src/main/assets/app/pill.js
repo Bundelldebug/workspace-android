@@ -1,4 +1,4 @@
-/* One UI 9.5 floating pill tab bar for the older One UI Book apps.
+/* Floating pill tab bar controller.
    window.PILL_NAV = [{ box: css selector of the group, item: selector of its tabs, active: active class, vertical: bool }]
    Each group gets the pill surface and a selection indicator that slides (spring) to the active tab. */
 (function () {

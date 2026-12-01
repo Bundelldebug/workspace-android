@@ -30,8 +30,7 @@ import java.util.zip.ZipOutputStream;
 import javax.xml.parsers.DocumentBuilderFactory;
 
 /**
- * Pure Java OOXML / HWPX / HWP / CSV codec & local document storage aligned 1:1
- * with OneUI_Workspace_Native/app/editors.js data schemas:
+ * Pure Java OOXML / HWPX / HWP / CSV codec & local document storage:
  * - typing:  { kind:'typing', html, text }
  * - graphs:  { kind:'graphs', sheets:[{ name, cells:{ A1:{ v, b, bg, fmt, d } } }], active }
  * - present: { kind:'present', slides:[{ id, bg, transition, duration, notes, items:[...] }], active }

@@ -126,6 +126,49 @@
 :root[data-glass-style="google"] .template-paper,
 :root[data-glass-style="google"] .recent-item {
  border-radius: 26px !important;
+ background: linear-gradient(180deg, var(--prism-card) 0%, var(--prism-card) 68%, rgba(49, 134, 255, 0.14) 100%) !important;
+ box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24), inset 0 -2px 0 rgba(49, 134, 255, 0.72), inset 0 -10px 20px rgba(49, 134, 255, 0.18) !important;
+}
+
+/* Authentic Prism Material 3 Expressive + Google AI Era Gradients & Lower-Edge Inner Glow */
+:root[data-glass-style="google"] #start-nav,
+:root[data-glass-style="google"] .topbar,
+:root[data-glass-style="google"] #ribbon,
+:root[data-glass-style="google"] #inspector,
+:root[data-glass-style="google"] #settings-dialog,
+:root[data-glass-style="google"] #about-dialog,
+:root[data-glass-style="google"] #start-search-fab,
+:root[data-glass-style="google"] #start-search-bar {
+ backdrop-filter: none !important;
+ -webkit-backdrop-filter: none !important;
+ background: var(--surface-2) !important;
+ border: 1px solid rgba(49, 134, 255, 0.28) !important;
+ box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36), inset 0 -2px 0 rgba(49, 134, 255, 0.85), inset 0 -14px 24px rgba(169, 168, 255, 0.18) !important;
+}
+
+:root[data-glass-style="google"] #start-nav button.selected,
+:root[data-glass-style="google"] .tab.active,
+:root[data-glass-style="google"] .set-seg button.active,
+:root[data-glass-style="google"] .primary,
+:root[data-glass-style="google"] #close-settings,
+:root[data-glass-style="google"] #close-about {
+ background: linear-gradient(90deg, #3186ff 0%, #3186ff 54%, #a9a8ff 100%) !important;
+ color: #ffffff !important;
+ border-radius: 100px !important;
+ box-shadow: 0 4px 14px rgba(49, 134, 255, 0.36) !important;
+}
+
+:root[data-glass-style="google"] .app-card:nth-child(2) {
+ box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24), inset 0 -2px 0 rgba(0, 175, 87, 0.72), inset 0 -10px 20px rgba(120, 201, 255, 0.16) !important;
+}
+:root[data-glass-style="google"] .app-card:nth-child(3) {
+ box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24), inset 0 -2px 0 rgba(252, 65, 61, 0.72), inset 0 -10px 20px rgba(255, 99, 161, 0.16) !important;
+}
+:root[data-glass-style="google"] .ky-toggle input:checked + span {
+ background: linear-gradient(90deg, #3186ff 0%, #3186ff 54%, #a9a8ff 100%) !important;
+}
+:root[data-glass-style="google"] input[type="range"] {
+ accent-color: #3186ff !important;
 }
 
 /* Workspace Full Redesign: Spring Card Motion & Smooth Staggered Reveals */

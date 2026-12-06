@@ -31,7 +31,7 @@ import java.io.OutputStream;
  * 리본·서식 패널·템플릿 선택기를 WebView + AndroidHost 브리지로 구현.
  */
 public final class MainActivity extends Activity {
-    static final String VERSION = "9.5 A1A1";
+    static final String VERSION = "9.5 A1A2";
     static final String ASSET_ORIGIN = "https://appassets.workspace.local";
     private static final int REQ_OPEN = 5001, REQ_SAVE_AS = 5002, REQ_IMAGE = 5003;
 
@@ -171,10 +171,12 @@ public final class MainActivity extends Activity {
     }
 
     private void applySystemBarAppearance(String theme) {
+        String style = OfficeCodec.prefs(this).getString("ui_glass_style", "prism");
+        boolean isE = "google".equals(style);
         boolean isSysDark = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        boolean dark = "dark".equals(theme) || ("system".equals(theme) && isSysDark);
-        if (web != null) web.setBackgroundColor(dark ? 0xFF000000 : 0xFFF2F2F7);
+        boolean dark = "dark".equals(theme) || ("system".equals(theme) && (isE || isSysDark));
+        if (web != null) web.setBackgroundColor(isE ? (dark ? 0xFF111318 : 0xFFF8F9FA) : (dark ? 0xFF000000 : 0xFFF2F2F7));
         WindowInsetsController ctrl = getWindow().getInsetsController();
         if (ctrl != null) {
             int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -508,10 +510,11 @@ public final class MainActivity extends Activity {
                         if (args.has("glassStyle")) ed.putString("ui_glass_style", args.optString("glassStyle", "prism"));
                         if (args.has("autoSave")) ed.putBoolean("ui_auto_save", args.optBoolean("autoSave", true));
                         ed.apply();
-                        if (newTheme != null) {
-                            final String ft = newTheme;
-                            runOnUiThread(() -> applySystemBarAppearance(ft));
-                        }
+                        final String ft = OfficeCodec.prefs(MainActivity.this).getString("ui_theme", "system");
+                        runOnUiThread(() -> {
+                            applySystemBarAppearance(ft);
+                            WorkspaceWidget.updateAll(MainActivity.this);
+                        });
                         reply(id, true, true, null);
                         break;
                     }

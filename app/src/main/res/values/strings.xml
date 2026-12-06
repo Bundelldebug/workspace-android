@@ -24,4 +24,7 @@
     <string name="widget_new_doc">타이핑</string>
     <string name="widget_new_sheet">그래프즈</string>
     <string name="widget_new_slide">프레젠트</string>
+    <string name="widget_ws_full">워크스페이스 · 최근 문서 (4×3)</string>
+    <string name="widget_ws_quick">워크스페이스 · 빠른 만들기 (4×1)</string>
+    <string name="widget_ws_compact">워크스페이스 · 문서 요약 (2×2)</string>
 </resources>

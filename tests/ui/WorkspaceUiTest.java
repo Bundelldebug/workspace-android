@@ -147,7 +147,7 @@ public class WorkspaceUiTest {
         ActivityController<MainActivity> ctrl = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity act = ctrl.get();
         assertEquals("워크스페이스", act.getString(R.string.app_name));
-        assertEquals("9.5 A1A1", MainActivity.VERSION);
+        assertEquals("9.5 A1A2", MainActivity.VERSION);
         assertNotNull(act.web);
         // Verify next-gen versioning ("9.5.8" < "9.5 A1A1" < "9.5 A1A2" < "9.5 A1B1" < "9.5 A2A1" < "9.5 B1A1")
         assertTrue(Updater.newer("9.5 A1A1", "9.5.8"));
@@ -161,7 +161,7 @@ public class WorkspaceUiTest {
              java.io.InputStream jsIn = act.getAssets().open("app/app.js")) {
             String html = new String(OfficeCodec.readAll(htmlIn), StandardCharsets.UTF_8);
             String js = new String(OfficeCodec.readAll(jsIn), StandardCharsets.UTF_8);
-            assertTrue(html.contains("9.5 A1A1"));
+            assertTrue(html.contains("9.5 A1A2"));
             assertTrue(html.contains("모든 템플릿"));
             assertTrue(js.contains("템플릿 선택"));
         }

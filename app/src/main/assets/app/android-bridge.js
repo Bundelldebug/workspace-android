@@ -36,7 +36,10 @@
  window.__applyWorkspaceAppearance = function(pref) {
   if (!pref) return;
   const root = document.documentElement;
+  const style = pref.glassStyle === 'google' ? 'google' : (pref.glassStyle === 'blur' ? 'blur' : 'prism');
+  root.setAttribute('data-glass-style', style);
   if (pref.theme === 'dark' || pref.theme === 'light') root.setAttribute('data-theme', pref.theme);
+  else if (style === 'google') root.setAttribute('data-theme', 'dark');
   else root.removeAttribute('data-theme');
   if (typeof pref.glassT === 'number') {
    const t = Math.max(0, Math.min(1, pref.glassT));
@@ -44,7 +47,6 @@
    const blurPx = t >= 0.5 ? Math.round(18 - (t - 0.5) * 24) : 18;
    root.style.setProperty('--lg-blur', blurPx + 'px');
   }
-  root.setAttribute('data-glass-style', pref.glassStyle === 'blur' ? 'blur' : 'prism');
  };
 
  // Predictive Back Stack Handler (matches Prism / screen recordings — never abruptly kills app)

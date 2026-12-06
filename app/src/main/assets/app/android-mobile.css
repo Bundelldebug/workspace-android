@@ -71,6 +71,86 @@
  --prism-rim-45: linear-gradient(135deg, rgba(255,255,255,0.35), rgba(255,255,255,0.06));
 }
 
+/* =========================================================================
+   ANDROID STYLE (MATERIAL 3 EXPRESSIVE) — DARK DEFAULT + FULL REDESIGN
+   ========================================================================= */
+:root[data-glass-style="google"] {
+ --prism-bg: #111318;
+ --prism-mesh: radial-gradient(circle at 20% 0%, rgba(168,199,250,0.12), transparent 48%), #111318;
+ --prism-card: #1d2026;
+ --prism-card-solid: #1d2026;
+ --prism-glass: rgba(29, 32, 38, 0.96);
+ --prism-glass-strong: rgba(34, 38, 46, 0.98);
+ --prism-lens: rgba(168, 199, 250, 0.22);
+ --prism-stroke: rgba(168, 199, 250, 0.20);
+ --prism-hi: rgba(168, 199, 250, 0.14);
+ --prism-rim-45: linear-gradient(145deg, rgba(168,199,250,0.28) 0%, rgba(168,199,250,0.04) 55%, rgba(168,199,250,0.16) 100%);
+ --prism-accent: #a8c7fa;
+ --prism-accent-soft: rgba(168, 199, 250, 0.18);
+ --prism-text: #e3e7ee;
+ --prism-text2: #a2abb8;
+ --bg: #111318;
+ --surface: #1d2026;
+ --surface-2: #282c34;
+ --ink: #e3e7ee;
+ --muted: #a2abb8;
+ --line: rgba(168, 199, 250, 0.14);
+ --soft: rgba(168, 199, 250, 0.20);
+ font-family: "Google Sans Flex", "Google Sans", system-ui, -apple-system, sans-serif;
+}
+
+:root[data-glass-style="google"][data-theme="light"] {
+ --prism-bg: #f8f9fa;
+ --prism-mesh: radial-gradient(circle at 20% 0%, rgba(26,115,232,0.08), transparent 45%), #f8f9fa;
+ --prism-card: #ffffff;
+ --prism-card-solid: #ffffff;
+ --prism-glass: rgba(255, 255, 255, 0.96);
+ --prism-glass-strong: rgba(241, 244, 249, 0.98);
+ --prism-lens: rgba(26, 115, 232, 0.14);
+ --prism-stroke: rgba(26, 115, 232, 0.18);
+ --prism-hi: rgba(255, 255, 255, 0.90);
+ --prism-accent: #1a73e8;
+ --prism-accent-soft: rgba(26, 115, 232, 0.12);
+ --prism-text: #1a1c1e;
+ --prism-text2: #5f6368;
+ --bg: #f8f9fa;
+ --surface: #ffffff;
+ --surface-2: #e8eaed;
+ --ink: #1a1c1e;
+ --muted: #5f6368;
+ --line: rgba(26, 115, 232, 0.12);
+ --soft: rgba(26, 115, 232, 0.14);
+}
+
+:root[data-glass-style="google"] .app-card,
+:root[data-glass-style="google"] .template-paper,
+:root[data-glass-style="google"] .recent-item {
+ border-radius: 26px !important;
+}
+
+/* Workspace Full Redesign: Spring Card Motion & Smooth Staggered Reveals */
+@keyframes wsCardIn {
+ from { opacity: 0; transform: translateY(12px) scale(0.98); }
+ to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.app-card, .template-paper, .recent-item {
+ animation: wsCardIn 0.34s var(--prism-spring) both;
+ transition: transform 0.24s var(--prism-spring), box-shadow 0.24s var(--prism-spring), border-color 0.24s ease !important;
+}
+.app-card:nth-child(2), .recent-item:nth-child(2) { animation-delay: 40ms; }
+.app-card:nth-child(3), .recent-item:nth-child(3) { animation-delay: 80ms; }
+.app-card:nth-child(4), .recent-item:nth-child(4) { animation-delay: 120ms; }
+.app-card:active, .template-paper:active, .recent-item:active {
+ transform: scale(0.965) !important;
+}
+.tool, .compact-tools button, #start-nav button, .set-seg button {
+ transition: transform 0.18s var(--prism-spring), background-color 0.2s ease, color 0.2s ease !important;
+}
+.tool:active, .compact-tools button:active, .set-seg button:active {
+ transform: scale(0.93) !important;
+}
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
  background: var(--prism-mesh) !important;

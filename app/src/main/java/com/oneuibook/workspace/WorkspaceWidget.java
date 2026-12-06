@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -13,12 +15,22 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Clear Liquid Glass home-screen widget for Workspace.
+ * Style-aware multi-size home-screen widgets (4x3 Full, 4x1 Quick, 2x2 Compact) for Workspace.
  */
-public final class WorkspaceWidget extends AppWidgetProvider {
+public class WorkspaceWidget extends AppWidgetProvider {
+
+    public static final class Quick extends WorkspaceWidget {
+        @Override int mode() { return 1; }
+    }
+
+    public static final class Compact extends WorkspaceWidget {
+        @Override int mode() { return 2; }
+    }
+
+    int mode() { return 0; }
 
     @Override public void onUpdate(Context context, AppWidgetManager mgr, int[] appWidgetIds) {
-        RemoteViews rv = build(context);
+        RemoteViews rv = build(context, mode());
         for (int id : appWidgetIds) {
             mgr.updateAppWidget(id, rv);
         }
@@ -29,24 +41,50 @@ public final class WorkspaceWidget extends AppWidgetProvider {
         try {
             AppWidgetManager mgr = AppWidgetManager.getInstance(context);
             if (mgr == null) return;
-            int[] ids = mgr.getAppWidgetIds(new ComponentName(context, WorkspaceWidget.class));
-            if (ids != null && ids.length > 0) {
-                mgr.updateAppWidget(ids, build(context));
-            }
+            updateProvider(context, mgr, WorkspaceWidget.class, 0);
+            updateProvider(context, mgr, Quick.class, 1);
+            updateProvider(context, mgr, Compact.class, 2);
         } catch (Throwable ignored) {}
     }
 
-    static RemoteViews build(Context c) {
-        RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_workspace);
+    private static void updateProvider(Context c, AppWidgetManager mgr, Class<?> cls, int mode) {
+        int[] ids = mgr.getAppWidgetIds(new ComponentName(c, cls));
+        if (ids != null && ids.length > 0) {
+            mgr.updateAppWidget(ids, build(c, mode));
+        }
+    }
+
+    static RemoteViews build(Context c) { return build(c, 0); }
+
+    static RemoteViews build(Context c, int mode) {
+        int layout = mode == 1 ? R.layout.widget_workspace_quick
+                : (mode == 2 ? R.layout.widget_workspace_compact : R.layout.widget_workspace);
+        RemoteViews rv = new RemoteViews(c.getPackageName(), layout);
+        applyStyle(c, rv, mode);
+
         JSONArray rec = OfficeCodec.getRecent(c, "workspace");
         int n = rec.length();
-        rv.setTextViewText(R.id.ww_count, n > 0 ? ("최근 " + n + "건") : c.getString(R.string.widget_desc));
+
+        rv.setOnClickPendingIntent(R.id.ww_root, openAppIntent(c, 200 + mode * 20));
+        rv.setOnClickPendingIntent(R.id.ww_open, pickerIntent(c, 201 + mode * 20));
+        rv.setOnClickPendingIntent(R.id.ww_new_typing, newDocIntent(c, 202 + mode * 20, "typing", "blank"));
+
+        if (mode == 1) {
+            rv.setOnClickPendingIntent(R.id.ww_new_graphs, newDocIntent(c, 223, "graphs", "budget"));
+            rv.setOnClickPendingIntent(R.id.ww_new_present, newDocIntent(c, 224, "present", "pitch"));
+            return rv;
+        }
+
+        if (mode == 2) {
+            rv.setTextViewText(R.id.ww_count, n > 0 ? ("문서 " + n + "개") : "DOC · XLS · HWP");
+            JSONObject first = n > 0 ? rec.optJSONObject(0) : null;
+            rv.setTextViewText(R.id.ww_r1_name, first != null ? first.optString("name", "제목 없음") : "새 문서 만들기");
+            return rv;
+        }
+
         if (n > 0) rv.setTextViewText(R.id.ww_count, "문서 " + n + "개");
         else rv.setTextViewText(R.id.ww_count, "DOC · XLS · HWP");
 
-        rv.setOnClickPendingIntent(R.id.ww_root, openAppIntent(c, 200));
-        rv.setOnClickPendingIntent(R.id.ww_open, pickerIntent(c, 201));
-        rv.setOnClickPendingIntent(R.id.ww_new_typing, newDocIntent(c, 202, "typing", "blank"));
         rv.setOnClickPendingIntent(R.id.ww_new_graphs, newDocIntent(c, 203, "graphs", "budget"));
         rv.setOnClickPendingIntent(R.id.ww_new_present, newDocIntent(c, 204, "present", "pitch"));
 
@@ -67,6 +105,44 @@ public final class WorkspaceWidget extends AppWidgetProvider {
             }
         }
         return rv;
+    }
+
+    private static void applyStyle(Context c, RemoteViews rv, int mode) {
+        SharedPreferences p = OfficeCodec.prefs(c);
+        String style = p.getString("ui_glass_style", "prism");
+        boolean isE = "google".equals(style);
+        boolean isG = "blur".equals(style);
+        String theme = p.getString("ui_theme", "system");
+        boolean dark;
+        if ("dark".equals(theme)) dark = true;
+        else if ("light".equals(theme)) dark = false;
+        else if (isE) dark = true;
+        else dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+
+        int bgRes = isE ? (dark ? R.drawable.widget_bg_android_dark : R.drawable.widget_bg_android_light)
+                : (isG ? (dark ? R.drawable.widget_bg_oneui_dark : R.drawable.widget_bg_oneui_light)
+                : R.drawable.widget_glass_bg);
+        rv.setInt(R.id.ww_root, "setBackgroundResource", bgRes);
+
+        if (isE || isG) {
+            int fg = dark ? 0xFFE3E7EE : 0xFF1A1C1E;
+            int fg2 = dark ? 0xFFA2ABB8 : 0xFF5F6368;
+            if (mode == 1) {
+                rv.setTextColor(R.id.ww_new_typing, fg);
+                rv.setTextColor(R.id.ww_new_graphs, fg);
+                rv.setTextColor(R.id.ww_new_present, fg);
+                rv.setTextColor(R.id.ww_open, fg);
+            } else if (mode == 2) {
+                rv.setTextColor(R.id.ww_count, fg);
+                rv.setTextColor(R.id.ww_r1_name, fg2);
+                rv.setTextColor(R.id.ww_new_typing, fg);
+                rv.setTextColor(R.id.ww_open, fg);
+            } else {
+                rv.setTextColor(R.id.ww_count, fg2);
+                rv.setTextColor(R.id.ww_r1_name, fg);
+                rv.setTextColor(R.id.ww_r2_name, fg);
+            }
+        }
     }
 
     private static void bindRow(Context c, RemoteViews rv, JSONObject it,

@@ -126,8 +126,14 @@
 :root[data-glass-style="google"] .template-paper,
 :root[data-glass-style="google"] .recent-item {
  border-radius: 26px !important;
- background: linear-gradient(180deg, var(--prism-card) 0%, var(--prism-card) 68%, rgba(49, 134, 255, 0.14) 100%) !important;
- box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24), inset 0 -2px 0 rgba(49, 134, 255, 0.72), inset 0 -10px 20px rgba(49, 134, 255, 0.18) !important;
+ background: linear-gradient(180deg, #13151b 0%, #13151b 56%, rgba(31, 75, 255, 0.36) 100%) !important;
+ box-shadow: 0 8px 24px rgba(10, 36, 104, 0.42), inset 0 -2px 0 rgba(49, 134, 255, 0.92), inset 0 -18px 34px rgba(49, 134, 255, 0.28) !important;
+}
+:root[data-glass-style="google"][data-theme="light"] .app-card,
+:root[data-glass-style="google"][data-theme="light"] .template-paper,
+:root[data-glass-style="google"][data-theme="light"] .recent-item {
+ background: linear-gradient(180deg, #ffffff 0%, #f5f8ff 62%, #d8e4ff 100%) !important;
+ box-shadow: 0 6px 18px rgba(49, 134, 255, 0.14), inset 0 -2px 0 rgba(49, 134, 255, 0.60) !important;
 }
 
 /* Authentic Prism Material 3 Expressive + Google AI Era Gradients & Lower-Edge Inner Glow */

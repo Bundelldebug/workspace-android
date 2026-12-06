@@ -31,7 +31,7 @@ import java.io.OutputStream;
  * 리본·서식 패널·템플릿 선택기를 WebView + AndroidHost 브리지로 구현.
  */
 public final class MainActivity extends Activity {
-    static final String VERSION = "9.5 A1A3";
+    static final String VERSION = "9.5 A1A4";
     static final String ASSET_ORIGIN = "https://appassets.workspace.local";
     private static final int REQ_OPEN = 5001, REQ_SAVE_AS = 5002, REQ_IMAGE = 5003;
 

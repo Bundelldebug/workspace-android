@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 # Pure Java + aapt2/d8 build (no Gradle), same toolchain as Prism_Music_Android.
 $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -10,6 +10,14 @@ $StageRoot = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Temp\Workspace
 if ((Split-Path $StageRoot -Leaf) -ne 'Workspace_Android_Build') { throw 'Unsafe staging path' }
 if (Test-Path -LiteralPath $StageRoot) { Remove-Item -LiteralPath $StageRoot -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $StageRoot | Out-Null
+# The web app (screens + every file format) is shared with the PC version: copy it in when the PC project sits next to this one
+$SharedApp = Join-Path (Split-Path $ProjectRoot -Parent) "OneUI_Workspace_Native\app"
+$AssetApp = Join-Path $ProjectRoot "app\src\main\assets\app"
+if (Test-Path -LiteralPath (Join-Path $SharedApp "index.html")) {
+    if (Test-Path -LiteralPath $AssetApp) { Remove-Item -LiteralPath $AssetApp -Recurse -Force }
+    Copy-Item -Recurse -Force $SharedApp $AssetApp
+    Write-Host "[0/5] shared web app copied from OneUI_Workspace_Native"
+}
 Copy-Item -Recurse -Force (Join-Path $ProjectRoot "app") (Join-Path $StageRoot "app")
 $AppDir = Join-Path $StageRoot "app\src\main"
 $BuildDir = Join-Path $StageRoot "build"

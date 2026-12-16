@@ -1,0 +1,53 @@
+/* ---------- Docs ---------- */
+.dc-canvas { flex: 1; min-width: 0; overflow: auto; background: var(--surface-container-low, var(--surface-low)); padding: 20px 0 48px; scroll-padding: 48px; }
+.dc-sheet { position: relative; margin: 0 auto; transform-origin: top center; }
+.dc-pages { position: absolute; inset: 0; pointer-events: none; }
+.dc-page { position: absolute; left: 0; right: 0; background: #fff; border-radius: 2px; box-shadow: 0 1px 2px rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15); }
+.dark .dc-page { box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
+.dc-page .hf { position: absolute; color: #5f6368; font: 10pt/1.4 "Malgun Gothic", sans-serif; overflow: hidden; max-height: 40px; }
+.dc-page .hf p { margin: 0; }
+.dc-sheet.pageless .dc-edit { background: #fff; border-radius: 2px; box-shadow: 0 1px 3px rgba(60,64,67,.2); }
+.dc-edit { position: relative; z-index: 1; outline: none; color: #1f1f1f; font: 11pt/1.5 "맑은 고딕", "Malgun Gothic", Arial, sans-serif; word-wrap: break-word; caret-color: #1a73e8; box-sizing: border-box; min-height: 1123px; }
+.dc-edit::selection, .dc-edit *::selection { background: rgba(26,115,232,.28); }
+.dc-edit p { margin: 0; }
+.dc-edit h1 { font-size: 20pt; font-weight: 400; margin: 20pt 0 6pt; }
+.dc-edit h2 { font-size: 16pt; font-weight: 400; margin: 18pt 0 6pt; }
+.dc-edit h3 { font-size: 14pt; font-weight: 400; color: #434343; margin: 16pt 0 4pt; }
+.dc-edit h4 { font-size: 12pt; font-weight: 400; color: #666; margin: 14pt 0 4pt; }
+.dc-edit h5, .dc-edit h6 { font-size: 11pt; margin: 12pt 0 4pt; }
+.dc-edit p.title { font-size: 26pt; margin: 0 0 3pt; }
+.dc-edit p.subtitle { font-size: 15pt; color: #666; margin: 0 0 16pt; }
+.dc-edit blockquote { margin: 8pt 0; padding: 2pt 0 2pt 14pt; border-left: 3px solid #dadce0; color: #444; }
+.dc-edit pre { font: 10pt/1.45 Consolas, "D2Coding", monospace; background: #f6f8fa; padding: 10pt 12pt; border-radius: 6px; white-space: pre-wrap; }
+.dc-edit ul, .dc-edit ol { margin: 0; padding-left: 26pt; }
+.dc-edit li { margin: 0; }
+.dc-edit ul.checklist { list-style: none; padding-left: 26pt; }
+.dc-edit ul.checklist > li { position: relative; }
+.dc-edit ul.checklist > li::before { content: ""; position: absolute; left: -22pt; top: .3em; width: 12pt; height: 12pt; border: 1.5px solid #5f6368; border-radius: 3px; box-sizing: border-box; cursor: pointer; }
+.dc-edit ul.checklist > li[data-checked="true"] { color: #80868b; text-decoration: line-through; }
+.dc-edit ul.checklist > li[data-checked="true"]::before { background: #1a73e8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat; border-color: #1a73e8; }
+.dc-edit table { border-collapse: collapse; margin: 6pt 0; table-layout: fixed; max-width: 100%; }
+.dc-edit td, .dc-edit th { border: 1px solid #9aa0a6; padding: 4pt 6pt; vertical-align: top; min-width: 24px; }
+.dc-edit table.borderless td, .dc-edit table.borderless th { border-color: transparent; outline: 1px dashed #dadce0; outline-offset: -1px; }
+.dc-edit img { max-width: 100%; height: auto; }
+.dc-edit a { color: #1155cc; }
+.dc-edit hr { border: 0; border-top: 1px solid #dadce0; margin: 10pt 0; }
+.dc-edit hr.page-break { border-top: 1px dashed #c0c4c9; margin: 0; height: 0; }
+.dc-edit hr.page-break[data-pg] { border-top-color: transparent; }
+::highlight(ws-find) { background: #fde293; color: inherit; }
+.dc-printbody hr.page-break { border: 0; }
+
+.dc-imgbox { position: absolute; z-index: 3; pointer-events: none; outline: 2px solid var(--primary); }
+.dc-imghandle { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--primary); border: 2px solid #fff; cursor: nwse-resize; pointer-events: auto; }
+.dc-imgbar { position: absolute; left: 0; top: calc(100% + 8px); display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-radius: var(--r-full); background: var(--surface-container-high, var(--surface-high)); box-shadow: var(--shadow-2); pointer-events: auto; white-space: nowrap; }
+
+.dc-tgrid { display: grid; grid-template-columns: repeat(10, 18px); gap: 3px; padding: 4px 12px 10px; }
+.dc-tgrid button { width: 18px; height: 18px; border: 1px solid var(--outline-variant); border-radius: 3px; background: var(--surface); padding: 0; cursor: pointer; }
+.dc-tgrid button.on { background: color-mix(in srgb, var(--primary) 26%, transparent); border-color: var(--primary); }
+
+.dc-outline .dc-ol { display: grid; gap: 2px; }
+.dc-outline .mi { text-align: left; min-height: 36px; border-radius: var(--r-full); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 719px) {
+ .dc-canvas { padding: 8px 0 88px; }
+}

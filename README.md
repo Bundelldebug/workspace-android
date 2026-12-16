@@ -4,81 +4,82 @@
 
 # Workspace
 
-**A unified Android office suite for documents, spreadsheets, presentations, and HWP/HWPX editing**
-
-Java · Android 8.0+ · WebView Liquid Glass UI · OOXML &amp; HWP Codec
+Documents, spreadsheets, presentations, PDFs, pictures, audio and video in one app, on Android and Windows.
 
 [![Latest release](https://img.shields.io/github/v/release/Bundelldebug/workspace-android?label=latest)](https://github.com/Bundelldebug/workspace-android/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Bundelldebug/workspace-android/total)](https://github.com/Bundelldebug/workspace-android/releases)
 [![License](https://img.shields.io/github/license/Bundelldebug/workspace-android)](LICENSE)
 
-[**Download APK**](https://github.com/Bundelldebug/workspace-android/releases/latest) · [All releases](https://github.com/Bundelldebug/workspace-android/releases) · [한국어](README-ko.md)
+[**Download**](https://github.com/Bundelldebug/workspace-android/releases/latest) · [한국어](README-ko.md)
 
 <table>
 <tr>
-<td width="30%"><img src="docs/images/phone-hub.png" alt="Workspace phone hub"></td>
-<td width="70%"><img src="docs/images/tablet-hub.png" alt="Workspace tablet layout"></td>
+<td width="25%"><img src="docs/images/phone-home.png" alt="Home"></td>
+<td width="25%"><img src="docs/images/phone-docs.png" alt="Document"></td>
+<td width="25%"><img src="docs/images/phone-sheets.png" alt="Spreadsheet"></td>
+<td width="25%"><img src="docs/images/phone-image-edit.png" alt="Picture editing"></td>
 </tr>
 <tr>
-<td align="center">Phone Hub</td>
-<td align="center">Tablet &amp; Folded Split Hub</td>
+<td align="center">Home</td>
+<td align="center">Document</td>
+<td align="center">Spreadsheet</td>
+<td align="center">Picture editing</td>
 </tr>
 </table>
 
 </div>
 
-> These captures are rendered from the Robolectric native host test suite (`WorkspaceUiTest`). Live Chromium WebView rendering of the HTML/CSS/JS editor (`Typing`, `Graphs`, `Present`) and home-screen widget placement have not been verified on physical devices.
+> Phone captures are from the Android emulator (API 37). The PC capture is the same app in Chromium at desktop size.
 
-## Contents
+## What it opens and saves
 
-[Features](#features) · [Home-screen Widget](#home-screen-widget) · [Install](#install) · [Privacy and network](#privacy-and-network) · [Known limits](#known-limits) · [Build](#build)
+| | Opens | Saves |
+|---|---|---|
+| Documents | DOCX, ODT, HWPX, HWP, DOC, RTF, Markdown, HTML, plain text | DOCX, ODT, HWPX, RTF, Markdown, HTML, plain text |
+| Spreadsheets | XLSX, ODS, XLS, CSV, TSV | XLSX, ODS, CSV, TSV |
+| Presentations | PPTX, ODP | PPTX, ODP |
+| PDF | view, search (Windows), print | — |
+| Pictures | PNG, JPEG, WebP, GIF, BMP, SVG, AVIF | rotate, flip, crop, pen and highlighter, saved over the original or as a copy |
+| Audio and video | whatever the system WebView can play (MP4, WebM, MP3, M4A, WAV, FLAC, OGG…) | — |
 
-## Features
+Files that can't be saved in their own format (HWP, DOC, XLS) are saved as a new file in a format you pick. Nothing is converted on a server: every format is read and written inside the app.
 
-- **3-in-1 Office Suite**:
-  - **Typing**: Rich text & HWP/HWPX/DOCX document editing, styles, outline headers, templates, focus mode, and page preview.
-  - **Graphs**: Multi-sheet spreadsheets (`XLSX`/`CSV`), formula engine, top floating sheet pills, and green selection styling.
-  - **Present**: Slide deck composer (`PPTX`), presenter playback mode, notes, transitions, and zoom badge.
-- **Liquid Glass Suite & Inspector UI**: Floating translucent editor pills, separated top bar capsules, template chooser with category sidebar & preview thumbnails, and toggleable right-side formatting inspector.
-- **Document Security**: Virtual HTTPS asset origin (`https://appassets.workspace.local`) with WebView file access disabled, path-normalized local `workspace_docs` isolation, HTML XSS sanitization, XXE blocking, and ZIP-bomb caps (`25–32 MB` / `1,000` entries).
+## Editing
 
-## Home-screen Widget
+- **Documents**: styles, fonts, lists and checklists, tables (merge, insert rows and columns), pictures, links, page setup, headers and footers, page breaks, find and replace, word count, outline, print and PDF export. Typing `* `, `1. ` or `[] ` at the start of a line starts a list.
+- **Spreadsheets**: formulas (SUM, AVERAGE, IF, VLOOKUP and more), fill handle, sort, filter, merge, freeze, number formats, several sheets, references between sheets that follow inserted rows and columns.
+- **Presentations**: layouts, text boxes, shapes, pictures, speaker notes, slide reordering, full-screen slideshow.
+- Undo and redo everywhere, autosave to the file you opened (when the app is allowed to write to it), and a local draft so changes survive if the app is closed.
 
-<table>
-<tr>
-<td width="50%"><img src="docs/images/widget-workspace-light.png" alt="Workspace Clear Liquid Glass widget light"></td>
-<td width="50%"><img src="docs/images/widget-workspace-dark.png" alt="Workspace Clear Liquid Glass widget dark"></td>
-</tr>
-<tr>
-<td align="center">Clear Liquid Glass Widget (Light)</td>
-<td align="center">Clear Liquid Glass Widget (Dark)</td>
-</tr>
-</table>
+## Viewer
 
-Provides 1-tap quick-create orbs (**Typing**, **Graphs**, **Present**) and recent document rows (`DOCX`, `XLSX`, `PPTX`, `HWP`) right from the home screen.
+The separate Viewer app has been merged into Workspace. PDFs, pictures, audio and video open here. Audio and video are streamed from the file instead of being loaded into memory.
+
+Not carried over from Viewer: text recognition (OCR), PDF page editing and PDF markup, screen capture, PSD/TIFF/HEIC decoding beyond what Android itself supports.
 
 ## Install
 
-**Requires:** Android 8.0 (API 26) or newer
+**Android**: Android 12 or newer. Download `Workspace_Android.apk` from the [latest release](https://github.com/Bundelldebug/workspace-android/releases/latest), or update from **State**.
 
-1. Download `Workspace_Android.apk` from the [latest release](https://github.com/Bundelldebug/workspace-android/releases/latest) (or update via **State**).
-2. Allow installing from your browser or file manager when prompted.
+**Windows**: Windows 10 or 11 with the Edge WebView2 runtime. Run `Workspace_Setup.exe` from the same release. It installs Workspace plus Typing, Graphs and Present shortcuts for the current user. Updating from an earlier version removes the old office engine (about 1.6 GB).
 
-> **Self-signed APK.** Play Protect may ask you to confirm installation because the APK is signed with the project's own key. In-app updates verify GitHub Releases HTTPS URLs and match the installed signing certificate SHA-256 before opening the installer.
+The APK is signed with the project's own key, so Play Protect may ask you to confirm. In-app updates only download from this repository's GitHub Releases over HTTPS and check the signing certificate before installing.
 
-## Privacy and network
+## Privacy
 
-- **Offline document engine**: All documents, recent history, and templates stay on your device.
-- **HTTPS-only update checks**: External WebView navigation is blocked; only GitHub Releases update checks connect online over HTTPS (`Bundelldebug/workspace-android`).
+Documents never leave the device. The editor page can't load anything from the network; the only connection the app makes is the update check to GitHub Releases.
 
-## Known limits
+## Not verified
 
-- JS syntax checks (`node --check`) and Robolectric UI/widget tests (`OK (5 tests)`) passed on Windows; **live WebView editor interaction and physical device installation have not been verified on hardware**.
-- Report issues in [Issues](https://github.com/Bundelldebug/workspace-android/issues) with your Android version and reproduction steps.
+- Physical phones, tablets and foldables (checked on the emulator only).
+- HWPX files saved here, opened in Hancom Office.
+- PDF export dialog and printing on Windows.
+- `.ppt` (old PowerPoint) files are not supported.
 
 ## Build
 
-Requires JDK 21 and Android SDK Build-Tools 35 (`aapt2`, `d8`, `zipalign`, `apksigner`).
+The editor is shared with the Windows app and lives in `../OneUI_Workspace_Native/app`; `build.ps1` copies it into the APK.
+
+Requires JDK 21 and Android SDK Build-Tools 35 (`aapt2`, `d8`, `zipalign`, `apksigner`); put the toolchain folder in `toolchain.path`.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
@@ -88,6 +89,4 @@ Outputs `dist/Workspace_Android.apk`.
 
 ## License
 
-[MIT License](LICENSE)
-
-An independent open-source project, not affiliated with Samsung Electronics or Apple Inc. All trademarks and file formats belong to their respective owners.
+[MIT License](LICENSE). Not affiliated with Microsoft, Hancom or Google. File format names belong to their owners.

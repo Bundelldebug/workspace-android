@@ -1,0 +1,225 @@
+// Home: template gallery, recent files (grid/list, filters, sort, search), open button, restore drafts.
+(function (root) {
+ 'use strict';
+ const { h, icon, iconButton, button, menu, dialog } = root.WUI;
+ const Store = root.WStore;
+
+ function when(t) {
+  if (!t) return '';
+  const d = new Date(t), now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const yest = new Date(now - 86400000).toDateString() === d.toDateString();
+  const hm = (d.getHours() < 12 ? '오전 ' : '오후 ') + ((d.getHours() % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0');
+  if (sameDay) return hm;
+  if (yest) return '어제 ' + hm;
+  if (d.getFullYear() === now.getFullYear()) return (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+  return d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.';
+ }
+
+ // scaled previews ------------------------------------------------------
+ function miniDoc(html, width) {
+  const w = width || 794;
+  const m = h('div.mini.doc', { html: html || '', style: { width: w + 'px', minHeight: Math.round(w * 1.42) + 'px', padding: Math.round(w * 0.1) + 'px ' + Math.round(w * 0.11) + 'px' } });
+  m.querySelectorAll('script, style, iframe, object').forEach(x => x.remove());
+  m.dataset.w = w;
+  return m;
+ }
+ function miniSheet(rows) {
+  const m = h('div.mini.sheet', { style: { gridTemplateColumns: '36px repeat(7, 96px)' } });
+  m.append(h('div.hd'));
+  for (let c = 0; c < 7; c++) m.append(h('div.hd', { text: root.WFormula.colName(c) }));
+  (rows || []).forEach((r, i) => { m.append(h('div.hd', { text: String(i + 1) })); for (let c = 0; c < 7; c++) m.append(h('div', { text: r[c] || '' })); });
+  m.dataset.w = 36 + 7 * 96;
+  return m;
+ }
+ function miniSlide(t) {
+  const sz = t.size || { w: 960, h: 540 };
+  const m = h('div.mini.slide', { style: { width: sz.w + 'px', height: sz.h + 'px', background: '#' + (t.bg || 'FFFFFF') } });
+  for (const it of t.items || []) {
+   const el = h('div.it', { style: { left: it.x + 'px', top: it.y + 'px', width: it.w + 'px', height: it.h + 'px' } });
+   if (it.type === 'shape') { el.style.background = it.fill ? '#' + it.fill : 'transparent'; if (it.shape === 'ellipse') el.style.borderRadius = '50%'; if (it.shape === 'roundRect') el.style.borderRadius = '16px'; }
+   if (it.html) el.innerHTML = it.html;
+   m.append(el);
+  }
+  m.dataset.w = sz.w;
+  return m;
+ }
+ function fit(box, mini) {
+  box.append(mini);
+  const apply = () => {
+   const w = box.clientWidth; if (!w) return;
+   const k = w / +mini.dataset.w;
+   // slides are wider than the card: center them vertically
+   const top = mini.classList.contains('slide') ? Math.max(0, (box.clientHeight - mini.offsetHeight * k) / 2) : 0;
+   mini.style.transform = 'translateY(' + top + 'px) scale(' + k + ')';
+  };
+  requestAnimationFrame(apply);
+  if (root.ResizeObserver) new ResizeObserver(apply).observe(box);
+ }
+ function previewFor(model, box) {
+  if (!model) return;
+  if (model.kind === 'docs') fit(box, miniDoc(model.html, model.page && model.page.w ? Math.round(model.page.w * 4 / 3) : 794));
+  else if (model.kind === 'sheets') fit(box, miniSheet(root.WApp.thumbOf(model).cells));
+  else if (model.kind === 'slides') fit(box, miniSlide(root.WApp.thumbOf(model)));
+ }
+ function previewThumb(entry, box) {
+  const t = entry.thumb;
+  if (!t) { box.append(h('div.blank-mark', null, h('span.ficon.' + (entry.kind || 'docs'), { html: icon(root.WApp.iconFor(entry), 28), style: { width: '48px', height: '48px', borderRadius: '14px' } }))); return; }
+  if (entry.kind === 'docs') fit(box, miniDoc(t.html, t.w || 600));
+  else if (entry.kind === 'sheets') fit(box, miniSheet(t.cells));
+  else if (entry.kind === 'slides') fit(box, miniSlide(t));
+ }
+
+ function create(App) {
+  const kindLock = App.info.app.kind !== 'workspace' && App.info.app.kind ? App.info.app.kind : null;
+  const state = { filter: kindLock || 'all', q: '', view: Store.settings.homeView, sort: Store.settings.homeSort };
+  const el = h('section.screen.home');
+  const search = h('input', { type: 'search', placeholder: kindLock ? App.KIND_NAME[kindLock] + ' 검색' : '최근 문서 검색', 'aria-label': '검색' });
+  const clear = iconButton('close', '지우기', () => { search.value = ''; state.q = ''; renderFiles(); search.focus(); }, 'sm');
+  clear.hidden = true;
+  search.addEventListener('input', () => { state.q = search.value.trim().toLowerCase(); clear.hidden = !state.q; renderFiles(); });
+  const settingsBtn = iconButton('settings', '설정', () => openSettings(App));
+  const bar = h('header.home-bar', { 'data-drag': '' },
+   h('div.brand', null, App.appMark(kindLock), h('span.name', { text: App.info.app.name || '워크스페이스' })),
+   h('label.search', null, h('span', { html: icon('search'), style: { display: 'grid' } }), search, clear),
+   settingsBtn, App.windowControls());
+  settingsBtn.classList.add('home-settings');
+  const main = h('main.home-main');
+  el.append(bar, main);
+
+  // template gallery
+  const band = h('section.band');
+  const tplWrap = h('div.wrap');
+  const tplList = root.WTemplates.list.filter(t => !kindLock || t.kind === kindLock);
+  const showAll = button('템플릿 모두 보기', { kind: 'text', icon: 'grid_view' });
+  const row = h('div.tpl-row.one-line');
+  let expanded = false;
+  showAll.addEventListener('click', () => { expanded = !expanded; row.classList.toggle('one-line', !expanded); showAll.querySelector('span').textContent = expanded ? '접기' : '템플릿 모두 보기'; root.WMotion.animate(row, [{ opacity: .6, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], 'default-spatial'); });
+  const card = t => {
+   const thumb = h('div.thumb');
+   const b = h('button.tpl' + (t.kind === 'slides' ? '.wide' : ''), { type: 'button', 'aria-label': t.name }, thumb, h('span.label', { text: t.name }), h('span.sub', { text: t.blank ? '' : App.KIND_NAME[t.kind] }));
+   if (t.blank) thumb.append(h('div.blank-mark.' + t.kind, null, h('span.plus', { html: icon('add') })));
+   else requestAnimationFrame(() => previewFor(t.make(), thumb));
+   b.addEventListener('click', () => App.newDocument(t, thumb));
+   return b;
+  };
+  // blank first, then templates; slides cards are wider, so keep the row tidy by kind order
+  const ordered = tplList.filter(t => t.blank).concat(tplList.filter(t => !t.blank));
+  ordered.forEach(t => row.append(card(t)));
+  tplWrap.append(h('div.band-head', null, h('h2', { text: '새로 만들기' }), ordered.length > 6 ? showAll : null), row);
+  band.append(tplWrap);
+  main.append(band);
+
+  // recent
+  const rec = h('section.recent.wrap');
+  const chips = h('div.filters');
+  const kinds = kindLock ? [] : [['all', '전체'], ['docs', '문서'], ['sheets', '스프레드시트'], ['slides', '프레젠테이션'], ['pdf', 'PDF']];
+  const chipEls = kinds.map(([k, label]) => { const c = h('button.chip', { type: 'button', 'data-k': k }); c.innerHTML = (k === state.filter ? icon('check', 18) : '') + '<span></span>'; c.querySelector('span').textContent = label; c.classList.toggle('on', k === state.filter); c.addEventListener('click', () => { state.filter = k; syncChips(); renderFiles(); }); return c; });
+  const syncChips = () => chipEls.forEach(c => { const on = c.dataset.k === state.filter; c.classList.toggle('on', on); const s = c.querySelector('span').textContent; c.innerHTML = (on ? icon('check', 18) : '') + '<span></span>'; c.querySelector('span').textContent = s; });
+  chips.append(...chipEls);
+  const sortBtn = iconButton('sort', '정렬', () => menu(sortBtn, [{ header: '정렬' }, { label: '최근에 연 순서', check: state.sort === 'time', value: 'time' }, { label: '이름순', check: state.sort === 'name', value: 'name' }, { label: '종류별', check: state.sort === 'kind', value: 'kind' }]).then(v => { if (v) { state.sort = v; Store.setSetting('homeSort', v); renderFiles(); } }));
+  const viewGrid = h('button.ib.sl', { 'aria-label': '격자 보기', 'data-tip': '격자 보기', html: icon('grid_view'), 'aria-pressed': String(state.view === 'grid') });
+  const viewList = h('button.ib.sl', { 'aria-label': '목록 보기', 'data-tip': '목록 보기', html: icon('list_view'), 'aria-pressed': String(state.view === 'list') });
+  const setView = v => { state.view = v; Store.setSetting('homeView', v); viewGrid.setAttribute('aria-pressed', String(v === 'grid')); viewList.setAttribute('aria-pressed', String(v === 'list')); renderFiles(true); };
+  viewGrid.onclick = () => setView('grid'); viewList.onclick = () => setView('list');
+  const restore = h('div');
+  const files = h('div.files');
+  rec.append(h('div.sec-head', null, h('h2', { text: kindLock ? '최근 ' + App.KIND_NAME[kindLock] : '최근 문서' }), sortBtn, h('div.cbg', null, viewGrid, viewList)), kinds.length ? chips : null, restore, files);
+  main.append(rec);
+
+  const fab = h('button.fab.home-fab.sl', { type: 'button', 'aria-label': '파일 열기' });
+  fab.innerHTML = icon('folder_open') + '<span class="label">파일 열기</span>';
+  fab.addEventListener('click', () => App.openDialog(kindLock));
+  el.append(fab);
+  let lastTop = 0;
+  main.addEventListener('scroll', () => { const t = main.scrollTop; if (Math.abs(t - lastTop) > 8) { fab.classList.toggle('collapsed', t > lastTop && t > 80); lastTop = t; } }, { passive: true });
+
+  function entries() {
+   let list = Store.recent();
+   if (state.filter !== 'all') list = list.filter(r => r.kind === state.filter);
+   if (state.q) list = list.filter(r => (r.name + '.' + (r.ext || '') + ' ' + (r.path || '')).toLowerCase().includes(state.q));
+   const cmp = { time: (a, b) => b.time - a.time, name: (a, b) => a.name.localeCompare(b.name, 'ko'), kind: (a, b) => (a.kind || '').localeCompare(b.kind || '') || b.time - a.time }[state.sort];
+   return list.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || cmp(a, b));
+  }
+  function itemMenu(btn, r) {
+   menu(btn, [
+    { label: '열기', icon: 'open_new', run: () => App.openRecent(r) },
+    { label: r.pinned ? '고정 해제' : '맨 위에 고정', icon: 'pin', run: () => { Store.pin(r, !r.pinned); renderFiles(); } },
+    r.path && App.platform === 'windows' ? { label: '폴더에서 보기', icon: 'folder_open', run: () => root.WHost.call('reveal', { path: r.path }) } : null,
+    '-',
+    { label: '목록에서 빼기', icon: 'remove', run: () => { Store.forget(r); if (r.draftOnly) Store.dropDraft(r.id); renderFiles(); } }
+   ].filter(Boolean));
+  }
+  function renderFiles(animate) {
+   const list = entries();
+   files.className = 'files ' + state.view;
+   files.innerHTML = '';
+   if (!list.length) {
+    files.className = 'files';
+    const empty = state.q ? ['search', '찾는 문서가 없습니다', '다른 이름으로 찾아보세요.'] : ['recent', '최근 문서가 없습니다', '새로 만들거나 파일을 열면 여기에 표시됩니다.' + (App.platform === 'windows' ? ' 창에 파일을 끌어다 놓아도 됩니다.' : '')];
+    files.append(h('div.empty', null, h('div.art', { html: icon(empty[0]) }), h('h3', { text: empty[1] }), h('span', { text: empty[2] })));
+    return;
+   }
+   list.forEach((r, i) => {
+    const more = iconButton('more_vert', '더보기', e => { e.stopPropagation(); itemMenu(more, r); }, 'sm');
+    const fic = h('span.ficon.' + (r.kind || 'docs'), { html: icon(App.iconFor(r)) });
+    let node;
+    if (state.view === 'grid') {
+     const thumb = h('div.thumb');
+     node = h('div.file-card.' + (r.kind || 'docs'), { role: 'button', tabindex: '0', title: r.path || r.name }, thumb, h('div.meta', null, fic, h('span.name', { text: r.name + (r.ext && !r.draftOnly ? '.' + r.ext : '') }), more, h('span.when', { text: (r.draftOnly ? '임시 보관 · ' : '') + when(r.time) })));
+     if (r.pinned) node.append(h('span.pinmark', { html: icon('pin') }));
+     requestAnimationFrame(() => previewThumb(r, thumb));
+    } else {
+     node = h('div.file-row', { role: 'button', tabindex: '0' }, fic, h('div', { style: { minWidth: 0 } }, h('div.name', { text: r.name + (r.ext && !r.draftOnly ? '.' + r.ext : '') }), h('div.path', { text: r.draftOnly ? '임시 보관된 새 문서' : (r.path || '') })), h('span.when', { text: when(r.time) }), h('span.size', { text: r.size ? App.fmtSize(r.size) : '' }), more);
+     if (r.pinned) node.querySelector('.name').prepend(h('span', { html: icon('pin', 14), style: { display: 'inline-block', verticalAlign: '-2px', marginRight: '6px', color: 'var(--tertiary)' } }));
+    }
+    const open = () => App.openRecent(r, node.querySelector('.thumb') || node);
+    node.addEventListener('click', open);
+    node.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
+    node.addEventListener('contextmenu', e => { e.preventDefault(); itemMenu({ x: e.clientX, y: e.clientY }, r); });
+    files.append(node);
+    if (animate !== false && i < 24) root.WMotion.animate(node, [{ opacity: 0, transform: 'translateY(10px) scale(.98)' }, { opacity: 1, transform: 'none' }], 'default-spatial', { delay: i * 18 });
+   });
+  }
+  async function renderRestore() {
+   const drafts = (await Store.drafts()).filter(d => d && d.model && !Store.recent().some(r => (r.path && r.path === d.id) || (r.draftOnly && r.id === d.id)));
+   restore.innerHTML = '';
+   if (!drafts.length) return;
+   const card = h('div.restore-card', null, h('span', { html: icon('history'), style: { display: 'grid' } }), h('span', { text: '저장하지 않고 닫힌 문서 ' + drafts.length + '개가 있습니다.' }),
+    button('살펴보기', { kind: 'text', onclick: () => menu(card.querySelector('.btn'), drafts.map(d => ({ label: d.name, icon: App.KIND_ICON[d.kind], run: () => App.openDraft(d) })).concat(['-', { label: '모두 버리기', icon: 'delete', danger: true, run: () => { drafts.forEach(d => Store.dropDraft(d.id)); restore.innerHTML = ''; } }])) }));
+   restore.append(card);
+  }
+  renderFiles();
+  renderRestore();
+  return {
+   el,
+   refresh: () => renderFiles(false),
+   focusTemplates: () => { main.scrollTo({ top: 0, behavior: 'smooth' }); if (!expanded) showAll.click(); }
+  };
+ }
+
+ // settings -------------------------------------------------------------
+ function openSettings(App) {
+  const s = Store.settings;
+  const themeGroup = h('div.cbg');
+  [['system', '시스템'], ['light', '밝게'], ['dark', '어둡게']].forEach(([v, l]) => {
+   const b = h('button.btn.xs.sl', { type: 'button', text: l, 'aria-pressed': String(s.theme === v) });
+   b.addEventListener('click', () => { Store.setSetting('theme', v); themeGroup.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); document.dispatchEvent(new Event('ws-theme')); });
+   themeGroup.append(b);
+  });
+  const sw = (key, label, desc) => {
+   const t = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(!!s[key]), 'aria-label': label });
+   t.addEventListener('click', () => { const v = t.getAttribute('aria-checked') !== 'true'; t.setAttribute('aria-checked', String(v)); Store.setSetting(key, v); });
+   return h('div.row', null, h('span', null, h('div', { text: label }), desc ? h('div.t-body-s.muted', { text: desc }) : null), t);
+  };
+  const body = h('div', null,
+   h('div.row', null, h('span', { text: '테마' }), themeGroup),
+   sw('autosave', '파일에 자동 저장', '저장한 적 있는 파일은 고칠 때마다 같은 형식으로 다시 씁니다. 끄면 변경 사항은 저장할 때까지 이 기기에 임시 보관됩니다.'),
+   sw('spell', '맞춤법 검사 표시'),
+   h('div.row', null, h('span.t-body-s.muted', { text: (App.info.app.name || '워크스페이스') + ' ' + (App.info.app.version || '') + ' · Book Project' })));
+  dialog({ title: '설정', body, actions: [{ label: '닫기', value: true, default: true }] });
+ }
+ document.addEventListener('ws-theme', () => { const pref = root.WStore.settings.theme; const dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.classList.toggle('dark', dark); root.WHost.call('setTheme', { dark }).catch(() => {}); });
+
+ root.WHome = { create, when, previewFor };
+})(window);

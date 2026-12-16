@@ -62,7 +62,7 @@ public class WorkspaceWidget extends AppWidgetProvider {
         RemoteViews rv = new RemoteViews(c.getPackageName(), layout);
         applyStyle(c, rv, mode);
 
-        JSONArray rec = OfficeCodec.getRecent(c, "workspace");
+        JSONArray rec = Recents.list(c);
         int n = rec.length();
 
         rv.setOnClickPendingIntent(R.id.ww_root, openAppIntent(c, 200 + mode * 20));
@@ -76,14 +76,14 @@ public class WorkspaceWidget extends AppWidgetProvider {
         }
 
         if (mode == 2) {
-            rv.setTextViewText(R.id.ww_count, n > 0 ? ("문서 " + n + "개") : "DOC · XLS · HWP");
+            rv.setTextViewText(R.id.ww_count, n > 0 ? ("문서 " + n + "개") : "문서 · 시트 · PDF");
             JSONObject first = n > 0 ? rec.optJSONObject(0) : null;
             rv.setTextViewText(R.id.ww_r1_name, first != null ? first.optString("name", "제목 없음") : "새 문서 만들기");
             return rv;
         }
 
         if (n > 0) rv.setTextViewText(R.id.ww_count, "문서 " + n + "개");
-        else rv.setTextViewText(R.id.ww_count, "DOC · XLS · HWP");
+        else rv.setTextViewText(R.id.ww_count, "문서 · 시트 · PDF");
 
         rv.setOnClickPendingIntent(R.id.ww_new_graphs, newDocIntent(c, 203, "graphs", "budget"));
         rv.setOnClickPendingIntent(R.id.ww_new_present, newDocIntent(c, 204, "present", "pitch"));
@@ -108,16 +108,15 @@ public class WorkspaceWidget extends AppWidgetProvider {
     }
 
     private static void applyStyle(Context c, RemoteViews rv, int mode) {
-        SharedPreferences p = OfficeCodec.prefs(c);
-        String style = p.getString("ui_glass_style", "prism");
+        SharedPreferences p = Recents.prefs(c);
+        String style = "google"; // M3 tonal surfaces
         boolean isE = "google".equals(style);
         boolean isG = "blur".equals(style);
         String theme = p.getString("ui_theme", "system");
         boolean dark;
         if ("dark".equals(theme)) dark = true;
         else if ("light".equals(theme)) dark = false;
-        else if (isE) dark = true;
-        else dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+                else dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
 
         int bgRes = isE ? (dark ? R.drawable.widget_bg_android_dark : R.drawable.widget_bg_android_light)
                 : (isG ? (dark ? R.drawable.widget_bg_oneui_dark : R.drawable.widget_bg_oneui_light)
@@ -152,8 +151,8 @@ public class WorkspaceWidget extends AppWidgetProvider {
             return;
         }
         rv.setViewVisibility(rowId, View.VISIBLE);
-        String kind = it.optString("kind", "typing");
-        String tag = "graphs".equals(kind) ? "XLS" : ("present".equals(kind) ? "PPT" : "DOC");
+        String kind = it.optString("kind", "docs");
+        String tag = "sheets".equals(kind) ? "XLS" : "slides".equals(kind) ? "PPT" : "pdf".equals(kind) ? "PDF" : "image".equals(kind) ? "IMG" : "media".equals(kind) ? "AV" : "DOC";
         rv.setTextViewText(kindId, tag);
         rv.setTextViewText(nameId, it.optString("name", "제목 없음"));
         rv.setTextViewText(timeId, it.optString("time", ""));

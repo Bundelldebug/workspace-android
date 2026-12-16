@@ -2,92 +2,91 @@
 
 <img src="docs/images/icon.png" width="96" alt="워크스페이스 아이콘">
 
-# 워크스페이스 (Workspace)
+# 워크스페이스
 
-**워드/한글 · 스프레드시트 · 프레젠테이션 리퀴드 글래스 Android 오피스 앱**
+문서·스프레드시트·프레젠테이션·PDF·사진·음악·동영상을 한 앱에서. 안드로이드와 Windows용.
 
-Java · Android 8.0+ · WebView Liquid Glass UI · OOXML &amp; HWP 코덱
+[![최신 릴리스](https://img.shields.io/github/v/release/Bundelldebug/workspace-android?label=latest)](https://github.com/Bundelldebug/workspace-android/releases/latest)
+[![라이선스](https://img.shields.io/github/license/Bundelldebug/workspace-android)](LICENSE)
 
-[![최신 버전](https://img.shields.io/github/v/release/Bundelldebug/workspace-android?label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84)](https://github.com/Bundelldebug/workspace-android/releases/latest)
-[![다운로드 수](https://img.shields.io/github/downloads/Bundelldebug/workspace-android/total?label=%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C)](https://github.com/Bundelldebug/workspace-android/releases)
-[![라이선스](https://img.shields.io/github/license/Bundelldebug/workspace-android?label=%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4)](LICENSE)
-
-[**APK 다운로드**](https://github.com/Bundelldebug/workspace-android/releases/latest) · [모든 릴리스](https://github.com/Bundelldebug/workspace-android/releases) · [English](README.md)
+[**내려받기**](https://github.com/Bundelldebug/workspace-android/releases/latest) · [English](README.md)
 
 <table>
 <tr>
-<td width="30%"><img src="docs/images/phone-hub.png" alt="워크스페이스 모바일 허브"></td>
-<td width="70%"><img src="docs/images/tablet-hub.png" alt="워크스페이스 태블릿 허브"></td>
+<td width="25%"><img src="docs/images/phone-home.png" alt="홈"></td>
+<td width="25%"><img src="docs/images/phone-docs.png" alt="문서"></td>
+<td width="25%"><img src="docs/images/phone-sheets.png" alt="스프레드시트"></td>
+<td width="25%"><img src="docs/images/phone-image-edit.png" alt="사진 편집"></td>
 </tr>
 <tr>
-<td align="center">모바일 허브</td>
-<td align="center">태블릿 분할 허브</td>
+<td align="center">홈</td>
+<td align="center">문서</td>
+<td align="center">스프레드시트</td>
+<td align="center">사진 편집</td>
 </tr>
 </table>
 
 </div>
 
-> 위 이미지는 Robolectric 호스트 테스트(`WorkspaceUiTest`)에서 네이티브 허브와 위젯을 렌더링한 화면입니다. WebView 기반 HTML/CSS/JS 편집기 실화면과 실기기 위젯 배치는 아직 확인하지 못했습니다.
+> 휴대폰 화면은 안드로이드 에뮬레이터(API 37)에서, PC 화면은 같은 앱을 데스크톱 크기의 Chromium에서 찍었습니다.
 
-## 차례
+## 열고 저장할 수 있는 파일
 
-[주요 기능](#주요-기능) · [홈 화면 위젯](#홈-화면-위젯) · [설치](#설치) · [개인정보와 네트워크](#개인정보와-네트워크) · [알려진 제한](#알려진-제한) · [빌드](#빌드)
+| | 열기 | 저장 |
+|---|---|---|
+| 문서 | DOCX, ODT, HWPX, HWP, DOC, RTF, 마크다운, HTML, 텍스트 | DOCX, ODT, HWPX, RTF, 마크다운, HTML, 텍스트 |
+| 스프레드시트 | XLSX, ODS, XLS, CSV, TSV | XLSX, ODS, CSV, TSV |
+| 프레젠테이션 | PPTX, ODP | PPTX, ODP |
+| PDF | 보기, 검색(Windows), 인쇄 | — |
+| 사진 | PNG, JPEG, WebP, GIF, BMP, SVG, AVIF | 회전, 뒤집기, 자르기, 펜·형광펜 — 원본에 저장하거나 사본으로 저장 |
+| 음악·동영상 | 시스템 WebView가 재생할 수 있는 형식(MP4, WebM, MP3, M4A, WAV, FLAC, OGG 등) | — |
 
-## 주요 기능
+원래 형식으로 저장할 수 없는 파일(HWP, DOC, XLS)은 고른 형식의 새 파일로 저장합니다. 서버로 보내 변환하지 않고 모든 형식을 앱 안에서 읽고 씁니다.
 
-- **3종 오피스 편집기 통합**:
-  - **타이핑**: 문서 · HWP / HWPX / DOCX 리치 편집, 템플릿 선택기, 개요 탐색, 집중 모드.
-  - **그래프즈**: 다중 시트(`XLSX`/`CSV`), 수식 계산, 상단 플로팅 시트 알약.
-  - **프레젠트**: 슬라이드 덱(`PPTX`), 재생 컨트롤, 발표자 노트, 확대/축소 알약.
-- **리퀴드 글래스 편집 UI**: 상단 분리형 글래스 툴바 캡슐, 왼쪽 카테고리 템플릿 선택기, 우측 접이식 서식 인스펙터 패널을 제공합니다.
-- **보안 설계**: 파일 접근을 전면 차단한 가상 HTTPS 에셋 로더(`https://appassets.workspace.local`), `workspace_docs` 정규화 경로 격리, HTML XSS 새니타이저, XXE 차단 및 ZIP-bomb(`25~32 MB` / `1,000`항목) 제한이 적용되어 있습니다.
+## 편집
 
-## 홈 화면 위젯
+- **문서**: 스타일, 글꼴, 목록·체크리스트, 표(병합, 행·열 넣기), 그림, 링크, 페이지 설정, 머리글·바닥글, 페이지 나누기, 찾기 및 바꾸기, 글자 수, 개요, 인쇄, PDF로 내보내기. 줄 처음에 `* `, `1. `, `[] `를 치면 목록이 됩니다.
+- **스프레드시트**: 수식(SUM, AVERAGE, IF, VLOOKUP 등), 채우기 핸들, 정렬, 필터, 병합, 틀 고정, 숫자 형식, 여러 시트, 행·열을 넣어도 따라가는 시트 간 참조.
+- **프레젠테이션**: 레이아웃, 텍스트 상자, 도형, 그림, 발표자 노트, 슬라이드 순서 바꾸기, 전체 화면 슬라이드쇼.
+- 모든 화면에서 실행 취소·다시 실행, 연 파일에 자동 저장(쓰기 권한이 있을 때), 앱이 닫혀도 남는 임시 보관본.
 
-<table>
-<tr>
-<td width="50%"><img src="docs/images/widget-workspace-light.png" alt="워크스페이스 클리어 글래스 위젯 라이트"></td>
-<td width="50%"><img src="docs/images/widget-workspace-dark.png" alt="워크스페이스 클리어 글래스 위젯 다크"></td>
-</tr>
-<tr>
-<td align="center">클리어 리퀴드 글래스 위젯 (라이트)</td>
-<td align="center">클리어 리퀴드 글래스 위젯 (다크)</td>
-</tr>
-</table>
+## 뷰어
 
-타이핑·그래프즈·프레젠트 새 문서 빠른 생성 버튼과 최근 문서 바로가기를 홈 화면 위젯에서 제공합니다.
+따로 있던 뷰어 앱을 워크스페이스에 합쳤습니다. PDF, 사진, 음악, 동영상도 여기서 엽니다. 음악·동영상은 메모리에 통째로 올리지 않고 파일에서 바로 읽어 재생합니다.
+
+뷰어에서 옮겨 오지 않은 기능: 글자 인식(OCR), PDF 페이지 편집·PDF 마크업, 화면 캡처, 안드로이드가 직접 지원하지 않는 PSD/TIFF/HEIC 해석.
 
 ## 설치
 
-**요구 사양:** Android 8.0 (API 26) 이상
+**안드로이드**: 안드로이드 12 이상. [최신 릴리스](https://github.com/Bundelldebug/workspace-android/releases/latest)에서 `Workspace_Android.apk`를 받거나 **스테이트**에서 업데이트하세요.
 
-1. [최신 릴리스](https://github.com/Bundelldebug/workspace-android/releases/latest)에서 `Workspace_Android.apk`를 받아 설치합니다(또는 **스테이트** 앱에서 업데이트).
-2. 알 수 없는 출처 앱 설치 안내가 나타나면 허용합니다.
+**Windows**: Edge WebView2 런타임이 있는 Windows 10/11. 같은 릴리스의 `Workspace_Setup.exe`를 실행하면 현재 사용자에게 워크스페이스와 타이핑·그래프즈·프레젠트 바로가기를 설치합니다. 이전 버전에서 업데이트하면 예전 오피스 엔진(약 1.6GB)을 지웁니다.
 
-> **자체 서명 APK입니다.** Play 프로텍트 확인 창이 뜰 수 있습니다. 앱 내 업데이터는 GitHub Releases HTTPS URL과 기존 서명 인증서 SHA-256 일치를 검증합니다.
+APK는 이 프로젝트의 자체 키로 서명되어 Play 프로텍트가 확인을 요청할 수 있습니다. 앱 안 업데이트는 이 저장소의 GitHub 릴리스에서만 HTTPS로 받고, 설치 전에 서명 인증서를 확인합니다.
 
-## 개인정보와 네트워크
+## 개인정보
 
-- **완전 오프라인 문서 처리**: 모든 문서와 최근 기록은 기기 내부에만 저장되며 외부 네트워크 요청을 차단합니다.
-- **업데이트 확인**: GitHub Releases HTTPS 조회(`Bundelldebug/workspace-android`) 외에는 네트워크를 사용하지 않습니다.
+문서는 기기 밖으로 나가지 않습니다. 편집 화면은 네트워크에서 아무것도 불러올 수 없고, 앱이 하는 연결은 GitHub 릴리스 업데이트 확인뿐입니다.
 
-## 알려진 제한
+## 확인하지 못한 것
 
-- 편집기 JS 구문 검사(`node --check`)와 Robolectric 허브/위젯 테스트(`OK (5 tests)`)는 통과했으나 **실기기 설치 및 WebView 실렌더링은 확인하지 못했습니다.**
-- 문제는 [Issues](https://github.com/Bundelldebug/workspace-android/issues)에 Android 버전과 함께 남겨 주세요.
+- 실제 휴대폰·태블릿·폴더블(에뮬레이터에서만 확인).
+- 여기서 저장한 HWPX를 한컴오피스에서 연 모습.
+- Windows의 PDF 내보내기 대화상자와 실제 인쇄.
+- `.ppt`(예전 파워포인트) 파일은 지원하지 않습니다.
 
 ## 빌드
 
-JDK 21 및 Android SDK Build-Tools 35(`aapt2`, `d8`, `zipalign`, `apksigner`)가 필요합니다.
+편집기는 Windows 앱과 같은 코드이며 `../OneUI_Workspace_Native/app`에 있습니다. `build.ps1`이 APK에 복사해 넣습니다.
+
+JDK 21과 Android SDK Build-Tools 35(`aapt2`, `d8`, `zipalign`, `apksigner`)가 필요하며, 도구 폴더 경로를 `toolchain.path`에 적어 두세요.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-빌드 후 `dist/Workspace_Android.apk`가 생성됩니다.
+결과물은 `dist/Workspace_Android.apk`입니다.
 
 ## 라이선스
 
-[MIT License](LICENSE)
-
-삼성전자 또는 Apple Inc.와 무관한 개인 오픈소스 프로젝트입니다.
+[MIT 라이선스](LICENSE). Microsoft, 한글과컴퓨터, Google과 관계없는 프로젝트이며 파일 형식 이름은 각 권리자에게 속합니다.

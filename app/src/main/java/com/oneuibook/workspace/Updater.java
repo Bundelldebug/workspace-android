@@ -38,7 +38,7 @@ final class Updater {
 
     static void autoCheck(Activity a) {
         if ("robolectric".equals(Build.FINGERPRINT)) return;
-        SharedPreferences p = OfficeCodec.prefs(a);
+        SharedPreferences p = Recents.prefs(a);
         long now = System.currentTimeMillis();
         if (now - p.getLong("update_last", 0) < DAY) return;
         p.edit().putLong("update_last", now).apply();

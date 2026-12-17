@@ -59,7 +59,7 @@ import java.util.concurrent.Executors;
  * web → WorkspaceAndroid.postMessage({ id, method, args }), host → window.__wsHost({ id, result | error } | { event, data }).
  */
 public final class MainActivity extends Activity {
-    static final String VERSION = "9.5 B1A1";
+    static final String VERSION = "9.5 B1A3";
     static final String APP_HOST = "appassets.workspace.local", FILE_HOST = "files.workspace.local";
     static final String ORIGIN = "https://" + APP_HOST;
     private static final int REQ_OPEN = 5101, REQ_CREATE = 5102, REQ_IMAGE = 5103;

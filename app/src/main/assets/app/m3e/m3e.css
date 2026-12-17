@@ -21,6 +21,28 @@
  --font: "Google Sans Text", "Google Sans", "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif;
  --font-display: "Google Sans Display", "Google Sans", "Segoe UI Variable Display", "Segoe UI", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
  --docs: #1A73E8; --sheets: #188038; --slides: #E37400; --pdfc: #D93025;
+ --docs-on: #FFFFFF; --sheets-on: #FFFFFF; --slides-on: #FFFFFF; --pdfc-on: #FFFFFF;
+ --docs-container: #D3E3FD; --docs-on-container: #041E49;
+ --sheets-container: #C4EED0; --sheets-on-container: #072711;
+ --slides-container: #FFDDB3; --slides-on-container: #2A1800;
+ --pdfc-container: #FFDAD6; --pdfc-on-container: #410002;
+ /* type scale (M3) and the M3 Expressive emphasized styles. Korean text falls back to fonts
+    with 400/700 only, so emphasis uses 600, which those fonts draw bold. */
+ --t-display-l: 400 57px/64px var(--font-display); --t-display-l-emph: 600 57px/64px var(--font-display);
+ --t-display-m: 400 45px/52px var(--font-display); --t-display-m-emph: 600 45px/52px var(--font-display);
+ --t-display-s: 400 36px/44px var(--font-display); --t-display-s-emph: 600 36px/44px var(--font-display);
+ --t-headline-l: 400 32px/40px var(--font-display); --t-headline-l-emph: 600 32px/40px var(--font-display);
+ --t-headline-m: 400 28px/36px var(--font-display); --t-headline-m-emph: 600 28px/36px var(--font-display);
+ --t-headline-s: 400 24px/32px var(--font-display); --t-headline-s-emph: 600 24px/32px var(--font-display);
+ --t-title-l: 400 22px/28px var(--font-display); --t-title-l-emph: 600 22px/28px var(--font-display);
+ --t-title-m: 500 16px/24px var(--font); --t-title-m-emph: 700 16px/24px var(--font);
+ --t-title-s: 500 14px/20px var(--font); --t-title-s-emph: 700 14px/20px var(--font);
+ --t-body-l: 400 16px/24px var(--font); --t-body-l-emph: 600 16px/24px var(--font);
+ --t-body-m: 400 14px/20px var(--font); --t-body-m-emph: 600 14px/20px var(--font);
+ --t-body-s: 400 12px/16px var(--font); --t-body-s-emph: 600 12px/16px var(--font);
+ --t-label-l: 500 14px/20px var(--font); --t-label-l-emph: 700 14px/20px var(--font);
+ --t-label-m: 500 12px/16px var(--font); --t-label-m-emph: 700 12px/16px var(--font);
+ --t-label-s: 500 11px/16px var(--font); --t-label-s-emph: 700 11px/16px var(--font);
 }
 :root.dark {
  color-scheme: dark;
@@ -39,7 +61,12 @@
  --shadow-1: 0 1px 2px rgba(0,0,0,.5), 0 1px 3px 1px rgba(0,0,0,.25);
  --shadow-2: 0 1px 2px rgba(0,0,0,.5), 0 2px 6px 2px rgba(0,0,0,.3);
  --shadow-3: 0 4px 8px 3px rgba(0,0,0,.3), 0 1px 3px rgba(0,0,0,.5);
- --docs: #8AB4F8; --sheets: #81C995; --slides: #FDD663; --pdfc: #F28B82;
+ --docs: #8AB4F8; --sheets: #81C995; --slides: #FFB870; --pdfc: #F28B82;
+ --docs-on: #062E6F; --sheets-on: #0A3818; --slides-on: #472A00; --pdfc-on: #601410;
+ --docs-container: #0842A0; --docs-on-container: #D3E3FD;
+ --sheets-container: #0F5223; --sheets-on-container: #C4EED0;
+ --slides-container: #653E00; --slides-on-container: #FFDDB3;
+ --pdfc-container: #8C1D18; --pdfc-on-container: #FFDAD6;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -77,20 +104,20 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 :focus-visible { outline: 2px solid var(--secondary); outline-offset: 2px; }
 .ripple { position: absolute; border-radius: 50%; background: currentColor; opacity: .12; pointer-events: none; transform: scale(0); z-index: -1; }
 
-/* buttons — round at rest, morph tighter while pressed */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border: 0; border-radius: var(--r-full); cursor: pointer; white-space: nowrap; overflow: hidden;
- font: 500 14px/20px var(--font); letter-spacing: .1px; background: transparent; color: var(--primary); user-select: none;
- transition: border-radius var(--m-press-d) var(--m-press), background-color var(--m-default-effects-d) var(--m-default-effects), color var(--m-default-effects-d) var(--m-default-effects), box-shadow var(--m-default-effects-d) var(--m-default-effects), padding var(--m-fast-spatial-d) var(--m-fast-spatial); }
+/* buttons (M3E): XS 32 / S 40 / M 56 / L 96 / XL 136dp high, round at rest; pressed corners 8/8/12/16/16;
+   toggle buttons go square when selected (12/12/16/28/28) */
+.btn { --bh: 40px; --bpad: 16px; --bpress: 8px; --bsq: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--bh); padding: 0 var(--bpad); border: 0; border-radius: calc(var(--bh) / 2); cursor: pointer; white-space: nowrap; overflow: hidden;
+ font: var(--t-label-l); letter-spacing: .1px; background: transparent; color: var(--primary); user-select: none;
+ transition: border-radius var(--m-fast-spatial-d) var(--m-fast-spatial), background-color var(--m-default-effects-d) var(--m-default-effects), color var(--m-default-effects-d) var(--m-default-effects), box-shadow var(--m-default-effects-d) var(--m-default-effects), padding var(--m-fast-spatial-d) var(--m-fast-spatial), flex-grow var(--m-fast-spatial-d) var(--m-fast-spatial); }
 .btn .ic { width: 20px; height: 20px; }
-.btn:active:not(:disabled) { border-radius: var(--r-sm); }
-.btn.xs { height: 32px; padding: 0 12px; gap: 4px; }
-.btn.xs:active:not(:disabled) { border-radius: var(--r-sm); }
-.btn.m { height: 56px; padding: 0 24px; font-size: 16px; line-height: 24px; }
+.btn:active:not(:disabled) { border-radius: var(--bpress); }
+.btn.xs { --bh: 32px; --bpad: 12px; --bpress: 8px; --bsq: 12px; gap: 4px; }
+.btn.m { --bh: 56px; --bpad: 24px; --bpress: 12px; --bsq: 16px; font: var(--t-title-m); }
 .btn.m .ic { width: 24px; height: 24px; }
-.btn.m:active:not(:disabled) { border-radius: var(--r-md); }
-.btn.l { height: 96px; padding: 0 48px; font: 400 24px/32px var(--font-display); gap: 12px; }
+.btn.l { --bh: 96px; --bpad: 48px; --bpress: 16px; --bsq: 28px; font: var(--t-headline-s); gap: 12px; }
 .btn.l .ic { width: 32px; height: 32px; }
-.btn.l:active:not(:disabled) { border-radius: var(--r-lg); }
+.btn.xl { --bh: 136px; --bpad: 64px; --bpress: 16px; --bsq: 28px; font: var(--t-headline-l); gap: 16px; }
+.btn.xl .ic { width: 40px; height: 40px; }
 .btn.filled { background: var(--primary); color: var(--on-primary); }
 .btn.filled:hover { box-shadow: var(--shadow-1); }
 .btn.tonal { background: var(--secondary-container); color: var(--on-secondary-container); }
@@ -100,15 +127,17 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .btn.danger { color: var(--error); }
 .btn.filled.danger { background: var(--error); color: var(--on-error); }
 .btn:disabled { opacity: .38; cursor: default; box-shadow: none; }
-.btn.square { border-radius: var(--r-md); }
-.btn.m.square { border-radius: var(--r-lg); }
+.btn.square { border-radius: var(--bsq); }
+.btn[aria-pressed="true"] { border-radius: var(--bsq); }
+.btn[aria-pressed="true"]:active { border-radius: var(--bpress); }
 
-/* icon buttons */
-.ib { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--on-surface-variant); cursor: pointer; flex: none;
- transition: border-radius var(--m-press-d) var(--m-press), background-color var(--m-default-effects-d) var(--m-default-effects), color var(--m-default-effects-d) var(--m-default-effects), width var(--m-fast-spatial-d) var(--m-fast-spatial); }
+/* icon buttons (M3E): S 40dp default, round at rest, pressed 8dp; toggles go square (12dp) when selected */
+.ib { --ibs: 40px; display: inline-grid; place-items: center; width: var(--ibs); height: var(--ibs); padding: 0; border: 0; border-radius: calc(var(--ibs) / 2); background: transparent; color: var(--on-surface-variant); cursor: pointer; flex: none;
+ transition: border-radius var(--m-fast-spatial-d) var(--m-fast-spatial), background-color var(--m-default-effects-d) var(--m-default-effects), color var(--m-default-effects-d) var(--m-default-effects), width var(--m-fast-spatial-d) var(--m-fast-spatial); }
 .ib .ic { width: 24px; height: 24px; }
-.ib.sm { width: 32px; height: 32px; }
+.ib.sm { --ibs: 32px; }
 .ib.sm .ic { width: 20px; height: 20px; }
+.ib.m { --ibs: 56px; }
 .ib:active:not(:disabled) { border-radius: var(--r-sm); }
 .ib.tonal { background: var(--secondary-container); color: var(--on-secondary-container); }
 .ib.filled { background: var(--primary); color: var(--on-primary); }
@@ -117,25 +146,31 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .ib[aria-pressed="true"]:active, .ib.on:active { border-radius: var(--r-sm); }
 .ib:disabled { opacity: .38; cursor: default; }
 
-/* FAB — extended FAB collapses to icon-only with a spatial spring */
-.fab { display: inline-flex; align-items: center; gap: 12px; height: 56px; min-width: 56px; padding: 0 16px; border: 0; border-radius: var(--r-lg); cursor: pointer; overflow: hidden; white-space: nowrap;
- background: var(--primary-container); color: var(--on-primary-container); box-shadow: var(--shadow-3); font: 500 16px/24px var(--font); letter-spacing: .15px;
- transition: border-radius var(--m-press-d) var(--m-press), max-width var(--m-default-spatial-d) var(--m-default-spatial), padding var(--m-default-spatial-d) var(--m-default-spatial), box-shadow var(--m-default-effects-d) var(--m-default-effects); max-width: 320px; }
-.fab .ic { width: 24px; height: 24px; }
+/* FAB 56dp (corner 16), medium 80dp (20), large 96dp (28); extended FAB collapses to icon-only */
+.fab { display: inline-flex; align-items: center; gap: 12px; height: 56px; min-width: 56px; padding: 0 20px 0 16px; border: 0; border-radius: var(--r-lg); cursor: pointer; overflow: hidden; white-space: nowrap;
+ background: var(--primary-container); color: var(--on-primary-container); box-shadow: var(--shadow-3); font: var(--t-title-m-emph);
+ transition: border-radius var(--m-fast-spatial-d) var(--m-fast-spatial), max-width var(--m-default-spatial-d) var(--m-default-spatial), min-width var(--m-default-spatial-d) var(--m-default-spatial), padding var(--m-default-spatial-d) var(--m-default-spatial), background-color var(--m-default-effects-d) var(--m-default-effects), color var(--m-default-effects-d) var(--m-default-effects); max-width: 320px; }
+.fab .ic { width: 24px; height: 24px; flex: none; }
 .fab:active { border-radius: var(--r-md); }
+.fab.m { height: 80px; min-width: 80px; border-radius: var(--r-lgi); padding: 0 28px; }
 .fab.l { height: 96px; min-width: 96px; border-radius: var(--r-xl); padding: 0 30px; }
 .fab.l .ic { width: 36px; height: 36px; }
 .fab.collapsed { max-width: 56px; padding: 0 16px; }
 .fab .label { transition: opacity var(--m-fast-effects-d) var(--m-fast-effects); }
 .fab.collapsed .label { opacity: 0; }
 
-/* connected button group (replaces segmented buttons) */
+/* button groups (M3E). Standard: pressed button widens, neighbours give way.
+   Connected: 2dp gaps, inner corners 8dp (4dp pressed), selected button goes fully round. */
+.bgroup { display: inline-flex; gap: 8px; }
+.bgroup > .btn:active, .bgroup > .ib:active { flex-grow: 1.15; }
 .cbg { display: inline-flex; gap: 2px; }
 .cbg > .btn, .cbg > .ib { border-radius: var(--r-sm); background: var(--surface-high); color: var(--on-surface); }
 .cbg > :first-child { border-top-left-radius: var(--r-full); border-bottom-left-radius: var(--r-full); }
 .cbg > :last-child { border-top-right-radius: var(--r-full); border-bottom-right-radius: var(--r-full); }
-.cbg > .on, .cbg > [aria-pressed="true"] { background: var(--secondary-container); color: var(--on-secondary-container); border-radius: var(--r-full); }
 .cbg > .btn:active, .cbg > .ib:active { border-radius: var(--r-xs); }
+.cbg > :first-child:active { border-radius: var(--r-full) var(--r-xs) var(--r-xs) var(--r-full); }
+.cbg > :last-child:active { border-radius: var(--r-xs) var(--r-full) var(--r-full) var(--r-xs); }
+.cbg > .on, .cbg > [aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-radius: var(--r-full); }
 
 /* split button */
 .split { display: inline-flex; gap: 2px; }
@@ -144,15 +179,15 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .split > .btn:first-child:hover, .split > .btn:first-child:active { border-radius: var(--r-full) var(--r-sm) var(--r-sm) var(--r-full); }
 .split > .btn:last-child:hover { border-radius: var(--r-sm) var(--r-full) var(--r-full) var(--r-sm); }
 .split > .btn:last-child[aria-expanded="true"] { border-radius: var(--r-full); }
-.split > .btn:last-child .ic { transition: transform var(--m-std-fast-spatial-d) var(--m-std-fast-spatial); }
+.split > .btn:last-child .ic { transition: transform var(--m-fast-spatial-d) var(--m-fast-spatial); }
 .split > .btn:last-child[aria-expanded="true"] .ic { transform: rotate(180deg); }
 
 /* chips */
-.chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--on-surface-variant); cursor: pointer; white-space: nowrap;
- box-shadow: inset 0 0 0 1px var(--outline-variant); font: 500 14px/20px var(--font); transition: background-color var(--m-default-effects-d) var(--m-default-effects), border-radius var(--m-press-d) var(--m-press), padding var(--m-fast-spatial-d) var(--m-fast-spatial); }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border: 0; border-radius: var(--r-sm); background: var(--surface-high); color: var(--on-surface-variant); cursor: pointer; white-space: nowrap;
+ font: var(--t-label-l); transition: background-color var(--m-default-effects-d) var(--m-default-effects), border-radius var(--m-press-d) var(--m-press), padding var(--m-fast-spatial-d) var(--m-fast-spatial); }
 .chip .ic { width: 18px; height: 18px; }
 .chip.on { background: var(--secondary-container); color: var(--on-secondary-container); box-shadow: none; padding-left: 8px; }
-.chip:active { border-radius: var(--r-sm); }
+.chip:active { border-radius: var(--r-xs); }
 
 /* text fields */
 .field { position: relative; display: flex; align-items: center; height: 48px; border-radius: var(--r-xs); box-shadow: inset 0 0 0 1px var(--outline); background: transparent; transition: box-shadow var(--m-fast-effects-d) var(--m-fast-effects); }
@@ -186,13 +221,14 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
  transition: border-radius var(--m-press-d) var(--m-press), background-color var(--m-fast-effects-d) var(--m-fast-effects); }
 .menu .mi .ic { width: 20px; height: 20px; color: var(--on-surface-variant); }
 .menu .mi .key { margin-left: auto; padding-left: 24px; color: var(--on-surface-variant); font: 400 12px/16px var(--font); }
-.menu .mi.on { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.menu .mi.on { background: var(--tertiary-container); color: var(--on-tertiary-container); border-radius: var(--r-md); font-weight: 600; }
 .menu .mi.on .ic { color: inherit; }
 .menu .mi:disabled { opacity: .38; cursor: default; }
 .menu .mi.danger { color: var(--error); }
 .menu .mi.danger .ic { color: var(--error); }
-.menu .sep { height: 1px; margin: 4px 12px; background: var(--outline-variant); }
-.menu .mh { padding: 10px 12px 4px; color: var(--on-surface-variant); font: 500 12px/16px var(--font); letter-spacing: .5px; }
+/* M3E menus group items with space instead of divider lines */
+.menu .sep { height: 8px; margin: 0; background: none; }
+.menu .mh { padding: 10px 12px 4px; color: var(--primary); font: var(--t-label-l-emph); }
 .menu .mi .sub { margin-left: auto; width: 20px; height: 20px; }
 
 /* dialogs */
@@ -203,7 +239,7 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .dialog.wide { width: min(760px, calc(100vw - 32px)); }
 .dialog > header { padding: 24px 24px 0; }
 .dialog > header .ic { width: 24px; height: 24px; color: var(--secondary); margin: 0 auto 16px; }
-.dialog > header h2 { margin: 0; font: 400 24px/32px var(--font-display); }
+.dialog > header h2 { margin: 0; font: var(--t-headline-s-emph); }
 .dialog > .body { padding: 16px 24px 0; overflow: auto; color: var(--on-surface-variant); --fieldbg: var(--surface-high); }
 .dialog > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 24px; }
 .dialog .row { display: flex; align-items: center; gap: 12px; min-height: 48px; }

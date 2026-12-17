@@ -82,7 +82,8 @@
  App.openDialog = async kindHint => {
   let files;
   try { files = await Host.call('openDialog', { kind: kindHint || '' }); } catch (e) { return errorDialog('파일을 열 수 없습니다', e); }
-  if (files && files.length) await App.openFile(files[0]);
+  const selected = Array.isArray(files) ? files[0] : files;
+  if (selected) await App.openFile(selected);
  };
  App.openFile = async (file, fromEl) => {
   if (!(await leaveCurrent())) return;
@@ -107,7 +108,7 @@
   } catch (e) {
    veil.remove();
    if (file.path) {
-    const gone = /찾을 수 없|not found|없습니다/i.test(String(e && e.message));
+    const gone = /파일을 찾을 수 없|file not found/i.test(String(e && e.message));
     if (gone && (await confirm('파일을 열 수 없습니다', '파일이 옮겨졌거나 삭제된 것 같습니다. 최근 문서 목록에서 뺄까요?', '목록에서 빼기'))) { Store.forget({ path: file.path }); if (App.home) App.home.refresh(); }
     else if (!gone) errorDialog('파일을 열 수 없습니다', e);
    } else errorDialog('파일을 열 수 없습니다', e);
@@ -483,7 +484,7 @@
  async function boot() {
   root.WUI.install();
   document.documentElement.classList.add('plat-' + App.platform);
-  try { App.info = await Host.call('bootstrap'); } catch (e) { App.info = { app: { name: '워크스페이스', kind: 'workspace' } }; }
+  try { App.info = await Host.call('bootstrap'); } catch (e) { App.info = { app: { name: '워크스페이스', kind: 'workspace' }, openError: e.message }; }
   App.info.app = App.info.app || { name: '워크스페이스', kind: 'workspace' };
   App.hostTheme = App.info.theme;
   applyTheme();

@@ -77,6 +77,7 @@
    x.print = this.tb('print', '인쇄', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true })), { key: 'Ctrl+P' });
    x.paint = this.tb('paint', '서식 복사', () => this.paintFormat());
    x.zoom = this.sel('100%', 64, b => menu(b, ['fit', 50, 75, 90, 100, 125, 150, 200].map(z => ({ label: z === 'fit' ? '너비에 맞춤' : z + '%', check: this.zoom === z, value: z }))).then(v => { if (v != null) { this.zoom = v; this.applyZoom(); } }));
+   x.zoom.classList.add('tb-zoom');
    x.style = this.sel('본문', 92, b => menu(b, STYLES.map(s => ({ label: s.label, style: s.css, check: this.curStyle === s.label, value: s }))).then(s => s && this.setBlock(s)));
    x.font = this.sel('맑은 고딕', 108, b => menu(b, FONTS.map(f => ({ label: f, style: 'font-family:"' + f + '"', check: this.curFont === f, value: f }))).then(f => f && this.exec('fontName', f)));
    const minus = this.tb('remove', '글꼴 크기 줄이기', () => this.bumpSize(-1));

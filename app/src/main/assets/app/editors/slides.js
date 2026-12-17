@@ -109,6 +109,7 @@
    x.redo = this.tb('redo', '다시 실행', () => this.redo(), 'Ctrl+Y');
    x.print = this.tb('print', '인쇄', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true })), 'Ctrl+P');
    x.zoom = this.sel_('맞춤', 64, b => menu(b, ['fit', 50, 75, 100, 150, 200].map(z => ({ label: z === 'fit' ? '맞춤' : z + '%', check: this.zoom === z, value: z }))).then(v => { if (v != null) { this.zoom = v; this.fit(); } }));
+   x.zoom.classList.add('tb-zoom');
    x.text = this.tb('text_box', '텍스트 상자', () => this.addText());
    x.image = this.tb('image', '이미지 삽입', () => this.addImage());
    x.shape = this.tb('shapes', '도형', (e, b) => menu(b, SHAPES.map(([k, l]) => ({ label: l, value: k }))).then(k => k && this.addShape(k)));

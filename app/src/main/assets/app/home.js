@@ -64,75 +64,115 @@
  }
  function previewThumb(entry, box) {
   const t = entry.thumb;
-  if (!t) { box.append(h('div.blank-mark', null, h('span.ficon.' + (entry.kind || 'docs'), { html: icon(root.WApp.iconFor(entry), 28), style: { width: '48px', height: '48px', borderRadius: '14px' } }))); return; }
+  if (!t) { const m = h('span.kmark.' + (entry.kind || 'docs'), { html: icon(root.WApp.iconFor(entry), 28), style: { width: '64px', height: '64px' } }); root.WShapes.apply(m, KIND_SHAPE[entry.kind] || 'circle'); box.append(h('div.blank-mark', null, m)); return; }
   if (entry.kind === 'docs') fit(box, miniDoc(t.html, t.w || 600));
   else if (entry.kind === 'sheets') fit(box, miniSheet(t.cells));
   else if (entry.kind === 'slides') fit(box, miniSlide(t));
+ }
+
+ // each kind keeps one expressive shape everywhere it appears
+ const KIND_SHAPE = { docs: 'cookie9', sheets: 'clover4', slides: 'sunny', pdf: 'pentagon', image: 'flower', media: 'cookie6' };
+ function kindMark(App, r, size) {
+  const k = (r && r.kind) || 'docs';
+  const m = h('span.kmark.' + k, { html: icon(App.iconFor(r || { kind: k }), Math.round(size * .5)), style: { width: size + 'px', height: size + 'px' } });
+  root.WShapes.apply(m, KIND_SHAPE[k] || 'circle');
+  return m;
  }
 
  function create(App) {
   const kindLock = App.info.app.kind !== 'workspace' && App.info.app.kind ? App.info.app.kind : null;
   const state = { filter: kindLock || 'all', q: '', view: Store.settings.homeView, sort: Store.settings.homeSort };
   const el = h('section.screen.home');
-  const search = h('input', { type: 'search', placeholder: kindLock ? App.KIND_NAME[kindLock] + ' 검색' : '최근 문서 검색', 'aria-label': '검색' });
-  const clear = iconButton('close', '지우기', () => { search.value = ''; state.q = ''; renderFiles(); search.focus(); }, 'sm');
+
+  // search app bar
+  const search = h('input', { type: 'search', placeholder: kindLock ? App.KIND_NAME[kindLock] + ' 검색' : '문서 검색', 'aria-label': '검색' });
+  const clear = iconButton('close', '지우기', () => { search.value = ''; state.q = ''; renderFiles(); search.focus(); });
   clear.hidden = true;
   search.addEventListener('input', () => { state.q = search.value.trim().toLowerCase(); clear.hidden = !state.q; renderFiles(); });
   const settingsBtn = iconButton('settings', '설정', () => openSettings(App));
+  settingsBtn.classList.add('home-settings');
   const bar = h('header.home-bar', { 'data-drag': '' },
    h('div.brand', null, App.appMark(kindLock), h('span.name', { text: App.info.app.name || '워크스페이스' })),
-   h('label.search', null, h('span', { html: icon('search'), style: { display: 'grid' } }), search, clear),
+   h('label.search', null, h('span.lead', { html: icon('search') }), search, clear),
    settingsBtn, App.windowControls());
-  settingsBtn.classList.add('home-settings');
   const main = h('main.home-main');
   el.append(bar, main);
 
-  // template gallery
-  const band = h('section.band');
-  const tplWrap = h('div.wrap');
+  // hero: create tiles, then templates, contained in one surface
   const tplList = root.WTemplates.list.filter(t => !kindLock || t.kind === kindLock);
-  const showAll = button('템플릿 모두 보기', { kind: 'text', icon: 'grid_view' });
+  const blanks = tplList.filter(t => t.blank), others = tplList.filter(t => !t.blank);
+  const hero = h('section.hero');
+  const heroWrap = h('div.wrap');
+  const createRow = h('div.create-row');
+  const SUB = { docs: '빈 문서', sheets: '빈 스프레드시트', slides: '빈 프레젠테이션' };
+  blanks.forEach(t => {
+   const shape = h('span.cshape', { html: icon(App.KIND_ICON[t.kind], 30) });
+   root.WShapes.apply(shape, KIND_SHAPE[t.kind]);
+   const b = h('button.tpl.create.' + t.kind + '.sl', { type: 'button', 'aria-label': t.name }, shape, h('span.ctext', null, h('span.cname', { text: App.KIND_NAME[t.kind] }), h('span.csub', { text: SUB[t.kind] || t.name })), h('span.cplus', { html: icon('add', 24) }));
+   b.addEventListener('click', () => App.newDocument(t, b));
+   createRow.append(b);
+  });
+  const showAll = button('모두 보기', { kind: 'text', icon: 'grid_view' });
   const row = h('div.tpl-row.one-line');
   let expanded = false;
-  showAll.addEventListener('click', () => { expanded = !expanded; row.classList.toggle('one-line', !expanded); showAll.querySelector('span').textContent = expanded ? '접기' : '템플릿 모두 보기'; root.WMotion.animate(row, [{ opacity: .6, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], 'default-spatial'); });
-  const card = t => {
+  showAll.addEventListener('click', () => { expanded = !expanded; row.classList.toggle('one-line', !expanded); showAll.querySelector('span').textContent = expanded ? '접기' : '모두 보기'; root.WMotion.animate(row, [{ opacity: .6, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], 'default-spatial'); });
+  others.forEach(t => {
    const thumb = h('div.thumb');
-   const b = h('button.tpl' + (t.kind === 'slides' ? '.wide' : ''), { type: 'button', 'aria-label': t.name }, thumb, h('span.label', { text: t.name }), h('span.sub', { text: t.blank ? '' : App.KIND_NAME[t.kind] }));
-   if (t.blank) thumb.append(h('div.blank-mark.' + t.kind, null, h('span.plus', { html: icon('add') })));
-   else requestAnimationFrame(() => previewFor(t.make(), thumb));
+   const b = h('button.tpl' + (t.kind === 'slides' ? '.wide' : ''), { type: 'button', 'aria-label': t.name }, thumb, h('span.label', { text: t.name }), h('span.sub', { text: App.KIND_NAME[t.kind] }));
+   requestAnimationFrame(() => previewFor(t.make(), thumb));
    b.addEventListener('click', () => App.newDocument(t, thumb));
-   return b;
-  };
-  // blank first, then templates; slides cards are wider, so keep the row tidy by kind order
-  const ordered = tplList.filter(t => t.blank).concat(tplList.filter(t => !t.blank));
-  ordered.forEach(t => row.append(card(t)));
-  tplWrap.append(h('div.band-head', null, h('h2', { text: '새로 만들기' }), ordered.length > 6 ? showAll : null), row);
-  band.append(tplWrap);
-  main.append(band);
+   row.append(b);
+  });
+  heroWrap.append(h('h1.hero-title', { text: '새로 만들기' }), createRow);
+  if (others.length) heroWrap.append(h('div.band-head', null, h('h2', { text: '템플릿' }), others.length > 5 ? showAll : null), row);
+  hero.append(heroWrap);
+  main.append(hero);
 
   // recent
   const rec = h('section.recent.wrap');
-  const chips = h('div.filters');
-  const kinds = kindLock ? [] : [['all', '전체'], ['docs', '문서'], ['sheets', '스프레드시트'], ['slides', '프레젠테이션'], ['pdf', 'PDF']];
-  const chipEls = kinds.map(([k, label]) => { const c = h('button.chip', { type: 'button', 'data-k': k }); c.innerHTML = (k === state.filter ? icon('check', 18) : '') + '<span></span>'; c.querySelector('span').textContent = label; c.classList.toggle('on', k === state.filter); c.addEventListener('click', () => { state.filter = k; syncChips(); renderFiles(); }); return c; });
-  const syncChips = () => chipEls.forEach(c => { const on = c.dataset.k === state.filter; c.classList.toggle('on', on); const s = c.querySelector('span').textContent; c.innerHTML = (on ? icon('check', 18) : '') + '<span></span>'; c.querySelector('span').textContent = s; });
+  const kinds = kindLock ? [] : [['all', '전체'], ['docs', '문서'], ['sheets', '시트'], ['slides', '슬라이드'], ['pdf', 'PDF']];
+  const chips = h('div.cbg.filters', { role: 'group', 'aria-label': '종류' });
+  const chipEls = kinds.map(([k, label]) => {
+   const c = h('button.btn.sl', { type: 'button', 'data-k': k, 'aria-pressed': String(k === state.filter) });
+   c.innerHTML = icon('check', 18) + '<span></span>';
+   c.querySelector('span').textContent = label;
+   c.addEventListener('click', () => { state.filter = k; syncChips(); renderFiles(); });
+   return c;
+  });
+  const syncChips = () => chipEls.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.k === state.filter)));
   chips.append(...chipEls);
-  const sortBtn = iconButton('sort', '정렬', () => menu(sortBtn, [{ header: '정렬' }, { label: '최근에 연 순서', check: state.sort === 'time', value: 'time' }, { label: '이름순', check: state.sort === 'name', value: 'name' }, { label: '종류별', check: state.sort === 'kind', value: 'kind' }]).then(v => { if (v) { state.sort = v; Store.setSetting('homeSort', v); renderFiles(); } }));
+  const sortBtn = iconButton('sort', '정렬', () => menu(sortBtn, [{ header: '정렬' }, { label: '최근에 연 순서', check: state.sort === 'time', value: 'time' }, { label: '이름순', check: state.sort === 'name', value: 'name' }, { label: '종류별', check: state.sort === 'kind', value: 'kind' }]).then(v => { if (v) { state.sort = v; Store.setSetting('homeSort', v); renderFiles(); } }), 'tonal');
   const viewGrid = h('button.ib.sl', { 'aria-label': '격자 보기', 'data-tip': '격자 보기', html: icon('grid_view'), 'aria-pressed': String(state.view === 'grid') });
   const viewList = h('button.ib.sl', { 'aria-label': '목록 보기', 'data-tip': '목록 보기', html: icon('list_view'), 'aria-pressed': String(state.view === 'list') });
   const setView = v => { state.view = v; Store.setSetting('homeView', v); viewGrid.setAttribute('aria-pressed', String(v === 'grid')); viewList.setAttribute('aria-pressed', String(v === 'list')); renderFiles(true); };
   viewGrid.onclick = () => setView('grid'); viewList.onclick = () => setView('list');
   const restore = h('div');
   const files = h('div.files');
-  rec.append(h('div.sec-head', null, h('h2', { text: kindLock ? '최근 ' + App.KIND_NAME[kindLock] : '최근 문서' }), sortBtn, h('div.cbg', null, viewGrid, viewList)), kinds.length ? chips : null, restore, files);
+  rec.append(h('div.sec-head', null, h('h2', { text: kindLock ? '최근 ' + App.KIND_NAME[kindLock] : '최근 문서' }), sortBtn, h('div.cbg.views', null, viewGrid, viewList)), kinds.length ? chips : null, restore, files);
   main.append(rec);
 
-  const fab = h('button.fab.home-fab.sl', { type: 'button', 'aria-label': '파일 열기' });
-  fab.innerHTML = icon('folder_open') + '<span class="label">파일 열기</span>';
-  fab.addEventListener('click', () => App.openDialog(kindLock));
-  el.append(fab);
+  // FAB menu: the FAB turns into a close button and the actions rise above it
+  const fabWrap = h('div.fab-menu');
+  const fab = h('button.fab.home-fab.sl', { type: 'button', 'aria-label': '열기', 'aria-expanded': 'false' });
+  fab.innerHTML = icon('folder_open') + '<span class="label">열기</span>' + icon('close');
+  const items = h('div.fab-items', { role: 'menu' });
+  const fabActions = [{ label: '파일 열기', icon: 'folder_open', run: () => App.openDialog(kindLock) }]
+   .concat(blanks.map(t => ({ label: SUB[t.kind] || t.name, icon: App.KIND_ICON[t.kind], run: () => App.newDocument(t) })));
+  fabActions.forEach((a, i) => {
+   const b = h('button.fab-item.sl', { type: 'button', role: 'menuitem', style: { '--i': String(fabActions.length - 1 - i) } });
+   b.innerHTML = icon(a.icon) + '<span></span>';
+   b.querySelector('span').textContent = a.label;
+   b.addEventListener('click', () => { setFab(false); a.run(); });
+   items.append(b);
+  });
+  const setFab = open => { fabWrap.classList.toggle('open', open); fab.setAttribute('aria-expanded', String(open)); fab.setAttribute('aria-label', open ? '닫기' : '열기'); };
+  fab.addEventListener('click', () => setFab(!fabWrap.classList.contains('open')));
+  document.addEventListener('pointerdown', e => { if (!fabWrap.contains(e.target)) setFab(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setFab(false); });
+  fabWrap.append(items, fab);
+  el.append(fabWrap);
   let lastTop = 0;
-  main.addEventListener('scroll', () => { const t = main.scrollTop; if (Math.abs(t - lastTop) > 8) { fab.classList.toggle('collapsed', t > lastTop && t > 80); lastTop = t; } }, { passive: true });
+  main.addEventListener('scroll', () => { const t = main.scrollTop; bar.classList.toggle('scrolled', t > 4); if (Math.abs(t - lastTop) > 8) { fab.classList.toggle('collapsed', t > lastTop && t > 80 && !fabWrap.classList.contains('open')); lastTop = t; } }, { passive: true });
 
   function entries() {
    let list = Store.recent();
@@ -156,21 +196,23 @@
    files.innerHTML = '';
    if (!list.length) {
     files.className = 'files';
-    const empty = state.q ? ['search', '찾는 문서가 없습니다', '다른 이름으로 찾아보세요.'] : ['recent', '최근 문서가 없습니다', '새로 만들거나 파일을 열면 여기에 표시됩니다.' + (App.platform === 'windows' ? ' 창에 파일을 끌어다 놓아도 됩니다.' : '')];
-    files.append(h('div.empty', null, h('div.art', { html: icon(empty[0]) }), h('h3', { text: empty[1] }), h('span', { text: empty[2] })));
+    const empty = state.q ? ['search', 'softBurst', '찾는 문서가 없습니다', '다른 이름으로 찾아보세요.'] : ['recent', 'cookie12', '최근 문서가 없습니다', '새로 만들거나 파일을 열면 여기에 표시됩니다.' + (App.platform === 'windows' ? ' 창에 파일을 끌어다 놓아도 됩니다.' : '')];
+    const art = h('div.art', { html: icon(empty[0]) });
+    root.WShapes.apply(art, empty[1]);
+    files.append(h('div.empty', null, art, h('h3', { text: empty[2] }), h('span', { text: empty[3] })));
     return;
    }
    list.forEach((r, i) => {
-    const more = iconButton('more_vert', '더보기', e => { e.stopPropagation(); itemMenu(more, r); }, 'sm');
-    const fic = h('span.ficon.' + (r.kind || 'docs'), { html: icon(App.iconFor(r)) });
+    const more = iconButton('more_vert', '더보기', e => { e.stopPropagation(); itemMenu(more, r); });
+    const nameText = r.name + (r.ext && !r.draftOnly ? '.' + r.ext : '');
     let node;
     if (state.view === 'grid') {
      const thumb = h('div.thumb');
-     node = h('div.file-card.' + (r.kind || 'docs'), { role: 'button', tabindex: '0', title: r.path || r.name }, thumb, h('div.meta', null, fic, h('span.name', { text: r.name + (r.ext && !r.draftOnly ? '.' + r.ext : '') }), more, h('span.when', { text: (r.draftOnly ? '임시 보관 · ' : '') + when(r.time) })));
-     if (r.pinned) node.append(h('span.pinmark', { html: icon('pin') }));
+     node = h('div.file-card.' + (r.kind || 'docs'), { role: 'button', tabindex: '0', title: r.path || r.name }, thumb, h('div.meta', null, kindMark(App, r, 32), h('span.name', { text: nameText }), more, h('span.when', { text: (r.draftOnly ? '임시 보관 · ' : '') + when(r.time) })));
+     if (r.pinned) { const pm = h('span.pinmark', { html: icon('pin') }); root.WShapes.apply(pm, 'cookie4'); node.append(pm); }
      requestAnimationFrame(() => previewThumb(r, thumb));
     } else {
-     node = h('div.file-row', { role: 'button', tabindex: '0' }, fic, h('div', { style: { minWidth: 0 } }, h('div.name', { text: r.name + (r.ext && !r.draftOnly ? '.' + r.ext : '') }), h('div.path', { text: r.draftOnly ? '임시 보관된 새 문서' : (r.path || '') })), h('span.when', { text: when(r.time) }), h('span.size', { text: r.size ? App.fmtSize(r.size) : '' }), more);
+     node = h('div.file-row', { role: 'button', tabindex: '0' }, kindMark(App, r, 40), h('div', { style: { minWidth: 0 } }, h('div.name', { text: nameText }), h('div.path', { text: r.draftOnly ? '임시 보관된 새 문서' : (r.path || '') })), h('span.when', { text: when(r.time) }), h('span.size', { text: r.size ? App.fmtSize(r.size) : '' }), more);
      if (r.pinned) node.querySelector('.name').prepend(h('span', { html: icon('pin', 14), style: { display: 'inline-block', verticalAlign: '-2px', marginRight: '6px', color: 'var(--tertiary)' } }));
     }
     const open = () => App.openRecent(r, node.querySelector('.thumb') || node);
@@ -178,15 +220,16 @@
     node.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
     node.addEventListener('contextmenu', e => { e.preventDefault(); itemMenu({ x: e.clientX, y: e.clientY }, r); });
     files.append(node);
-    if (animate !== false && i < 24) root.WMotion.animate(node, [{ opacity: 0, transform: 'translateY(10px) scale(.98)' }, { opacity: 1, transform: 'none' }], 'default-spatial', { delay: i * 18 });
+    if (animate !== false && i < 24) root.WMotion.animate(node, [{ opacity: 0, transform: 'translateY(16px) scale(.96)' }, { opacity: 1, transform: 'none' }], 'default-spatial', { delay: i * 24 });
    });
   }
   async function renderRestore() {
    const drafts = (await Store.drafts()).filter(d => d && d.model && !Store.recent().some(r => (r.path && r.path === d.id) || (r.draftOnly && r.id === d.id)));
    restore.innerHTML = '';
    if (!drafts.length) return;
-   const card = h('div.restore-card', null, h('span', { html: icon('history'), style: { display: 'grid' } }), h('span', { text: '저장하지 않고 닫힌 문서 ' + drafts.length + '개가 있습니다.' }),
-    button('살펴보기', { kind: 'text', onclick: () => menu(card.querySelector('.btn'), drafts.map(d => ({ label: d.name, icon: App.KIND_ICON[d.kind], run: () => App.openDraft(d) })).concat(['-', { label: '모두 버리기', icon: 'delete', danger: true, run: () => { drafts.forEach(d => Store.dropDraft(d.id)); restore.innerHTML = ''; } }])) }));
+   const card = h('div.restore-card', null, h('span.rs-ic', { html: icon('history') }), h('span', { text: '저장하지 않고 닫힌 문서 ' + drafts.length + '개가 있습니다.' }),
+    button('살펴보기', { kind: 'tonal', onclick: () => menu(card.querySelector('.btn'), drafts.map(d => ({ label: d.name, icon: App.KIND_ICON[d.kind], run: () => App.openDraft(d) })).concat(['-', { label: '모두 버리기', icon: 'delete', danger: true, run: () => { drafts.forEach(d => Store.dropDraft(d.id)); restore.innerHTML = ''; } }])) }));
+   root.WShapes.apply(card.querySelector('.rs-ic'), 'cookie6');
    restore.append(card);
   }
   renderFiles();
@@ -194,7 +237,7 @@
   return {
    el,
    refresh: () => renderFiles(false),
-   focusTemplates: () => { main.scrollTo({ top: 0, behavior: 'smooth' }); if (!expanded) showAll.click(); }
+   focusTemplates: () => { main.scrollTo({ top: 0, behavior: 'smooth' }); if (!expanded && others.length > 5) showAll.click(); }
   };
  }
 
@@ -221,5 +264,5 @@
  }
  document.addEventListener('ws-theme', () => { const pref = root.WStore.settings.theme; const dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.classList.toggle('dark', dark); root.WHost.call('setTheme', { dark }).catch(() => {}); });
 
- root.WHome = { create, when, previewFor };
+ root.WHome = { create, when, previewFor, KIND_SHAPE };
 })(window);

@@ -90,6 +90,7 @@
    x.print = this.tb('print', '인쇄', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true })), 'Ctrl+P');
    x.paint = this.tb('paint', '서식 복사', () => this.paintFormat());
    x.zoom = this.sel_('100%', 64, b => menu(b, [50, 75, 90, 100, 125, 150, 200].map(z => ({ label: z + '%', check: Math.round(this.zoom * 100) === z, value: z }))).then(v => { if (v) this.setZoom(v / 100); }));
+   x.zoom.classList.add('tb-zoom');
    x.cur = this.tb('currency', '통화 형식', () => this.setFormat('"₩"#,##0'));
    x.pct = this.tb('percent', '퍼센트 형식', () => this.setFormat('0%'));
    x.decL = this.tb('decimal_less', '소수점 이하 자릿수 줄이기', () => this.bumpDecimals(-1));

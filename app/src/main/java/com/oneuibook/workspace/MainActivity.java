@@ -59,7 +59,7 @@ import java.util.concurrent.Executors;
  * web → WorkspaceAndroid.postMessage({ id, method, args }), host → window.__wsHost({ id, result | error } | { event, data }).
  */
 public final class MainActivity extends Activity {
-    static final String VERSION = "9.5 B1A4";
+    static final String VERSION = "9.5 B1A5";
     static final String APP_HOST = "appassets.workspace.local", FILE_HOST = "files.workspace.local";
     static final String ORIGIN = "https://" + APP_HOST;
     private static final int REQ_OPEN = 5101, REQ_CREATE = 5102, REQ_IMAGE = 5103;
@@ -251,6 +251,7 @@ public final class MainActivity extends Activity {
             case "bootstrap": {
                 JSONObject app = new JSONObject().put("name", getString(R.string.app_name)).put("kind", "workspace").put("version", VERSION);
                 JSONObject r = new JSONObject().put("app", app).put("platform", "android").put("theme", dark() ? "dark" : "light").put("openFiles", new JSONArray());
+                r.put("autoUpdate", Recents.prefs(this).getBoolean(Updater.PREF_AUTO, true));
                 if (pendingNewKind != null && pendingOpen == null) { r.put("newKind", pendingNewKind); pendingNewKind = null; }
                 if (pendingOpen != null) {
                     Uri u = pendingOpen; pendingOpen = null;
@@ -263,6 +264,17 @@ public final class MainActivity extends Activity {
                 reply(id, r);
                 return;
             }
+            case "update.auto":
+                Recents.prefs(this).edit().putBoolean(Updater.PREF_AUTO, a.getBoolean("enabled")).apply();
+                reply(id, true); return;
+            case "update.check":
+                Updater.check((release, err) -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (err != null) { fail(id, new Exception("업데이트를 확인하지 못했어요")); return; }
+                    reply(id, release != null);
+                    if (release != null) Updater.offer(this, release);
+                });
+                return;
             case "ready": ready = true; reply(id, true); flushIntent(); return;
             case "openDialog": {
                 openReqId = id;

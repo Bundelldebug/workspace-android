@@ -1,0 +1,8 @@
+<resources>
+    <string name="upd_available">새 버전 %1$s</string>
+    <string name="upd_now">업데이트</string>
+    <string name="upd_later">나중에</string>
+    <string name="upd_allow">워크스페이스의 앱 설치를 허용한 뒤 다시 시도해 주세요.</string>
+    <string name="upd_downloading">업데이트를 받고 있어요</string>
+    <string name="upd_failed">업데이트를 설치할 수 없어요</string>
+</resources>

@@ -62,6 +62,8 @@ Not carried over from Viewer: text recognition (OCR), PDF page editing and PDF m
 
 **Windows**: Windows 10 or 11 with the Edge WebView2 runtime. Run `Workspace_Setup.exe` from the same release. It installs Workspace plus Typing, Graphs and Present shortcuts for the current user. Updating from an earlier version removes the old office engine (about 1.6 GB).
 
+In Settings, turn on automatic updates or check manually. Windows verifies the installer size and SHA-256 and restarts after installation when no documents or other editors are open. Android checks daily, asks before downloading and verifies the APK signature and version before opening the system installer.
+
 The APK is signed with the project's own key, so Play Protect may ask you to confirm. In-app updates only download from this repository's GitHub Releases over HTTPS and check the signing certificate before installing.
 
 ## Privacy

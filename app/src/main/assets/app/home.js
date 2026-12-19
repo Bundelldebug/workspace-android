@@ -252,7 +252,12 @@
   });
   const sw = (key, label, desc) => {
    const t = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(!!s[key]), 'aria-label': label });
-   t.addEventListener('click', () => { const v = t.getAttribute('aria-checked') !== 'true'; t.setAttribute('aria-checked', String(v)); Store.setSetting(key, v); });
+   t.addEventListener('click', () => { const v = t.getAttribute('aria-checked') !== 'true'; t.setAttribute('aria-checked', String(v)); Store.setSetting(key, v);
+    if (key === 'autoUpdate' && App.platform === 'android')
+     root.WHost.call('update.auto', { enabled: v }).catch(() => {
+      Store.setSetting(key, !v); t.setAttribute('aria-checked', String(!v));
+      root.WUI.snackbar('설정을 저장하지 못했어요');
+     }); });
    return h('div.row', null, h('span', null, h('div', { text: label }), desc ? h('div.t-body-s.muted', { text: desc }) : null), t);
   };
   const body = h('div', null,
@@ -260,6 +265,15 @@
    sw('autosave', '파일에 자동 저장', '저장한 적 있는 파일은 고칠 때마다 같은 형식으로 다시 씁니다. 끄면 변경 사항은 저장할 때까지 이 기기에 임시 보관됩니다.'),
    sw('spell', '맞춤법 검사 표시'),
    h('div.row', null, h('span.t-body-s.muted', { text: (App.info.app.name || '워크스페이스') + ' ' + (App.info.app.version || '') + ' · Book Project' })));
+  if (App.platform !== 'web') {
+   const status = h('span.t-body-s.muted', { role: 'status', text: App.updateStatus || '' });
+   const check = h('button.btn.sl', { type: 'button', text: '업데이트 확인', onclick: () => App.update(false) });
+   App.showUpdate = text => { status.textContent = text; check.disabled = App.updating; };
+   check.disabled = !!App.updating;
+   body.append(sw('autoUpdate', App.platform === 'android' ? '자동 업데이트 확인' : '자동 업데이트',
+    App.platform === 'android' ? '하루 한 번 새 버전을 확인합니다.' : '문서를 열지 않은 상태에서 설치하고 다시 시작합니다.'),
+    h('div.row', null, status, check));
+  }
   dialog({ title: '설정', body, actions: [{ label: '닫기', value: true, default: true }] });
  }
  document.addEventListener('ws-theme', () => { const pref = root.WStore.settings.theme; const dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.classList.toggle('dark', dark); root.WHost.call('setTheme', { dark }).catch(() => {}); });

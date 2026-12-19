@@ -480,12 +480,40 @@
   Host.call('exit');
  });
 
+ function report(text) {
+  App.updateStatus = text;
+  if (App.showUpdate) App.showUpdate(text);
+ }
+ Host.on('update.progress', percent => report('받는 중… ' + percent + '%'));
+ App.update = async automatic => {
+  if (App.updating || App.doc || (automatic && !Store.settings.autoUpdate)) return;
+  App.updating = true;
+  report('확인하는 중…');
+  try {
+   const release = await Host.call('update.check');
+   if (App.platform === 'android') return report(release ? '새 버전이 있어요' : '최신 버전이에요');
+   if (!release.newer) return report('최신 버전이에요');
+   report('새 버전 ' + release.latest);
+   if (release.otherWindows) return report('다른 워크스페이스 창을 닫고 다시 시도해 주세요');
+   if (!release.installable) return report('설치 파일로 업데이트해 주세요');
+   if (App.doc || (automatic && (!Store.settings.autoUpdate || Store.settings.tried === release.latest))) return;
+   if (automatic) Store.setSetting('tried', release.latest);
+   report('받는 중… 0%');
+   if (automatic) snackbar('업데이트 후 다시 시작합니다');
+   await Host.call('update.install', { version: release.latest });
+   report('설치하고 다시 시작해요');
+  } catch (e) {
+   report(/[가-힣]/.test(e.message) ? e.message : '업데이트를 확인하지 못했어요');
+  } finally { App.updating = false; report(App.updateStatus); }
+ };
  // ---------- boot ----------
  async function boot() {
   root.WUI.install();
   document.documentElement.classList.add('plat-' + App.platform);
   try { App.info = await Host.call('bootstrap'); } catch (e) { App.info = { app: { name: '워크스페이스', kind: 'workspace' }, openError: e.message }; }
   App.info.app = App.info.app || { name: '워크스페이스', kind: 'workspace' };
+  if (App.platform === 'android') Store.settings.autoUpdate = App.info.autoUpdate !== false;
+  if (App.platform === 'windows') setTimeout(() => App.update(true), 6000);
   App.hostTheme = App.info.theme;
   applyTheme();
   document.title = App.info.app.name || '워크스페이스';

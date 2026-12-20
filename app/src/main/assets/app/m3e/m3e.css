@@ -11,6 +11,7 @@
  --surface: #F8FAFD; --on-surface: #1F1F1F; --on-surface-variant: #444746;
  --surface-dim: #D9DDE3; --surface-bright: #FFFFFF;
  --surface-lowest: #FFFFFF; --surface-low: #F8FAFD; --surface-container: #F0F4F9; --surface-high: #E9EEF6; --surface-highest: #DDE3EA;
+ --surface-container-lowest: var(--surface-lowest); --surface-container-low: var(--surface-low); --surface-container-high: var(--surface-high); --surface-container-highest: var(--surface-highest);
  --outline: #747775; --outline-variant: #C4C7C5;
  --inverse-surface: #303030; --inverse-on-surface: #F2F2F2; --inverse-primary: #A8C7FA;
  --scrim: rgba(0, 0, 0, .32);
@@ -56,6 +57,7 @@
  --surface: #131314; --on-surface: #E3E3E3; --on-surface-variant: #C4C7C5;
  --surface-dim: #131314; --surface-bright: #37393B;
  --surface-lowest: #0E0E0F; --surface-low: #1B1C1E; --surface-container: #1E1F20; --surface-high: #282A2C; --surface-highest: #333537;
+ --surface-container-lowest: var(--surface-lowest); --surface-container-low: var(--surface-low); --surface-container-high: var(--surface-high); --surface-container-highest: var(--surface-highest);
  --outline: #8E918F; --outline-variant: #444746;
  --inverse-surface: #E3E3E3; --inverse-on-surface: #303030; --inverse-primary: #0B57D0;
  --shadow-1: 0 1px 2px rgba(0,0,0,.5), 0 1px 3px 1px rgba(0,0,0,.25);
@@ -179,11 +181,11 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .split > .btn:first-child:hover, .split > .btn:first-child:active { border-radius: var(--r-full) var(--r-sm) var(--r-sm) var(--r-full); }
 .split > .btn:last-child:hover { border-radius: var(--r-sm) var(--r-full) var(--r-full) var(--r-sm); }
 .split > .btn:last-child[aria-expanded="true"] { border-radius: var(--r-full); }
-.split > .btn:last-child .ic { transition: transform var(--m-fast-spatial-d) var(--m-fast-spatial); }
+.split > .btn:last-child .ic { transition: transform var(--m-std-fast-spatial-d) var(--m-std-fast-spatial); }
 .split > .btn:last-child[aria-expanded="true"] .ic { transform: rotate(180deg); }
 
 /* chips */
-.chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border: 0; border-radius: var(--r-sm); background: var(--surface-high); color: var(--on-surface-variant); cursor: pointer; white-space: nowrap;
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border: 0; border-radius: var(--r-md); background: var(--surface-high); color: var(--on-surface-variant); cursor: pointer; white-space: nowrap;
  font: var(--t-label-l); transition: background-color var(--m-default-effects-d) var(--m-default-effects), border-radius var(--m-press-d) var(--m-press), padding var(--m-fast-spatial-d) var(--m-fast-spatial); }
 .chip .ic { width: 18px; height: 18px; }
 .chip.on { background: var(--secondary-container); color: var(--on-secondary-container); box-shadow: none; padding-left: 8px; }
@@ -216,8 +218,8 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .switch:active::after { width: 28px; height: 28px; margin: -14px 0 0 -14px; }
 
 /* menus — container grows from its anchor */
-.menu { position: fixed; z-index: 1000; min-width: 200px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 4px; border-radius: var(--r-lg); background: var(--surface-container); color: var(--on-surface); box-shadow: var(--shadow-2); outline: 0; }
-.menu .mi { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: transparent; color: inherit; text-align: left; cursor: pointer; font: 400 14px/20px var(--font);
+.menu { position: fixed; z-index: 1000; min-width: 200px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 6px; border-radius: var(--r-lg); background: var(--surface-low); color: var(--on-surface); box-shadow: var(--shadow-2); outline: 0; }
+.menu .mi { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: left; cursor: pointer; font: 400 14px/20px var(--font);
  transition: border-radius var(--m-press-d) var(--m-press), background-color var(--m-fast-effects-d) var(--m-fast-effects); }
 .menu .mi .ic { width: 20px; height: 20px; color: var(--on-surface-variant); }
 .menu .mi .key { margin-left: auto; padding-left: 24px; color: var(--on-surface-variant); font: 400 12px/16px var(--font); }
@@ -245,6 +247,10 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .dialog .row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 .dialog .row > span { flex: 1; color: var(--on-surface); }
 .dialog .stack { display: grid; gap: 16px; padding-top: 8px; }
+.settings-body { display: grid; gap: 12px; padding-top: 4px; }
+.settings-list .row { padding: 12px 16px; min-height: 54px; }
+.settings-list .row > span { display: grid; gap: 2px; }
+.settings-foot { padding: 4px 4px 0; text-align: center; }
 
 /* snackbar */
 .snack-host { position: fixed; z-index: 1100; left: 50%; bottom: 24px; translate: -50% 0; display: grid; gap: 8px; justify-items: center; pointer-events: none; }

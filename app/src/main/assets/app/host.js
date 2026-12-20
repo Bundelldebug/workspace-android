@@ -52,7 +52,11 @@
  }
  async function web(method, a) {
   switch (method) {
-   case 'bootstrap': return { app: { name: '워크스페이스', kind: new URLSearchParams(location.search).get('kind') || 'workspace', version: 'dev' }, platform: 'web', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', openFiles: [] };
+   case 'bootstrap': {
+    const k = new URLSearchParams(location.search).get('kind') || 'workspace';
+    const meta = { workspace: ['워크스페이스', 'assets/workspace.png'], docs: ['타이핑', 'assets/typing.png'], sheets: ['그래프즈', 'assets/graphs.png'], slides: ['프레젠트', 'assets/present.png'] }[k] || ['워크스페이스', 'assets/workspace.png'];
+    return { app: { name: meta[0], kind: k, version: 'dev', icon: meta[1] }, platform: 'web', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', openFiles: [] };
+   }
    case 'openDialog': return pickFiles(a.accept, a.multiple);
    case 'pickImage': { const f = await pickFiles('image/*'); return f && f[0] ? { name: f[0].name, data: root.WZip.b64encode(new Uint8Array(await f[0].blob.arrayBuffer())) } : null; }
    case 'saveFile': {

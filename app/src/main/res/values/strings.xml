@@ -6,7 +6,7 @@
     <string name="tab_templates">템플릿</string>
     <string name="tab_settings">설정</string>
     <string name="search">검색</string>
-    <string name="search_hint">문서·시트·슬라이드 검색</string>
+    <string name="search_hint">타이핑·그래프즈·프레젠트 검색</string>
     <string name="cancel">취소</string>
     <string name="save">저장</string>
     <string name="accent_blue">블루</string>
@@ -17,7 +17,7 @@
     <string name="accent_orange">오렌지</string>
     <string name="accent_pink">핑크</string>
     <string name="accent_dynamic">배경화면 색상</string>
-    <string name="widget_desc">새 문서·시트·프레젠테이션 작성 및 최근 문서를 리퀴드 글래스 위젯으로 표시합니다.</string>
+    <string name="widget_desc">새 타이핑·그래프즈·프레젠트 문서 작성 및 최근 문서를 위젯으로 표시합니다.</string>
     <string name="widget_recent_title">최근 문서</string>
     <string name="widget_empty">최근 작업한 문서가 없습니다</string>
     <string name="widget_open">열기</string>

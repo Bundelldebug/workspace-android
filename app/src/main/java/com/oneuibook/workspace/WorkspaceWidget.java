@@ -76,14 +76,14 @@ public class WorkspaceWidget extends AppWidgetProvider {
         }
 
         if (mode == 2) {
-            rv.setTextViewText(R.id.ww_count, n > 0 ? ("문서 " + n + "개") : "문서 · 시트 · PDF");
+            rv.setTextViewText(R.id.ww_count, n > 0 ? ("문서 " + n + "개") : "타이핑 · 그래프즈 · 프레젠트");
             JSONObject first = n > 0 ? rec.optJSONObject(0) : null;
             rv.setTextViewText(R.id.ww_r1_name, first != null ? first.optString("name", "제목 없음") : "새 문서 만들기");
             return rv;
         }
 
         if (n > 0) rv.setTextViewText(R.id.ww_count, "문서 " + n + "개");
-        else rv.setTextViewText(R.id.ww_count, "문서 · 시트 · PDF");
+        else rv.setTextViewText(R.id.ww_count, "타이핑 · 그래프즈 · 프레젠트");
 
         rv.setOnClickPendingIntent(R.id.ww_new_graphs, newDocIntent(c, 203, "graphs", "budget"));
         rv.setOnClickPendingIntent(R.id.ww_new_present, newDocIntent(c, 204, "present", "pitch"));

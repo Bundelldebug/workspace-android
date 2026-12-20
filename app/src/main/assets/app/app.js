@@ -3,8 +3,10 @@
  'use strict';
  const { h, icon, iconButton, button, menu, dialog, confirm, snackbar, loadingIndicator } = root.WUI;
  const Host = root.WHost, Store = root.WStore, F = root.WFormats;
- const KIND_NAME = { docs: '문서', sheets: '스프레드시트', slides: '프레젠테이션', pdf: 'PDF', image: '이미지', media: '미디어' };
+ const KIND_NAME = { docs: '타이핑', sheets: '그래프즈', slides: '프레젠트', pdf: 'PDF', image: '이미지', media: '미디어' };
+ const KIND_DESC = { docs: '문서', sheets: '스프레드시트', slides: '프레젠테이션', pdf: 'PDF', image: '이미지', media: '미디어' };
  const KIND_ICON = { docs: 'doc', sheets: 'sheet', slides: 'slides', pdf: 'pdf', image: 'image', media: 'video' };
+ const KIND_ASSET = { workspace: 'assets/workspace.png', docs: 'assets/typing.png', sheets: 'assets/graphs.png', slides: 'assets/present.png' };
  // audio files are 'media' too, but should not show a camera
  const iconFor = r => r && r.kind === 'media' && /^(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/.test(r.ext || '') ? 'audio' : (r && KIND_ICON[r.kind]) || 'file';
  const UNTITLED = { docs: '제목 없는 문서', sheets: '제목 없는 스프레드시트', slides: '제목 없는 프레젠테이션' };
@@ -14,7 +16,7 @@
 
  const App = {
   info: null, platform: Host.platform, doc: null, editor: null, screen: null, home: null,
-  KIND_NAME, KIND_ICON, iconFor, FORMAT_LABEL, DEFAULT_EXT,
+  KIND_NAME, KIND_DESC, KIND_ICON, iconFor, FORMAT_LABEL, DEFAULT_EXT,
   compact: () => innerWidth < 720
  };
 
@@ -44,9 +46,11 @@
  });
  App.windowControls = windowControls;
  App.appMark = kind => {
-  if (App.info && App.info.app && App.info.app.icon && (!kind || kind === App.info.app.kind || App.info.app.kind === 'workspace')) return h('img.appmark', { src: App.info.app.icon, alt: '' });
+  const key = kind || (App.info && App.info.app && App.info.app.kind) || 'workspace';
+  if (KIND_ASSET[key]) return h('img.appmark', { src: KIND_ASSET[key], alt: KIND_NAME[key] || '워크스페이스' });
+  if (App.info && App.info.app && App.info.app.icon && (!kind || kind === App.info.app.kind)) return h('img.appmark', { src: App.info.app.icon, alt: '' });
   const k = kind && KIND_ICON[kind] ? kind : 'docs';
-  return h('span.ficon.appmark.' + k, { html: icon(KIND_ICON[k]), style: { width: '30px', height: '30px', borderRadius: '8px' } });
+  return h('span.ficon.appmark.' + k, { html: icon(KIND_ICON[k]), style: { width: '32px', height: '32px', borderRadius: '10px' } });
  };
 
  // ---------- screens ----------
@@ -158,14 +162,18 @@
   const menubar = h('nav.menubar', { role: 'menubar' });
   const actions = h('div.ed-actions');
   const mobile = h('div.ed-mobile');
+  const editable = !/^(pdf|image|media)$/.test(doc.kind);
+  const saveBtn = editable ? button('저장', { kind: 'tonal xs ed-save-btn', icon: 'save', tip: '저장 (Ctrl+S)', onclick: () => save() }) : null;
+  if (saveBtn) actions.append(saveBtn);
+  const kindPill = KIND_NAME[doc.kind] ? h('span.kind-pill.' + doc.kind, { text: KIND_NAME[doc.kind] }) : null;
   const top = h('header.ed-top', { 'data-drag': '' },
-   h('button.ib.sl.ed-home', { 'aria-label': '홈으로', 'data-tip': '홈으로', onclick: () => closeDocument() }, App.appMark(doc.kind)),
-   h('div.ed-titles', null, h('div.ed-title-row', null, h('button.ib.sm.sl.ed-back-m', { style: { display: 'none' }, html: icon('back'), 'aria-label': '뒤로', onclick: () => closeDocument() }), title, badge, state), menubar),
+   h('button.ib.sl.ed-home', { 'aria-label': '홈으로', 'data-tip': (KIND_NAME[doc.kind] ? KIND_NAME[doc.kind] + ' · ' : '') + '홈으로', onclick: () => closeDocument() }, App.appMark(doc.kind)),
+   h('div.ed-titles', null, h('div.ed-title-row', null, h('button.ib.sm.sl.ed-back-m', { style: { display: 'none' }, html: icon('back'), 'aria-label': '뒤로', onclick: () => closeDocument() }), kindPill, title, badge, state), menubar),
    mobile, actions, windowControls());
   const toolbar = h('div.ed-toolbar', { role: 'toolbar' });
   const body = h('div.ed-body');
   shell.append(top, toolbar, body);
-  App.ui = { shell, title, state, menubar, toolbar, body, actions, mobile };
+  App.ui = { shell, title, state, saveBtn, menubar, toolbar, body, actions, mobile };
   let editor;
   try { editor = new Ed(ctx(), doc.model); }
   catch (e) { errorDialog('문서를 표시하지 못했습니다', e); return; }
@@ -194,9 +202,9 @@
   const formats = editable ? (F.WRITABLE[doc.kind] || []) : [];
   return [
    { label: '새로 만들기', icon: 'add', sub: () => [
-    { label: '문서', icon: 'doc', run: () => App.newDocument(root.WTemplates.byId('blank-doc')) },
-    { label: '스프레드시트', icon: 'sheet', run: () => App.newDocument(root.WTemplates.byId('blank-sheet')) },
-    { label: '프레젠테이션', icon: 'slides', run: () => App.newDocument(root.WTemplates.byId('blank-slides')) },
+    { label: '타이핑 · 빈 문서', icon: 'doc', run: () => App.newDocument(root.WTemplates.byId('blank-doc')) },
+    { label: '그래프즈 · 빈 스프레드시트', icon: 'sheet', run: () => App.newDocument(root.WTemplates.byId('blank-sheet')) },
+    { label: '프레젠트 · 빈 프레젠테이션', icon: 'slides', run: () => App.newDocument(root.WTemplates.byId('blank-slides')) },
     '-', { label: '템플릿에서…', icon: 'grid_view', run: () => closeDocument().then(ok => ok && App.home && App.home.focusTemplates()) }] },
    { label: '열기…', icon: 'folder_open', key: 'Ctrl+O', run: () => App.openDialog() },
    recents.length ? { label: '최근 문서', icon: 'recent', sub: () => recents.map(r => ({ label: r.name + (r.ext ? '.' + r.ext : ''), icon: iconFor(r), run: () => App.openRecent(r) })) } : null,
@@ -254,6 +262,12 @@
   el.querySelector('.txt').textContent = txt;
   el.dataset.state = s;
   el.dataset.tip = s === 'drafted' ? '이 기기에만 임시로 보관했습니다. 파일에 쓰려면 저장하세요.' : '';
+  const sb = App.ui && App.ui.saveBtn;
+  if (sb && App.doc && App.doc.kind !== 'slides') {
+   const hot = s === 'unsaved' || s === 'drafted' || s === 'error';
+   sb.classList.toggle('filled', hot);
+   sb.classList.toggle('tonal', !hot);
+  }
  }
  function changed() {
   if (!App.doc) return;
@@ -387,7 +401,8 @@
  function docInfo() {
   const d = App.doc;
   const st = App.editor && App.editor.stats ? App.editor.stats() : [];
-  const rows = [['이름', d.fileName || (d.name + (d.ext ? '.' + d.ext : ''))], ['종류', KIND_NAME[d.kind] + (d.ext ? ' · ' + (FORMAT_LABEL[d.ext] || d.ext.toUpperCase()) : '')], ['위치', d.path || '아직 저장하지 않음'], d.size ? ['크기', fmtSize(d.size)] : null].concat(st).filter(Boolean);
+  const kindDesc = KIND_DESC[d.kind] && KIND_DESC[d.kind] !== KIND_NAME[d.kind] ? ' (' + KIND_DESC[d.kind] + ')' : '';
+  const rows = [['이름', d.fileName || (d.name + (d.ext ? '.' + d.ext : ''))], ['종류', KIND_NAME[d.kind] + kindDesc + (d.ext ? ' · ' + (FORMAT_LABEL[d.ext] || d.ext.toUpperCase()) : '')], ['위치', d.path || '아직 저장하지 않음'], d.size ? ['크기', fmtSize(d.size)] : null].concat(st).filter(Boolean);
   const body = h('div', { style: { display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '10px 20px', fontSize: '14px' } }, rows.map(([k, v]) => [h('span.muted', { text: k }), h('span', { text: v, style: { color: 'var(--on-surface)', wordBreak: 'break-all' } })]));
   dialog({ title: '파일 정보', body, size: 'narrow', actions: [{ label: '닫기', value: true, default: true }] });
  }

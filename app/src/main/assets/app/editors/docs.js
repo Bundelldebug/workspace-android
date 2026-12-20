@@ -63,7 +63,7 @@
    return b;
   }
   sel(label, width, fn) {
-   const b = h('button.tsel', { type: 'button', 'aria-haspopup': 'true', style: { minWidth: width + 'px' } }, h('span.v', { text: label }), h('span', { html: icon('chevron_down') }));
+   const b = h('button.tsel', { type: 'button', 'aria-haspopup': 'true' }, h('span.v', { text: label }), h('span', { html: icon('chevron_down') }));
    b.addEventListener('mousedown', e => e.preventDefault());
    b.addEventListener('click', () => fn(b));
    b.set = v => { b.querySelector('.v').textContent = v; };

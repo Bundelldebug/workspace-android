@@ -85,7 +85,7 @@
   const el = h('section.screen.home');
 
   // search app bar
-  const search = h('input', { type: 'search', placeholder: kindLock ? App.KIND_NAME[kindLock] + ' 검색' : '문서 검색', 'aria-label': '검색' });
+  const search = h('input', { type: 'search', placeholder: kindLock ? App.KIND_NAME[kindLock] + ' 검색' : '타이핑 · 그래프즈 · 프레젠트 검색', 'aria-label': '검색' });
   const clear = iconButton('close', '지우기', () => { search.value = ''; state.q = ''; renderFiles(); search.focus(); });
   clear.hidden = true;
   search.addEventListener('input', () => { state.q = search.value.trim().toLowerCase(); clear.hidden = !state.q; renderFiles(); });
@@ -130,7 +130,7 @@
 
   // recent
   const rec = h('section.recent.wrap');
-  const kinds = kindLock ? [] : [['all', '전체'], ['docs', '문서'], ['sheets', '시트'], ['slides', '슬라이드'], ['pdf', 'PDF']];
+  const kinds = kindLock ? [] : [['all', '전체'], ['docs', '타이핑'], ['sheets', '그래프즈'], ['slides', '프레젠트'], ['pdf', 'PDF']];
   const chips = h('div.cbg.filters', { role: 'group', 'aria-label': '종류' });
   const chipEls = kinds.map(([k, label]) => {
    const c = h('button.btn.sl', { type: 'button', 'data-k': k, 'aria-pressed': String(k === state.filter) });
@@ -154,10 +154,10 @@
   // FAB menu: the FAB turns into a close button and the actions rise above it
   const fabWrap = h('div.fab-menu');
   const fab = h('button.fab.home-fab.sl', { type: 'button', 'aria-label': '열기', 'aria-expanded': 'false' });
-  fab.innerHTML = icon('folder_open') + '<span class="label">열기</span>' + icon('close');
+  fab.innerHTML = '<span class="ic-open">' + icon('folder_open') + '</span><span class="label">열기</span><span class="ic-close">' + icon('close') + '</span>';
   const items = h('div.fab-items', { role: 'menu' });
   const fabActions = [{ label: '파일 열기', icon: 'folder_open', run: () => App.openDialog(kindLock) }]
-   .concat(blanks.map(t => ({ label: SUB[t.kind] || t.name, icon: App.KIND_ICON[t.kind], run: () => App.newDocument(t) })));
+   .concat(blanks.map(t => ({ label: App.KIND_NAME[t.kind] + ' · ' + (SUB[t.kind] || t.name), icon: App.KIND_ICON[t.kind], run: () => App.newDocument(t) })));
   fabActions.forEach((a, i) => {
    const b = h('button.fab-item.sl', { type: 'button', role: 'menuitem', style: { '--i': String(fabActions.length - 1 - i) } });
    b.innerHTML = icon(a.icon) + '<span></span>';
@@ -260,20 +260,23 @@
      }); });
    return h('div.row', null, h('span', null, h('div', { text: label }), desc ? h('div.t-body-s.muted', { text: desc }) : null), t);
   };
-  const body = h('div', null,
-   h('div.row', null, h('span', { text: '테마' }), themeGroup),
+  const appSummary = (App.info.app.name || '워크스페이스') + (!App.info.app.kind || App.info.app.kind === 'workspace' ? ' · 타이핑 · 그래프즈 · 프레젠트' : '') + (App.info.app.version ? ' · ' + App.info.app.version : '') + ' · Book Project';
+  const prefList = h('div.seg.settings-list', null,
+   h('div.row', null, h('span', null, h('div.t-title-s', { text: '테마' })), themeGroup),
    sw('autosave', '파일에 자동 저장', '저장한 적 있는 파일은 고칠 때마다 같은 형식으로 다시 씁니다. 끄면 변경 사항은 저장할 때까지 이 기기에 임시 보관됩니다.'),
-   sw('spell', '맞춤법 검사 표시'),
-   h('div.row', null, h('span.t-body-s.muted', { text: (App.info.app.name || '워크스페이스') + ' ' + (App.info.app.version || '') + ' · Book Project' })));
+   sw('spell', '맞춤법 검사 표시'));
+  const body = h('div.settings-body', null, prefList);
   if (App.platform !== 'web') {
    const status = h('span.t-body-s.muted', { role: 'status', text: App.updateStatus || '' });
-   const check = h('button.btn.sl', { type: 'button', text: '업데이트 확인', onclick: () => App.update(false) });
+   const check = h('button.btn.tonal.xs.sl', { type: 'button', text: '업데이트 확인', onclick: () => App.update(false) });
    App.showUpdate = text => { status.textContent = text; check.disabled = App.updating; };
    check.disabled = !!App.updating;
-   body.append(sw('autoUpdate', App.platform === 'android' ? '자동 업데이트 확인' : '자동 업데이트',
-    App.platform === 'android' ? '하루 한 번 새 버전을 확인합니다.' : '문서를 열지 않은 상태에서 설치하고 다시 시작합니다.'),
-    h('div.row', null, status, check));
+   body.append(h('div.seg.settings-list', null,
+    sw('autoUpdate', App.platform === 'android' ? '자동 업데이트 확인' : '자동 업데이트',
+     App.platform === 'android' ? '하루 한 번 새 버전을 확인합니다.' : '문서를 열지 않은 상태에서 설치하고 다시 시작합니다.'),
+    h('div.row', null, status, check)));
   }
+  body.append(h('div.settings-foot.t-body-s.muted', { text: appSummary }));
   dialog({ title: '설정', body, actions: [{ label: '닫기', value: true, default: true }] });
  }
  document.addEventListener('ws-theme', () => { const pref = root.WStore.settings.theme; const dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.classList.toggle('dark', dark); root.WHost.call('setTheme', { dark }).catch(() => {}); });

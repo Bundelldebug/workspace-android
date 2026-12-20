@@ -1,5 +1,5 @@
 /* ---------- Docs ---------- */
-.dc-canvas { flex: 1; min-width: 0; overflow: auto; background: var(--surface-container-low, var(--surface-low)); padding: 20px 0 48px; scroll-padding: 48px; }
+.dc-canvas { flex: 1; min-width: 0; overflow: auto; background: var(--surface-container); margin: 0 16px 16px; border-radius: var(--r-lgi); padding: 24px 0 48px; scroll-padding: 48px; }
 .dc-sheet { position: relative; margin: 0 auto; transform-origin: top center; }
 .dc-pages { position: absolute; inset: 0; pointer-events: none; }
 .dc-page { position: absolute; left: 0; right: 0; background: #fff; border-radius: 2px; box-shadow: 0 1px 2px rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15); }
@@ -49,5 +49,5 @@
 .dc-outline .mi { text-align: left; min-height: 36px; border-radius: var(--r-full); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 719px) {
- .dc-canvas { padding: 8px 0 88px; }
+ .dc-canvas { margin: 0; border-radius: 0; padding: 8px 0 88px; }
 }

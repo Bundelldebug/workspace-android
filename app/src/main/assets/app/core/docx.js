@@ -18,31 +18,68 @@
   const base = mainPath.replace(/\/[^/]*$/, '');
   const relPath = base + '/_rels/' + mainPath.replace(/^.*\//, '') + '.rels';
   const rels = X().relsMap(await zip.text(relPath), base);
-  const ctx = { zip, rels, base, styles: await readStyles(zip, base), numbering: await readNumbering(zip, base), media: {}, listIds: {} };
+  const ctx = { zip, rels, base, styles: await readStyles(zip, base), numbering: await readNumbering(zip, base), media: {}, listIds: {}, activeCm: null, footnotes: [], comments: [] };
   const doc = X().parse(docXml);
   const body = X().path(doc.documentElement, 'body');
   const blocks = [];
   await bodyBlocks(body, blocks, ctx);
   const sect = X().kid(body, 'sectPr') || X().all(body, 'sectPr').pop();
   const page = readPage(sect);
-  // header / footer (default)
+  // header / footer (default + first page)
   if (sect) {
+   if (X().kid(sect, 'titlePg')) page.diffFirst = true;
+   const colsEl = X().kid(sect, 'cols');
+   if (colsEl && +X().attr(colsEl, 'num') > 1) page.cols = Math.min(4, +X().attr(colsEl, 'num'));
    for (const kind of ['header', 'footer']) {
-    const ref = X().kids(sect, kind + 'Reference').find(r => (X().attr(r, 'type') || 'default') === 'default') || X().kids(sect, kind + 'Reference')[0];
-    const rel = ref && rels[X().rid(ref)];
-    if (rel) {
+    const refs = X().kids(sect, kind + 'Reference');
+    const defRef = refs.find(r => (X().attr(r, 'type') || 'default') === 'default') || refs[0];
+    const firstRef = refs.find(r => X().attr(r, 'type') === 'first');
+    for (const [ref, key] of [[defRef, kind], [firstRef, kind + 'First']]) {
+     const rel = ref && rels[X().rid(ref)];
+     if (!rel) continue;
      const xml = await zip.text(rel.target);
-     if (xml) {
-      const hrels = X().relsMap(await zip.text(rel.target.replace(/([^/]*)$/, '_rels/$1.rels')), base);
-      const hb = [];
-      await bodyBlocks(X().parse(xml).documentElement, hb, Object.assign({}, ctx, { rels: hrels }));
-      const html = F().blocksToHtml(hb);
-      if (F().blocksToText(hb).trim()) page[kind] = html;
-     }
+     if (!xml) continue;
+     const hrels = X().relsMap(await zip.text(rel.target.replace(/([^/]*)$/, '_rels/$1.rels')), base);
+     const hb = [];
+     await bodyBlocks(X().parse(xml).documentElement, hb, Object.assign({}, ctx, { rels: hrels }));
+     const html = F().blocksToHtml(hb);
+     if (F().blocksToText(hb).trim()) page[key] = html;
     }
    }
   }
-  return { kind: 'docs', html: F().blocksToHtml(blocks), page };
+  // footnotes
+  const fnXml = await zip.text(base + '/footnotes.xml');
+  if (fnXml) {
+   const fd = X().parse(fnXml).documentElement;
+   for (const fn of X().kids(fd, 'footnote')) {
+    const id = X().attr(fn, 'id');
+    const type = X().attr(fn, 'type');
+    if (type === 'separator' || type === 'continuationSeparator' || +id <= 0) continue;
+    const fb = [];
+    await bodyBlocks(fn, fb, ctx);
+    ctx.footnotes.push({ id, html: F().blocksToHtml(fb) });
+   }
+  }
+  // comments
+  const cmXml = await zip.text(base + '/comments.xml');
+  if (cmXml) {
+   const cd = X().parse(cmXml).documentElement;
+   for (const cm of X().kids(cd, 'comment')) {
+    const id = X().attr(cm, 'id');
+    const author = X().attr(cm, 'author') || '작성자';
+    const date = X().attr(cm, 'date') || '';
+    const cb = [];
+    await bodyBlocks(cm, cb, ctx);
+    ctx.comments.push({ id, author, date, text: F().blocksToText(cb).trim() });
+   }
+  }
+  // watermark metadata (optional, lossless round-trip)
+  const wmM = /<!--ws-wm:([^>]+)-->/.exec(docXml);
+  if (wmM) { try { page.watermark = JSON.parse(decodeURIComponent(wmM[1])); } catch (_) {} }
+  const model = { kind: 'docs', html: F().blocksToHtml(blocks), page };
+  if (ctx.footnotes.length) model.footnotes = ctx.footnotes;
+  if (ctx.comments.length) model.comments = ctx.comments;
+  return model;
  }
 
  function readPage(sect) {
@@ -129,6 +166,8 @@
   const va = X().kid(rpr, 'vertAlign'); if (va) { const v = X().attr(va, 'val'); r.sup = v === 'superscript'; r.sub = v === 'subscript'; }
   const vanish = X().kid(rpr, 'vanish'); if (vanish && on(vanish)) r.hidden = true;
   const caps = X().kid(rpr, 'caps'); if (caps && on(caps)) r.caps = true;
+  const ls = X().kid(rpr, 'spacing'); if (ls && X().attr(ls, 'val')) { const v = +X().attr(ls, 'val'); if (v) r.ls = Math.round(v / 20 * 10) / 10; }
+  const sx = X().kid(rpr, 'w'); if (sx && X().attr(sx, 'val')) { const v = +X().attr(sx, 'val'); if (v && v !== 100) r.sx = v; }
   return r;
  }
 
@@ -208,10 +247,16 @@
   out.push(block);
  }
 
- async function runs(el, block, baseRun, ctx, href, breaks) {
+ async function runs(el, block, baseRun, ctx, href, breaks, rev) {
   let field = 0; // complex field state: 1 = instruction, 2 = result
   for (const c of X().kids(el)) {
    const n = X().ln(c);
+   if (n === 'bookmarkStart') { const bn = X().attr(c, 'name'); if (bn && !/^_/.test(bn)) block.runs.push({ bm: bn }); continue; }
+   if (n === 'bookmarkEnd') continue;
+   if (n === 'commentRangeStart') { ctx.activeCm = X().attr(c, 'id'); continue; }
+   if (n === 'commentRangeEnd') { if (ctx.activeCm === X().attr(c, 'id')) ctx.activeCm = null; continue; }
+   if (n === 'ins') { await runs(c, block, baseRun, ctx, href, breaks, { ins: { author: X().attr(c, 'author') || '', date: X().attr(c, 'date') || '' } }); continue; }
+   if (n === 'del') { await runs(c, block, baseRun, ctx, href, breaks, { del: { author: X().attr(c, 'author') || '', date: X().attr(c, 'date') || '' } }); continue; }
    if (n === 'r') {
     const fc = X().kid(c, 'fldChar');
     if (fc) { const t = X().attr(fc, 'fldCharType'); if (t === 'begin') field = 1; else if (t === 'separate') field = 2; else if (t === 'end') field = 0; continue; }
@@ -220,10 +265,12 @@
     const rstyle = X().attr(X().path(c, 'rPr', 'rStyle'), 'val');
     let style = rpr;
     if (rstyle) { let s2 = Object.assign({}, baseRun); for (const st of styleChain(ctx.styles, rstyle)) s2 = runProps(st.rpr, s2); style = runProps(X().kid(c, 'rPr'), s2); }
+    if (rev) style = Object.assign({}, style, rev);
+    if (ctx.activeCm) style = Object.assign({}, style, { cm: ctx.activeCm });
     if (style.hidden) continue;
     for (const k of X().kids(c)) {
      const kn = X().ln(k);
-     if (kn === 't') { let t = k.textContent; if (style.caps) t = t.toUpperCase(); pushText(block, t, style, href); }
+     if (kn === 't' || kn === 'delText') { let t = k.textContent; if (style.caps) t = t.toUpperCase(); pushText(block, t, style, href); }
      else if (kn === 'tab' || kn === 'ptab') block.runs.push({ tab: true });
      else if (kn === 'br') { if (X().attr(k, 'type') === 'page') { block.runs.push({ pageBreak: true }); breaks.push(1); } else block.runs.push({ br: true }); }
      else if (kn === 'cr') block.runs.push({ br: true });
@@ -233,18 +280,18 @@
      else if (kn === 'drawing') await drawing(k, block, ctx);
      else if (kn === 'pict' || kn === 'object') await pict(k, block, ctx);
      else if (kn === 'AlternateContent') { const fb = X().kid(k, 'Choice') || X().kid(k, 'Fallback'); if (fb) for (const d of X().kids(fb)) { if (X().ln(d) === 'drawing') await drawing(d, block, ctx); } }
-     else if (kn === 'footnoteReference' || kn === 'endnoteReference') pushText(block, '*', Object.assign({}, style, { sup: true }), href);
+     else if (kn === 'footnoteReference' || kn === 'endnoteReference') { const fid = X().attr(k, 'id'); if (fid && +fid > 0) block.runs.push({ fn: fid }); else pushText(block, '*', Object.assign({}, style, { sup: true }), href); }
     }
    } else if (n === 'hyperlink') {
     const rel = ctx.rels[X().rid(c)];
     const link = rel ? rel.target : (X().attr(c, 'anchor') ? '#' + X().attr(c, 'anchor') : null);
-    await runs(c, block, baseRun, ctx, link, breaks);
-   } else if (n === 'fldSimple' || n === 'smartTag' || n === 'ins' || n === 'customXml' || n === 'sdt' || n === 'sdtContent' || n === 'dir' || n === 'bdo') {
+    await runs(c, block, baseRun, ctx, link, breaks, rev);
+   } else if (n === 'fldSimple' || n === 'smartTag' || n === 'customXml' || n === 'sdt' || n === 'sdtContent' || n === 'dir' || n === 'bdo') {
     const inner = n === 'sdt' ? X().kid(c, 'sdtContent') : c;
-    if (inner) await runs(inner, block, baseRun, ctx, href, breaks);
+    if (inner) await runs(inner, block, baseRun, ctx, href, breaks, rev);
    } else if (n === 'AlternateContent') {
     const ch = X().kid(c, 'Choice') || X().kid(c, 'Fallback');
-    if (ch) await runs(ch, block, baseRun, ctx, href, breaks);
+    if (ch) await runs(ch, block, baseRun, ctx, href, breaks, rev);
    }
   }
  }
@@ -252,12 +299,12 @@
  function pushText(block, t, style, href) {
   if (!t) return;
   const r = { text: t };
-  for (const k of ['b', 'i', 'u', 's', 'color', 'bg', 'size', 'font', 'sup', 'sub']) if (style[k]) r[k] = style[k];
+  for (const k of ['b', 'i', 'u', 's', 'color', 'bg', 'size', 'font', 'sup', 'sub', 'ls', 'sx', 'cm', 'ins', 'del']) if (style[k]) r[k] = style[k];
   if (href) r.href = href;
   const last = block.runs[block.runs.length - 1];
   if (last && last.text != null && sameRun(last, r)) last.text += t; else block.runs.push(r);
  }
- const sameRun = (a, b) => ['b', 'i', 'u', 's', 'color', 'bg', 'size', 'font', 'sup', 'sub', 'href'].every(k => (a[k] || null) === (b[k] || null));
+ const sameRun = (a, b) => ['b', 'i', 'u', 's', 'color', 'bg', 'size', 'font', 'sup', 'sub', 'ls', 'sx', 'cm', 'href'].every(k => (a[k] || null) === (b[k] || null)) && (a.ins && a.ins.author || '') === (b.ins && b.ins.author || '') && (a.del && a.del.author || '') === (b.del && b.del.author || '');
 
  async function media(ctx, rid) {
   const rel = ctx.rels[rid];
@@ -273,11 +320,20 @@
  async function drawing(d, block, ctx) {
   const ext = X().all(d, 'extent')[0];
   const w = ext ? (+X().attr(ext, 'cx') || 0) / EMU_PX : 0, h = ext ? (+X().attr(ext, 'cy') || 0) / EMU_PX : 0;
+  const anchor = X().kid(d, 'anchor');
+  let wrap = '';
+  if (anchor) {
+   if (X().attr(anchor, 'behindDoc') === '1') wrap = 'behind';
+   else if (X().kid(anchor, 'wrapTopAndBottom')) wrap = 'top-bottom';
+   else if (X().kid(anchor, 'wrapSquare')) { const wt = X().attr(X().kid(anchor, 'wrapSquare'), 'wrapText'); wrap = wt === 'left' ? 'right' : 'left'; }
+  }
   const blip = X().all(d, 'blip')[0];
   if (blip) {
    const src = await media(ctx, X().attr(blip, 'embed') || X().attr(blip, 'link'));
    const alt = X().attr(X().all(d, 'docPr')[0], 'descr') || '';
-   block.runs.push({ image: { src, w, h, alt } });
+   const im = { src, w, h, alt };
+   if (wrap) im.wrap = wrap;
+   block.runs.push({ image: im });
    return;
   }
   // text boxes / shapes with text
@@ -334,9 +390,26 @@
     bg = bg && /^[0-9A-Fa-f]{6}$/.test(bg) && bg.toUpperCase() !== 'FFFFFF' ? bg.toUpperCase() : null;
     const va = X().attr(X().kid(tcPr, 'vAlign'), 'val');
     const tcb = X().kid(tcPr, 'tcBorders'); // borders drawn per cell count as a bordered table
-    if (!borders && tcb && X().kids(tcb).some(b => !/^(nil|none)$/.test(X().attr(b, 'val') || ''))) bordered = true;
+    const readSide = el => {
+     if (!el) return null;
+     const v = (X().attr(el, 'val') || 'single').toLowerCase();
+     if (v === 'nil' || v === 'none') return { style: 'none', w: 0, color: '' };
+     const style = /double/i.test(v) ? 'double' : /dot/i.test(v) ? 'dotted' : /dash/i.test(v) ? 'dashed' : 'solid';
+     const sz = +(X().attr(el, 'sz') || 4);
+     const col = (X().attr(el, 'color') || '000000');
+     return { style, w: Math.round(sz / 8 * 10) / 10 || 0.5, color: /^[0-9A-Fa-f]{6}$/.test(col) ? col.toUpperCase() : '000000' };
+    };
+    let cellBorders = null;
+    if (tcb) {
+     const bm = { t: readSide(X().kid(tcb, 'top')), r: readSide(X().kid(tcb, 'right') || X().kid(tcb, 'end')), b: readSide(X().kid(tcb, 'bottom')), l: readSide(X().kid(tcb, 'left') || X().kid(tcb, 'start')) };
+     if (bm.t || bm.r || bm.b || bm.l) cellBorders = bm;
+     if (!borders && X().kids(tcb).some(b => !/^(nil|none)$/.test(X().attr(b, 'val') || ''))) bordered = true;
+    }
     const w = grid.slice(col, col + span).reduce((a, b) => a + b, 0);
-    const c = { colspan: span, rowspan: 1, bg, w: w || null, pad, valign: va === 'center' ? 'middle' : va === 'bottom' ? 'bottom' : '', blocks: blocks.length ? blocks : [{ type: 'p', ps: {}, runs: [] }] };
+    const tcW = X().kid(tcPr, 'tcW');
+    const explicitW = tcW && X().attr(tcW, 'type') === 'dxa' ? (+X().attr(tcW, 'w') || 0) / 20 : 0;
+    const c = { colspan: span, rowspan: 1, bg, w: explicitW || w || null, pad, valign: va === 'center' ? 'middle' : va === 'bottom' ? 'bottom' : '', blocks: blocks.length ? blocks : [{ type: 'p', ps: {}, runs: [] }] };
+    if (cellBorders) c.borders = cellBorders;
     for (let k = 0; k < span; k++) vm[col + k] = vm_val === 'restart' ? c : null;
     row.push(c);
     col += span;
@@ -358,23 +431,44 @@
   const body = blocksXml(blocks, st, textW);
   const files = [];
   let headerRef = '', footerRef = '';
-  for (const kind of ['header', 'footer']) {
-   if (!page[kind]) continue;
-   const hb = F().htmlToBlocks(page[kind]);
+  const extraCt = [];
+  for (const [kind, key, type, name] of [['header', 'header', 'default', 'header1.xml'], ['footer', 'footer', 'default', 'footer1.xml'], ['header', 'headerFirst', 'first', 'header2.xml'], ['footer', 'footerFirst', 'first', 'footer2.xml']]) {
+   if (!page[key]) continue;
+   const hb = F().htmlToBlocks(page[key]);
    const id = 'rId' + (st.rid++);
-   const name = kind + '1.xml';
    const tag = kind === 'header' ? 'hdr' : 'ftr';
    files.push({ name: 'word/' + name, data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:${tag} ${NS}>${blocksXml(hb, st, textW) || '<w:p/>'}</w:${tag}>` });
    st.rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${kind}" Target="${name}"/>`);
-   if (kind === 'header') headerRef = `<w:headerReference w:type="default" r:id="${id}"/>`; else footerRef = `<w:footerReference w:type="default" r:id="${id}"/>`;
+   extraCt.push(`<Override PartName="/word/${name}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${kind}+xml"/>`);
+   if (kind === 'header') headerRef += `<w:headerReference w:type="${type}" r:id="${id}"/>`; else footerRef += `<w:footerReference w:type="${type}" r:id="${id}"/>`;
+  }
+  const fns = Array.isArray(model.footnotes) ? model.footnotes.filter(f => f && f.id) : [];
+  if (fns.length) {
+   const fid = 'rId' + (st.rid++);
+   const fnBody = fns.map(f => `<w:footnote w:id="${e(f.id)}">${blocksXml(F().htmlToBlocks(f.html || ''), st, textW) || '<w:p/>'}</w:footnote>`).join('');
+   files.push({ name: 'word/footnotes.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes ${NS}><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>${fnBody}</w:footnotes>` });
+   st.rels.push(`<Relationship Id="${fid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>`);
+   extraCt.push('<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>');
+  }
+  const cms = Array.isArray(model.comments) ? model.comments.filter(c => c && c.id) : [];
+  if (cms.length) {
+   const cid = 'rId' + (st.rid++);
+   const nowIso = new Date().toISOString();
+   const cmBody = cms.map(c => `<w:comment w:id="${e(c.id)}" w:author="${e(c.author || '사용자')}" w:date="${e(c.date || nowIso)}"><w:p><w:r><w:t xml:space="preserve">${e(c.text || '')}</w:t></w:r></w:p></w:comment>`).join('');
+   files.push({ name: 'word/comments.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:comments ${NS}>${cmBody}</w:comments>` });
+   st.rels.push(`<Relationship Id="${cid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/>`);
+   extraCt.push('<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>');
   }
   const tw = v => Math.round(v * 20);
   const landscape = page.w > page.h ? ' w:orient="landscape"' : '';
-  const sect = `<w:sectPr>${headerRef}${footerRef}<w:pgSz w:w="${tw(page.w)}" w:h="${tw(page.h)}"${landscape}/><w:pgMar w:top="${tw(page.margin.t)}" w:right="${tw(page.margin.r)}" w:bottom="${tw(page.margin.b)}" w:left="${tw(page.margin.l)}" w:header="708" w:footer="708" w:gutter="0"/><w:cols w:space="708"/><w:docGrid w:linePitch="360"/></w:sectPr>`;
-  const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body}${sect}</w:body></w:document>`;
+  const colsAttr = page.cols > 1 ? ` w:num="${page.cols}" w:space="708"` : ' w:space="708"';
+  const titlePg = page.diffFirst ? '<w:titlePg/>' : '';
+  const sect = `<w:sectPr>${headerRef}${footerRef}${titlePg}<w:pgSz w:w="${tw(page.w)}" w:h="${tw(page.h)}"${landscape}/><w:pgMar w:top="${tw(page.margin.t)}" w:right="${tw(page.margin.r)}" w:bottom="${tw(page.margin.b)}" w:left="${tw(page.margin.l)}" w:header="708" w:footer="708" w:gutter="0"/><w:cols${colsAttr}/><w:docGrid w:linePitch="360"/></w:sectPr>`;
+  const wmComment = page.watermark && page.watermark.text ? `<!--ws-wm:${encodeURIComponent(JSON.stringify(page.watermark))}-->` : '';
+  const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${wmComment}<w:document ${NS}><w:body>${body}${sect}</w:body></w:document>`;
   const defaultExt = new Set();
   st.media.forEach(m => defaultExt.add(m.ext));
-  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${Array.from(defaultExt).map(x => `<Default Extension="${x}" ContentType="${X().mimeOf('a.' + x)}"/>`).join('')}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>${headerRef ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : ''}${footerRef ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : ''}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`;
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${Array.from(defaultExt).map(x => `<Default Extension="${x}" ContentType="${X().mimeOf('a.' + x)}"/>`).join('')}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>${extraCt.join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`;
   const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>${st.rels.join('')}</Relationships>`;
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const title = model.title ? String(model.title).replace(/\.[^.]+$/, '') : '';
@@ -505,6 +599,9 @@
   if (r.br) return '<w:r><w:br/></w:r>';
   if (r.tab) return '<w:r><w:tab/></w:r>';
   if (r.pageBreak) return '<w:r><w:br w:type="page"/></w:r>';
+  if (r.fn) return `<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="${e(r.fn)}"/></w:r>`;
+  if (r.bm) { const bid = st.bmId = (st.bmId || 1) + 1; return `<w:bookmarkStart w:id="${bid}" w:name="${e(r.bm)}"/><w:bookmarkEnd w:id="${bid}"/>`; }
+  if (r.eq != null) return `<w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve">${e(F().formatHwpEq(r.eq))}</w:t></w:r>`;
   if (r.image) return imageXml(r.image, st, widthPt);
   const rpr = [];
   if (link) rpr.push('<w:rStyle w:val="Hyperlink"/>');
@@ -516,13 +613,20 @@
   if (r.size) rpr.push(`<w:sz w:val="${Math.round(r.size * 2)}"/><w:szCs w:val="${Math.round(r.size * 2)}"/>`);
   if (r.bg) rpr.push(`<w:shd w:val="clear" w:color="auto" w:fill="${r.bg}"/>`);
   if (r.u) rpr.push('<w:u w:val="single"/>');
+  if (r.ls) rpr.push(`<w:spacing w:val="${Math.round(r.ls * 20)}"/>`);
+  if (r.sx && r.sx !== 100) rpr.push(`<w:w w:val="${Math.round(r.sx)}"/>`);
   if (r.sup) rpr.push('<w:vertAlign w:val="superscript"/>');
   else if (r.sub) rpr.push('<w:vertAlign w:val="subscript"/>');
   const text = String(r.text || '').replace(/ /g, ' ');
-  // tabs inside text
+  const isDel = !!r.del;
   const parts = text.split('\t');
-  const body = parts.map((p, k) => (k ? '<w:tab/>' : '') + (p ? `<w:t xml:space="preserve">${e(p)}</w:t>` : '')).join('');
-  return `<w:r>${rpr.length ? '<w:rPr>' + rpr.join('') + '</w:rPr>' : ''}${body}</w:r>`;
+  const tag = isDel ? 'w:delText' : 'w:t';
+  const body = parts.map((p, k) => (k ? '<w:tab/>' : '') + (p ? `<${tag} xml:space="preserve">${e(p)}</${tag}>` : '')).join('');
+  let xml = `<w:r>${rpr.length ? '<w:rPr>' + rpr.join('') + '</w:rPr>' : ''}${body}</w:r>`;
+  if (r.cm) xml = `<w:commentRangeStart w:id="${e(r.cm)}"/>${xml}<w:commentRangeEnd w:id="${e(r.cm)}"/>`;
+  if (r.ins) xml = `<w:ins w:id="${st.imgId++}" w:author="${e(r.ins.author || '사용자')}" w:date="${e(r.ins.date || '')}">${xml}</w:ins>`;
+  if (r.del) xml = `<w:del w:id="${st.imgId++}" w:author="${e(r.del.author || '사용자')}" w:date="${e(r.del.date || '')}">${xml}</w:del>`;
+  return xml;
  }
 
  function imageXml(img, st, widthPt) {
@@ -539,9 +643,22 @@
   st.media.push({ name, ext, bytes });
   st.rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name}"/>`);
   const cx = Math.round(w * EMU_PX), cy = Math.round(h * EMU_PX), pid = st.imgId++;
-  return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${pid}" name="그림 ${pid}" descr="${e(img.alt || '')}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${pid}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  const graphic = `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${pid}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></pic:pic></a:graphicData></a:graphic>`.replace('</p:spPr>', '</pic:spPr>');
+  if (img.wrap && img.wrap !== 'inline') {
+   const behind = img.wrap === 'behind' ? '1' : '0';
+   const wrapEl = img.wrap === 'top-bottom' ? '<wp:wrapTopAndBottom/>' : img.wrap === 'behind' ? '<wp:wrapNone/>' : `<wp:wrapSquare wrapText="${img.wrap === 'left' ? 'right' : 'left'}"/>`;
+   return `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="251658240" behindDoc="${behind}" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:align>${img.wrap === 'right' ? 'right' : 'left'}</wp:align></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/>${wrapEl}<wp:docPr id="${pid}" name="그림 ${pid}" descr="${e(img.alt || '')}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>${graphic}</wp:anchor></w:drawing></w:r>`;
+  }
+  return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${pid}" name="그림 ${pid}" descr="${e(img.alt || '')}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>${graphic}</wp:inline></w:drawing></w:r>`;
  }
 
+ function sideBorderXml(tag, b) {
+  if (!b) return '';
+  if (b.style === 'none') return `<w:${tag} w:val="none"/>`;
+  const val = b.style === 'double' ? 'double' : b.style === 'dotted' ? 'dotted' : b.style === 'dashed' ? 'dashed' : 'single';
+  const sz = Math.max(2, Math.round((b.w || 0.75) * 8));
+  return `<w:${tag} w:val="${val}" w:sz="${sz}" w:space="0" w:color="${e(b.color || '000000')}"/>`;
+ }
  function tableXml(t, st, widthPt) {
   // compute grid columns
   const ncol = Math.max(1, ...t.rows.map(r => r.reduce((s, c) => s + (c.colspan || 1), 0)));
@@ -559,19 +676,35 @@
    while (col < ncol && occ[ri][col]) { cells.push({ cont: occ[ri][col], col }); col += occ[ri][col].colspan || 1; }
    return cells;
   });
-  const colW = Math.floor(widthPt * 20 / ncol);
-  const grid = Array.from({ length: ncol }, () => `<w:gridCol w:w="${colW}"/>`).join('');
+  // Preserve actual column widths when present
+  const colWidths = new Array(ncol).fill(0);
+  for (const cells of layout) {
+   for (const x of cells) {
+    if (x.cell && x.cell.w && (x.cell.colspan || 1) === 1 && !colWidths[x.col]) colWidths[x.col] = x.cell.w;
+   }
+  }
+  const known = colWidths.filter(Boolean);
+  const usedW = known.reduce((a, b) => a + b, 0);
+  const remCount = ncol - known.length;
+  const fallbackW = remCount > 0 ? Math.max(24, (widthPt - usedW) / remCount) : (widthPt / ncol);
+  const colDxa = colWidths.map(w => Math.round((w || fallbackW) * 20));
+  const grid = colDxa.map(w => `<w:gridCol w:w="${w}"/>`).join('');
   const borders = t.bordered === false ? '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>' : '';
   const rows = layout.map(cells => '<w:tr>' + cells.map(x => {
    const c = x.cell || x.cont;
    const span = c.colspan || 1;
-   const pr = [`<w:tcW w:w="${colW * span}" w:type="dxa"/>`];
+   let cwDxa = 0; for (let k = 0; k < span; k++) cwDxa += colDxa[x.col + k] || Math.round(fallbackW * 20);
+   const pr = [`<w:tcW w:w="${cwDxa}" w:type="dxa"/>`];
    if (span > 1) pr.push(`<w:gridSpan w:val="${span}"/>`);
    if (x.cont) pr.push('<w:vMerge/>');
    else if ((c.rowspan || 1) > 1) pr.push('<w:vMerge w:val="restart"/>');
+   if (c.borders) {
+    const bxml = sideBorderXml('top', c.borders.t) + sideBorderXml('left', c.borders.l) + sideBorderXml('bottom', c.borders.b) + sideBorderXml('right', c.borders.r);
+    if (bxml) pr.push(`<w:tcBorders>${bxml}</w:tcBorders>`);
+   }
    if (c.bg) pr.push(`<w:shd w:val="clear" w:color="auto" w:fill="${c.bg}"/>`);
    if (c.valign) pr.push(`<w:vAlign w:val="${c.valign === 'middle' ? 'center' : c.valign}"/>`);
-   const content = x.cont ? '<w:p/>' : (blocksXml(c.blocks || [], st, colW * span / 20) || '<w:p/>');
+   const content = x.cont ? '<w:p/>' : (blocksXml(c.blocks || [], st, cwDxa / 20) || '<w:p/>');
    const safe = /<w:p[ >\/]/.test(content.slice(-400)) || content.endsWith('</w:p>') ? content : content + '<w:p/>';
    return `<w:tc><w:tcPr>${pr.join('')}</w:tcPr>${safe}</w:tc>`;
   }).join('') + '</w:tr>').join('');

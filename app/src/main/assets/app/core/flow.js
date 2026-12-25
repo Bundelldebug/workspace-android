@@ -31,6 +31,9 @@
   if (t === 'CODE' || t === 'KBD' || t === 'SAMP' || t === 'TT') s.font = 'Consolas';
   if (t === 'MARK') s.bg = s.bg || 'FFF3A3';
   if (t === 'A' && el.getAttribute('href')) s.href = el.getAttribute('href');
+  if (t === 'INS' || (el.classList && el.classList.contains('ws-ins'))) { s.ins = { author: el.getAttribute('data-author') || '사용자', date: el.getAttribute('data-date') || '' }; }
+  if (t === 'DEL' || (el.classList && el.classList.contains('ws-del'))) { s.del = { author: el.getAttribute('data-author') || '사용자', date: el.getAttribute('data-date') || '' }; }
+  if (el.classList && el.classList.contains('ws-cm') && el.getAttribute('data-cm')) s.cm = el.getAttribute('data-cm');
   if (t === 'FONT') {
    if (el.getAttribute('color')) s.color = X().toHex(el.getAttribute('color')) || s.color;
    if (el.getAttribute('face')) s.font = el.getAttribute('face').split(',')[0].replace(/["']/g, '').trim();
@@ -49,6 +52,8 @@
   if (st.fontFamily) s.font = st.fontFamily.split(',')[0].replace(/["']/g, '').trim();
   if (st.verticalAlign === 'super') s.sup = true;
   if (st.verticalAlign === 'sub') s.sub = true;
+  if (st.letterSpacing) { const ls = X().toPt(st.letterSpacing); if (ls) s.ls = Math.round(ls * 10) / 10; }
+  if (el.getAttribute && el.getAttribute('data-sx')) { const sx = +el.getAttribute('data-sx'); if (sx && sx !== 100) s.sx = sx; }
   return s;
  }
 
@@ -110,6 +115,10 @@
     walkBlocks(n, out, Object.assign(myPs, { indent: (myPs.indent || 0) + 36, quote: true }), list);
    } else if (tag === 'UL' || tag === 'OL') {
     walkList(n, out, ps, list);
+   } else if (tag === 'NAV' && n.classList && n.classList.contains('ws-toc')) {
+    const items = Array.from(n.querySelectorAll('a'));
+    const hd = newPara(Object.assign({}, myPs, { heading: 2 })); hd.runs.push({ text: '목차', b: true }); out.push(hd);
+    items.forEach(a => { const p = newPara(myPs); p.runs.push({ text: a.textContent.trim(), href: a.getAttribute('href') || '' }); out.push(p); });
    } else if (tag === 'TABLE') {
     out.push(tableBlock(n));
    } else {
@@ -158,12 +167,27 @@
   if (n.nodeType !== 1) return;
   const tag = n.tagName;
   if (tag === 'BR') { p.runs.push({ br: true }); return; }
+  if (tag === 'SUP' && n.classList && n.classList.contains('ws-fn')) {
+   p.runs.push({ fn: n.getAttribute('data-fn') || n.textContent.trim() || '1' });
+   return;
+  }
+  if (tag === 'A' && n.classList && n.classList.contains('ws-bm')) {
+   p.runs.push({ bm: n.getAttribute('data-bm') || n.getAttribute('id') || 'bm' });
+   return;
+  }
+  if (n.classList && n.classList.contains('ws-eq')) {
+   p.runs.push({ eq: n.getAttribute('data-eq') || n.textContent || '' });
+   return;
+  }
   if (tag === 'IMG') {
    const src = n.getAttribute('src') || '';
    if (/^data:/.test(src)) {
     const w = parseFloat(n.getAttribute('width') || n.style.width) || 0;
     const h = parseFloat(n.getAttribute('height') || n.style.height) || 0;
-    p.runs.push({ image: { src, w, h, alt: n.getAttribute('alt') || '' } });
+    const wrap = n.getAttribute('data-wrap') || (n.classList.contains('img-wrap-left') ? 'left' : n.classList.contains('img-wrap-right') ? 'right' : n.classList.contains('img-wrap-behind') ? 'behind' : n.classList.contains('img-wrap-block') ? 'top-bottom' : '');
+    const im = { src, w, h, alt: n.getAttribute('alt') || '' };
+    if (wrap) im.wrap = wrap;
+    p.runs.push({ image: im });
    }
    return;
   }
@@ -176,6 +200,16 @@
   inlineChildren(n, p, runStyle(n, base));
  }
 
+ function parseBorderCss(val) {
+  if (!val) return null;
+  const s = String(val).trim();
+  if (/^(none|0|hidden)$/i.test(s)) return { style: 'none', w: 0, color: '' };
+  const sm = /\b(solid|dashed|dotted|double)\b/i.exec(s);
+  const wm = /([\d.]+)(pt|px)/i.exec(s);
+  const cm = /(#[0-9a-f]{3,6}|rgb\([^)]+\))/i.exec(s);
+  const w = wm ? (wm[2].toLowerCase() === 'px' ? +wm[1] * 0.75 : +wm[1]) : 0.75;
+  return { style: sm ? sm[1].toLowerCase() : 'solid', w: Math.round(w * 10) / 10, color: cm ? (X().toHex(cm[1]) || '000000') : '000000' };
+ }
  function tableBlock(t) {
   const rows = [];
   const trs = Array.from(t.rows || []);
@@ -188,7 +222,11 @@
     const bg = X().toHex(td.style.backgroundColor || td.getAttribute('bgcolor'));
     const w = X().toPt(td.style.width || (td.getAttribute('width') ? td.getAttribute('width') + 'px' : ''));
     const pad = td.style.paddingTop ? ['Top', 'Right', 'Bottom', 'Left'].map(k => X().toPt(td.style['padding' + k]) || 0) : null;
-    row.push({ colspan: td.colSpan || 1, rowspan: td.rowSpan || 1, bg, w, pad, valign: td.style.verticalAlign || '', blocks: blocks.length ? blocks : [newPara({})] });
+    const bmap = { t: parseBorderCss(td.style.borderTop), r: parseBorderCss(td.style.borderRight), b: parseBorderCss(td.style.borderBottom), l: parseBorderCss(td.style.borderLeft) };
+    const borders = (bmap.t || bmap.r || bmap.b || bmap.l) ? bmap : null;
+    const cell = { colspan: td.colSpan || 1, rowspan: td.rowSpan || 1, bg, w, pad, valign: td.style.verticalAlign || '', blocks: blocks.length ? blocks : [newPara({})] };
+    if (borders) cell.borders = borders;
+    row.push(cell);
    }
    rows.push(row);
   }
@@ -204,17 +242,23 @@
   if (r.bg) css.push('background-color:#' + r.bg);
   if (r.size) css.push('font-size:' + r.size + 'pt');
   if (r.font) css.push("font-family:'" + String(r.font).replace(/'/g, '') + "'");
+  if (r.ls) css.push('letter-spacing:' + r.ls + 'pt');
+  if (r.sx && r.sx !== 100) css.push('display:inline-block;transform:scaleX(' + (r.sx / 100).toFixed(2) + ');transform-origin:left center');
   return css.join(';');
  }
  function runHtml(r) {
   if (r.br) return '<br>';
   if (r.pageBreak) return '';
   if (r.tab) return '<span class="ws-tab"> </span>';
+  if (r.fn) return `<sup class="ws-fn" data-fn="${esc(r.fn)}" contenteditable="false">${esc(r.fn)}</sup>`;
+  if (r.bm) return `<a class="ws-bm" id="bm-${esc(r.bm)}" data-bm="${esc(r.bm)}" title="책갈피: ${esc(r.bm)}"></a>`;
+  if (r.eq != null) return `<span class="ws-eq" data-eq="${esc(r.eq)}" contenteditable="false">${esc(formatHwpEq(r.eq))}</span>`;
   if (r.image) {
    const w = r.image.w ? ` width="${Math.round(r.image.w)}"` : '';
    const h = r.image.h ? ` height="${Math.round(r.image.h)}"` : '';
+   const wr = r.image.wrap ? ` data-wrap="${esc(r.image.wrap)}" class="img-wrap-${esc(r.image.wrap === 'top-bottom' ? 'block' : r.image.wrap)}"` : '';
    if (!r.image.src) return `<span class="ws-missing-image"${w ? ` style="width:${Math.round(r.image.w)}px;height:${Math.round(r.image.h || 60)}px"` : ''}>${esc(r.image.alt || '그림')}</span>`;
-   return `<img src="${r.image.src}"${w}${h} alt="${esc(r.image.alt || '')}">`;
+   return `<img src="${r.image.src}"${w}${h}${wr} alt="${esc(r.image.alt || '')}">`;
   }
   let s = esc(r.text || '').replace(/ {2}/g, '  ');
   if (!s) return '';
@@ -225,9 +269,21 @@
   if (r.sup) s = `<sup>${s}</sup>`;
   if (r.sub) s = `<sub>${s}</sub>`;
   const css = runCss(r);
-  if (css) s = `<span style="${css}">${s}</span>`;
+  const sxAttr = r.sx && r.sx !== 100 ? ` data-sx="${r.sx}"` : '';
+  if (css || sxAttr) s = `<span${sxAttr}${css ? ` style="${css}"` : ''}>${s}</span>`;
+  if (r.cm) s = `<span class="ws-cm" data-cm="${esc(r.cm)}">${s}</span>`;
+  if (r.ins) s = `<ins class="ws-ins" data-author="${esc(r.ins.author || '')}" data-date="${esc(r.ins.date || '')}">${s}</ins>`;
+  if (r.del) s = `<del class="ws-del" data-author="${esc(r.del.author || '')}" data-date="${esc(r.del.date || '')}">${s}</del>`;
   if (r.href) s = `<a href="${esc(r.href)}">${s}</a>`;
   return s;
+ }
+ function formatHwpEq(src) {
+  let s = String(src || '');
+  const map = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', theta: 'θ', lambda: 'λ', mu: 'μ', pi: 'π', sigma: 'σ', omega: 'ω', sum: '∑', prod: '∏', int: '∫', inf: '∞', infty: '∞', pm: '±', mp: '∓', times: '×', div: '÷', cdot: '·', le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', approx: '≈', rightarrow: '→', leftarrow: '←', Leftrightarrow: '⇔', sqrt: '√', partial: '∂', nabla: '∇', rm: '', it: '', left: '', right: '', '`': ' ', '~': ' ' };
+  s = s.replace(/\s+over\s+/gi, ' / ');
+  s = s.replace(/\b(alpha|beta|gamma|delta|epsilon|theta|lambda|mu|pi|sigma|omega|sum|prod|int|inf|infty|pm|mp|times|div|cdot|le|leq|ge|geq|ne|neq|approx|rightarrow|leftarrow|Leftrightarrow|sqrt|partial|nabla|rm|it|left|right)\b/g, m => map[m] != null ? map[m] : m);
+  s = s.replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
+  return s || src;
  }
  function paraCss(ps) {
   const css = [];
@@ -283,6 +339,13 @@
   closeTo(0);
   return out.join('').replace(/<\/blockquote><blockquote>/g, '');
  }
+ function borderCss(b) {
+  if (!b) return '';
+  if (b.style === 'none') return 'none';
+  const w = b.w || 0.75;
+  const st = b.style || 'solid';
+  return `${st === 'double' ? Math.max(2.25, w) : w}pt ${st} #${b.color || '000000'}`;
+ }
  function tableHtml(t) {
   const rows = t.rows.map(r => '<tr>' + r.filter(c => !c.hidden).map(c => {
    const a = [];
@@ -290,9 +353,15 @@
    if (c.rowspan > 1) a.push(`rowspan="${c.rowspan}"`);
    const css = [];
    if (c.bg) css.push('background-color:#' + c.bg);
-   if (c.w) css.push('width:' + Math.round(c.w) + 'pt');
+   if (c.w) css.push('width:' + Math.round(c.w * 10) / 10 + 'pt');
    if (c.valign) css.push('vertical-align:' + c.valign);
    if (c.pad) css.push('padding:' + c.pad.map(v => +(+v).toFixed(1) + 'pt').join(' '));
+   if (c.borders) {
+    if (c.borders.t) css.push('border-top:' + borderCss(c.borders.t));
+    if (c.borders.r) css.push('border-right:' + borderCss(c.borders.r));
+    if (c.borders.b) css.push('border-bottom:' + borderCss(c.borders.b));
+    if (c.borders.l) css.push('border-left:' + borderCss(c.borders.l));
+   }
    if (css.length) a.push(`style="${css.join(';')}"`);
    return `<td${a.length ? ' ' + a.join(' ') : ''}>${blocksToHtml(c.blocks || [])}</td>`;
   }).join('') + '</tr>').join('');
@@ -307,5 +376,5 @@
   }
   return out.join('\n');
  }
- root.WFlow = { htmlToBlocks, blocksToHtml, blocksToText, runHtml };
+ root.WFlow = { htmlToBlocks, blocksToHtml, blocksToText, runHtml, formatHwpEq };
 })(typeof window !== 'undefined' ? window : globalThis);

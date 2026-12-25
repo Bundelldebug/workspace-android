@@ -46,14 +46,56 @@
   return null;
  }
 
+ // Detect complex MS Office / Hancom parts that our lightweight editor does not round-trip natively.
+ function detectLossy(ext, zip) {
+  if (!zip || !zip.names) return [];
+  const names = zip.names.map(n => n.toLowerCase());
+  const out = [];
+  const has = re => names.some(n => re.test(n));
+  if (ext === 'docx' || ext === 'docm' || ext === 'dotx') {
+   if (has(/^word\/charts\//)) out.push('차트');
+   if (has(/^word\/diagrams\//)) out.push('SmartArt');
+   if (has(/vbaproject\.bin$/)) out.push('매크로(VBA)');
+   if (has(/^word\/embeddings\//)) out.push('포함 개체(OLE)');
+  } else if (ext === 'xlsx' || ext === 'xlsm' || ext === 'xltx') {
+   if (has(/^xl\/pivottables\//)) out.push('피벗 테이블 원본');
+   if (has(/vbaproject\.bin$/)) out.push('매크로(VBA)');
+   if (has(/^xl\/slicers\//)) out.push('슬라이서');
+   if (has(/^xl\/embeddings\//)) out.push('포함 개체(OLE)');
+  } else if (ext === 'pptx' || ext === 'ppsx' || ext === 'potx' || ext === 'pptm') {
+   if (has(/^ppt\/diagrams\//)) out.push('SmartArt');
+   if (has(/vbaproject\.bin$/)) out.push('매크로(VBA)');
+   if (has(/^ppt\/embeddings\//)) out.push('포함 개체(OLE)');
+   if (has(/^ppt\/media\/.*\.(mp4|wmv|avi|mov|mp3|wav)$/)) out.push('오디오·비디오');
+  } else if (ext === 'hwpx') {
+   if (has(/^contents\/section[1-9]\d*\.xml$/)) out.push('다중 구역');
+   if (has(/^chart\//) || has(/ooxmlchart/)) out.push('차트');
+  }
+  return out;
+ }
+
  // bytes: Uint8Array. Returns a model { kind:'docs'|'sheets'|'slides', ... , source:{ext, lossy:[]} }
- async function open(name, bytes) {
+ async function open(name, bytes, opts) {
   bytes = root.WZip.toU8(bytes);
   let ext = extOf(name);
+  let password = opts && opts.password ? String(opts.password) : '';
   const s = sniff(bytes);
-  if (s === 'zip') { const real = await zipKind(bytes); if (real) ext = real; }
-  else if (s === 'cfb') { if (ext !== 'hwp') ext = /^(xls|ppt|doc)$/.test(ext) ? ext : 'hwp'; }
-  else if (s === 'rtf') ext = 'rtf';
+  if (s === 'cfb' && root.WCrypto && root.WCrypto.isEncryptedOoxml(bytes)) {
+   if (!password) {
+    const err = new Error('이 문서는 암호로 보호되어 있습니다.');
+    err.code = 'PASSWORD_REQUIRED';
+    throw err;
+   }
+   bytes = await root.WCrypto.decryptOoxml(bytes, password);
+  }
+  const s2 = sniff(bytes);
+  let lossy = [];
+  if (s2 === 'zip') {
+   const real = await zipKind(bytes);
+   if (real) ext = real;
+   try { lossy = detectLossy(ext, root.WZip.readZip(bytes)); } catch (_) {}
+  } else if (s2 === 'cfb') { if (ext !== 'hwp') ext = /^(xls|ppt|doc)$/.test(ext) ? ext : 'hwp'; }
+  else if (s2 === 'rtf') ext = 'rtf';
   let model;
   switch (ext) {
    case 'docx': case 'docm': case 'dotx': model = await root.WDocx.read(bytes); break;
@@ -75,34 +117,41 @@
     throw new Error('예전 PowerPoint 형식(.ppt)은 열 수 없습니다. PowerPoint나 LibreOffice에서 .pptx로 저장한 뒤 열어 주세요.');
    default: model = root.WText.readPlain(bytes); break;
   }
-  model.source = { ext, name };
+  model.source = { ext, name, lossy };
+  if (password) model.password = password;
   return model;
  }
 
- async function save(model, ext) {
+ async function save(model, ext, opts) {
   ext = String(ext || '').toLowerCase();
+  let bytes;
   switch (model.kind) {
    case 'docs':
-    if (ext === 'docx') return root.WDocx.write(model);
-    if (ext === 'odt') return root.WOdf.writeText(model);
-    if (ext === 'hwpx') return root.WHwpx.write(model);
-    if (ext === 'rtf') return root.WText.writeRtf(model);
-    if (ext === 'html' || ext === 'htm') return root.WText.writeHtml(model);
-    if (ext === 'md') return root.WText.writeMarkdown(model);
-    if (ext === 'txt') return root.WText.writePlain(model);
+    if (ext === 'docx') bytes = await root.WDocx.write(model);
+    else if (ext === 'odt') bytes = await root.WOdf.writeText(model);
+    else if (ext === 'hwpx') bytes = await root.WHwpx.write(model);
+    else if (ext === 'rtf') bytes = root.WText.writeRtf(model);
+    else if (ext === 'html' || ext === 'htm') bytes = root.WText.writeHtml(model);
+    else if (ext === 'md') bytes = root.WText.writeMarkdown(model);
+    else if (ext === 'txt') bytes = root.WText.writePlain(model);
     break;
    case 'sheets':
-    if (ext === 'xlsx') return root.WXlsx.write(model);
-    if (ext === 'ods') return root.WOdf.writeSheet(model);
-    if (ext === 'csv') return root.WCsv.write(model, ',');
-    if (ext === 'tsv') return root.WCsv.write(model, '\t');
+    if (ext === 'xlsx') bytes = await root.WXlsx.write(model);
+    else if (ext === 'ods') bytes = await root.WOdf.writeSheet(model);
+    else if (ext === 'csv') bytes = root.WCsv.write(model, ',');
+    else if (ext === 'tsv') bytes = root.WCsv.write(model, '\t');
     break;
    case 'slides':
-    if (ext === 'pptx') return root.WPptx.write(model);
-    if (ext === 'odp') return root.WOdf.writeSlides(model);
+    if (ext === 'pptx') bytes = await root.WPptx.write(model);
+    else if (ext === 'odp') bytes = await root.WOdf.writeSlides(model);
     break;
   }
-  throw new Error('이 문서는 .' + ext + ' 형식으로 저장할 수 없습니다.');
+  if (!bytes) throw new Error('이 문서는 .' + ext + ' 형식으로 저장할 수 없습니다.');
+  const pw = (opts && opts.password != null ? opts.password : model.password) || '';
+  if (pw && root.WCrypto && (ext === 'docx' || ext === 'xlsx' || ext === 'pptx')) {
+   return root.WCrypto.encryptOoxml(bytes, pw);
+  }
+  return bytes;
  }
 
  // Can we write back to the same file without losing what we read?
@@ -111,5 +160,5 @@
   return !!(ext && WRITABLE[model.kind] && WRITABLE[model.kind].includes(ext));
  }
 
- root.WFormats = { open, save, kindOf, extOf, canSaveInPlace, WRITABLE, DOC, SHEET, SLIDE, IMAGE, MEDIA, PDF };
+ root.WFormats = { open, save, kindOf, extOf, canSaveInPlace, detectLossy, WRITABLE, DOC, SHEET, SLIDE, IMAGE, MEDIA, PDF };
 })(typeof window !== 'undefined' ? window : globalThis);

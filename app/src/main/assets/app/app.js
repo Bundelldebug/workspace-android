@@ -101,8 +101,25 @@
    if (!bytes) throw new Error('파일 내용을 받지 못했습니다.');
    let model;
    if (kind === 'pdf' || kind === 'image' || kind === 'media') model = { kind, bytes, url: file.url || '' };
-   else model = await F.open(name, bytes);
-   const doc = { id: file.path || newId(), name: name.replace(/\.[^.]+$/, ''), fileName: name, path: file.path || '', ext: F.extOf(name), kind: model.kind, model, size: streamed ? (file.size || 0) : bytes.length, notice: model.notice };
+   else {
+    let pw = file.password || '';
+    for (let tries = 0; tries < 5; tries++) {
+     try { model = await F.open(name, bytes, pw ? { password: pw } : undefined); break; }
+     catch (oe) {
+      if (oe && (oe.code === 'PASSWORD_REQUIRED' || oe.code === 'WRONG_PASSWORD')) {
+       veil.remove();
+       const entered = await askPassword(name, oe.code === 'WRONG_PASSWORD');
+       if (entered == null) return;
+       pw = entered;
+       continue;
+      }
+      throw oe;
+     }
+    }
+    if (!model) throw new Error('암호를 확인하지 못했습니다.');
+   }
+   const doc = { id: file.path || newId(), name: name.replace(/\.[^.]+$/, ''), fileName: name, path: file.path || '', ext: F.extOf(name), kind: model.kind, model, size: streamed ? (file.size || 0) : bytes.length, notice: model.notice, password: model.password || '' };
+   if (model.source && model.source.lossy && model.source.lossy.length) doc.noAutosave = true;
    const draft = file.path ? await Store.getDraft(file.path) : null;
    veil.remove();
    openEditor(doc, fromEl && fromEl.getBoundingClientRect());
@@ -141,6 +158,32 @@
   setTimeout(() => { if (v.isConnected === false && !v._gone) document.body.append(v); }, 120);
   return { remove() { v._gone = true; v.remove(); } };
  }
+ async function askPassword(fileName, wrong) {
+  const inp = h('input', { type: 'password', placeholder: '비밀번호 입력', 'aria-label': '비밀번호' });
+  const body = h('div.stack', null, h('p.t-body-m', { text: wrong ? '비밀번호가 올바르지 않습니다. 다시 입력해 주세요.' : '‘' + fileName + '’ 문서는 암호로 보호되어 있습니다.' }), h('div.field', null, h('label', { text: '비밀번호' }), inp));
+  setTimeout(() => inp.focus(), 60);
+  const v = await dialog({ title: '암호 입력', size: 'narrow', body, actions: [{ label: '취소', value: null }, { label: '열기', default: true, value: () => inp.value }] });
+  return v == null ? null : v;
+ }
+ App.askPassword = askPassword;
+ async function setDocPassword() {
+  const doc = App.doc;
+  if (!doc || /^(pdf|image|media)$/.test(doc.kind)) return;
+  const p1 = h('input', { type: 'password', value: doc.password || '', placeholder: '비워 두면 암호 해제' });
+  const p2 = h('input', { type: 'password', value: doc.password || '', placeholder: '비밀번호 확인' });
+  const body = h('div.stack', null,
+   h('p.t-body-s.muted', { text: 'Word(.docx), Excel(.xlsx), PowerPoint(.pptx) 저장 시 ECMA-376 Agile AES-256 암호화로 보호합니다.' }),
+   h('div.field', null, h('label', { text: '새 비밀번호' }), p1),
+   h('div.field', null, h('label', { text: '비밀번호 확인' }), p2));
+  const ok = await dialog({ title: '문서 암호 설정', size: 'narrow', body, actions: doc.password ? [{ label: '암호 해제', value: 'clear', kind: 'text danger' }, { label: '취소', value: null }, { label: '적용', value: 'ok', default: true }] : [{ label: '취소', value: null }, { label: '적용', value: 'ok', default: true }] });
+  if (!ok) return;
+  if (ok === 'clear') { doc.password = ''; if (doc.model) delete doc.model.password; changed(); snackbar('문서 암호를 해제했습니다. 저장하면 반영됩니다.'); return; }
+  if (p1.value !== p2.value) { snackbar('비밀번호가 서로 다릅니다.'); return; }
+  doc.password = p1.value;
+  if (doc.model) { if (doc.password) doc.model.password = doc.password; else delete doc.model.password; }
+  changed();
+  snackbar(doc.password ? '문서 암호를 설정했습니다. 저장하면 암호화되어 기록됩니다.' : '문서 암호를 해제했습니다.');
+ }
  async function errorDialog(title, e) {
   console.error(e);
   await dialog({ icon: 'warning', title, body: String(e && e.message || e || '알 수 없는 오류'), size: 'narrow' });
@@ -163,6 +206,9 @@
   const actions = h('div.ed-actions');
   const mobile = h('div.ed-mobile');
   const editable = !/^(pdf|image|media)$/.test(doc.kind);
+  const cmdBtn = iconButton('search', '빠른 명령 검색 (Ctrl+K)', () => openCommandPalette(), 'sm');
+  cmdBtn.classList.add('ed-cmd-btn');
+  actions.append(cmdBtn);
   const saveBtn = editable ? button('저장', { kind: 'tonal xs ed-save-btn', icon: 'save', tip: '저장 (Ctrl+S)', onclick: () => save() }) : null;
   if (saveBtn) actions.append(saveBtn);
   const kindPill = KIND_NAME[doc.kind] ? h('span.kind-pill.' + doc.kind, { text: KIND_NAME[doc.kind] }) : null;
@@ -172,7 +218,18 @@
    mobile, actions, windowControls());
   const toolbar = h('div.ed-toolbar', { role: 'toolbar' });
   const body = h('div.ed-body');
-  shell.append(top, toolbar, body);
+  const lossyList = doc.model && doc.model.source && doc.model.source.lossy;
+  let banner = null;
+  if (lossyList && lossyList.length) {
+   banner = h('div.ed-lossy-banner', { role: 'status' },
+    h('span.ic-w', { html: icon('warning', 18) }),
+    h('span.msg', { text: '이 파일에는 완전 호환되지 않는 요소(' + lossyList.join(', ') + ')가 포함되어 있습니다. 원본 손실을 막으려면 사본으로 저장하세요.' }),
+    button('사본으로 저장', { kind: 'tonal xs', onclick: () => saveAs() }),
+    iconButton('close', '닫기', () => banner.remove(), 'sm'));
+  }
+  shell.append(top, toolbar);
+  if (banner) shell.append(banner);
+  shell.append(body);
   App.ui = { shell, title, state, saveBtn, menubar, toolbar, body, actions, mobile };
   let editor;
   try { editor = new Ed(ctx(), doc.model); }
@@ -213,6 +270,7 @@
    editable ? { label: '다른 이름으로 저장…', icon: 'save', key: 'Ctrl+Shift+S', run: () => saveAs() } : null,
    editable ? { label: '사본으로 내려받기', icon: 'download', sub: () => formats.map(x => ({ label: (FORMAT_LABEL[x] || x) + ' (.' + x + ')', run: () => saveCopy(x) })) } : null,
    editable ? { label: 'PDF로 내보내기…', icon: 'pdf', run: () => exportPdf() } : null,
+   editable ? { label: doc.password ? '문서 암호 변경…' : '문서 암호 설정…', icon: doc.password ? 'lock' : 'lock_open', run: () => setDocPassword() } : null,
    '-',
    editable ? { label: '이름 바꾸기', icon: 'edit', run: () => { App.ui.title.focus(); App.ui.title.select(); } } : null,
    { label: '파일 정보', icon: 'info', run: () => docInfo() },
@@ -296,7 +354,8 @@
   App.editor.commit && App.editor.commit();
   const model = App.editor.getModel();
   model.source = Object.assign({}, model.source || {}, { name: App.doc.name + '.' + ext });
-  return F.save(model, ext);
+  if (App.doc.password) model.password = App.doc.password;
+  return F.save(model, ext, App.doc.password ? { password: App.doc.password } : undefined);
  }
  async function writeFile(opts) {
   const doc = App.doc;
@@ -453,12 +512,82 @@
   if (await leaveCurrent()) Host.call('closeWindow', { force: true });
  }
 
+ // ---------- command palette (Ctrl+K / Alt+Q) ----------
+ function collectCommands() {
+  const out = [];
+  const walk = (items, group) => {
+   for (const it of items || []) {
+    if (!it || it === '-' || it.header) continue;
+    if (typeof it.sub === 'function') {
+     try { walk(it.sub(), group ? group + ' › ' + it.label : it.label); } catch (_) {}
+    } else if (typeof it.run === 'function' && !it.disabled) {
+     out.push({ label: it.label, group, icon: it.icon || 'search', key: it.key || '', run: it.run });
+    }
+   }
+  };
+  for (const m of allMenus()) {
+   const items = typeof m.items === 'function' ? m.items() : m.items;
+   walk(items, m.label);
+  }
+  return out;
+ }
+ function openCommandPalette() {
+  if (!App.doc) return;
+  const existing = document.querySelector('.cmd-veil');
+  if (existing) { existing.remove(); return; }
+  const cmds = collectCommands();
+  const veil = h('div.cmd-veil');
+  const box = h('div.cmd-box', { role: 'dialog', 'aria-label': '빠른 명령 검색' });
+  const inp = h('input.cmd-inp', { placeholder: '명령 검색 (예: 목차, 차트, 워터마크, 스파크라인, 정렬…)', 'aria-label': '명령 검색' });
+  const list = h('div.cmd-list', { role: 'listbox' });
+  let shown = [], idx = 0;
+  const close = () => { veil.remove(); App.editor && App.editor.focus && App.editor.focus(); };
+  const exec = c => { close(); setTimeout(() => { try { c.run(); } catch (e) { snackbar('실행하지 못했습니다: ' + (e && e.message || e)); } }, 0); };
+  const render = () => {
+   const q = inp.value.trim().toLowerCase();
+   shown = q ? cmds.filter(c => (c.label + ' ' + c.group + ' ' + c.key).toLowerCase().includes(q)) : cmds.slice(0, 40);
+   idx = Math.min(idx, Math.max(0, shown.length - 1));
+   list.innerHTML = '';
+   if (!shown.length) { list.append(h('div.cmd-empty', { text: '일치하는 명령이 없습니다.' })); return; }
+   shown.slice(0, 50).forEach((c, i) => {
+    const row = h('button.cmd-row' + (i === idx ? '.on' : ''), { type: 'button', role: 'option', 'aria-selected': String(i === idx) },
+     h('span.cmd-ic', { html: icon(c.icon, 18) }),
+     h('span.cmd-lbl', null, h('span', { text: c.label }), h('span.cmd-grp', { text: c.group })),
+     c.key ? h('span.cmd-key', { text: c.key }) : null);
+    row.addEventListener('click', () => exec(c));
+    row.addEventListener('pointerenter', () => { idx = i; list.querySelectorAll('.cmd-row').forEach((x, k) => x.classList.toggle('on', k === i)); });
+    list.append(row);
+   });
+   const active = list.querySelector('.cmd-row.on');
+   if (active) active.scrollIntoView({ block: 'nearest' });
+  };
+  inp.addEventListener('input', () => { idx = 0; render(); });
+  inp.addEventListener('keydown', e => {
+   if (e.key === 'Escape') { e.preventDefault(); close(); }
+   else if (e.key === 'ArrowDown') { e.preventDefault(); if (shown.length) { idx = (idx + 1) % Math.min(shown.length, 50); render(); } }
+   else if (e.key === 'ArrowUp') { e.preventDefault(); if (shown.length) { idx = (idx - 1 + Math.min(shown.length, 50)) % Math.min(shown.length, 50); render(); } }
+   else if (e.key === 'Enter' && shown[idx]) { e.preventDefault(); exec(shown[idx]); }
+  });
+  veil.addEventListener('pointerdown', e => { if (e.target === veil) close(); });
+  const escBtn = h('button.cmd-esc', { type: 'button', text: 'ESC' });
+  escBtn.onclick = close;
+  box.append(h('div.cmd-head', null, h('span', { html: icon('search', 20) }), inp, escBtn), list);
+  veil.append(box);
+  document.body.append(veil);
+  render();
+  root.WMotion.animate(box, [{ opacity: 0, transform: 'translateY(-12px) scale(.97)' }, { opacity: 1, transform: 'none' }], 'fast-spatial');
+  setTimeout(() => inp.focus(), 10);
+ }
+ App.openCommandPalette = openCommandPalette;
+
  // ---------- shortcuts ----------
  document.addEventListener('keydown', e => {
+  if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'q' && App.doc) { e.preventDefault(); openCommandPalette(); return; }
   const mod = e.ctrlKey || e.metaKey;
   if (!mod) return;
   const k = e.key.toLowerCase();
-  if (k === 's') { e.preventDefault(); if (App.doc) (e.shiftKey ? saveAs() : save()); }
+  if (k === 'k' && !e.shiftKey && App.doc) { e.preventDefault(); openCommandPalette(); }
+  else if (k === 's') { e.preventDefault(); if (App.doc) (e.shiftKey ? saveAs() : save()); }
   else if (k === 'o') { e.preventDefault(); App.openDialog(); }
   else if (k === 'p' && App.doc) { e.preventDefault(); print(); }
   else if (k === 'w' && App.doc && App.platform === 'windows') { e.preventDefault(); closeDocument(); }

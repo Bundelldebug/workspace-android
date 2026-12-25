@@ -261,8 +261,16 @@
    return h('div.row', null, h('span', null, h('div', { text: label }), desc ? h('div.t-body-s.muted', { text: desc }) : null), t);
   };
   const appSummary = (App.info.app.name || '워크스페이스') + (!App.info.app.kind || App.info.app.kind === 'workspace' ? ' · 타이핑 · 그래프즈 · 프레젠트' : '') + (App.info.app.version ? ' · ' + App.info.app.version : '') + ' · Book Project';
+  const keymapGroup = h('div.cbg');
+  [['standard', '표준'], ['hancom', '한컴오피스']].forEach(([v, l]) => {
+   const b = h('button.btn.xs.sl', { type: 'button', text: l, 'aria-pressed': String((s.keymap || 'standard') === v) });
+   b.addEventListener('click', () => { Store.setSetting('keymap', v); keymapGroup.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+   keymapGroup.append(b);
+  });
   const prefList = h('div.seg.settings-list', null,
    h('div.row', null, h('span', null, h('div.t-title-s', { text: '테마' })), themeGroup),
+   h('div.row', null, h('span', null, h('div.t-title-s', { text: '단축키 프리셋' }), h('div.t-body-s.muted', { text: '한컴오피스 모드: Alt+L 글자 모양, Alt+T 문단 모양' })), keymapGroup),
+   sw('ruler', '문서 눈금자 표시'),
    sw('autosave', '파일에 자동 저장', '저장한 적 있는 파일은 고칠 때마다 같은 형식으로 다시 씁니다. 끄면 변경 사항은 저장할 때까지 이 기기에 임시 보관됩니다.'),
    sw('spell', '맞춤법 검사 표시'));
   const body = h('div.settings-body', null, prefList);

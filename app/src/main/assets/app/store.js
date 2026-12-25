@@ -5,7 +5,7 @@
  const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (_) { return d; } };
  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* quota: drop silently */ } };
 
- const settings = Object.assign({ theme: 'system', homeView: 'grid', homeSort: 'time', spell: true, autoUpdate: true, autosave: true, ruler: true, gridlines: true, zoom: 100 }, read(KEY_SET, {}));
+ const settings = Object.assign({ theme: 'system', homeView: 'grid', homeSort: 'time', spell: true, autoUpdate: true, autosave: true, ruler: true, showMarks: false, keymap: 'standard', gridlines: true, zoom: 100 }, read(KEY_SET, {}));
  function setSetting(k, v) { settings[k] = v; write(KEY_SET, settings); }
 
  function recent() { return read(KEY_RECENT, []); }

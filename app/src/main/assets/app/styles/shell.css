@@ -260,4 +260,25 @@
 .plat-android * { scrollbar-width: none; }
 .plat-android ::-webkit-scrollbar { display: none; }
 .plat-android .menu .key { display: none; }
-@media print { html, body { background: #fff !important; } }
+.ed-lossy-banner { display: flex; align-items: center; gap: 10px; padding: 6px 14px; background: var(--tertiary-container); color: var(--on-tertiary-container); font-size: 13px; border-bottom: 1px solid var(--outline-variant); flex: 0 0 auto; }
+.ed-lossy-banner .ic-w { display: inline-flex; flex: 0 0 auto; }
+.ed-lossy-banner .msg { flex: 1 1 auto; min-width: 0; line-height: 1.35; }
+.ed-lossy-banner .btn { flex: 0 0 auto; }
+
+/* Command Palette (Tell Me, Ctrl+K / Alt+Q) */
+.cmd-veil { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.32); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; }
+.cmd-box { width: min(560px, 92vw); max-height: 68vh; display: flex; flex-direction: column; border-radius: var(--r-xl); background: var(--surface-container-high, var(--surface-high)); color: var(--on-surface); box-shadow: var(--shadow-3); overflow: hidden; }
+.cmd-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--outline-variant); }
+.cmd-inp { flex: 1; border: 0; outline: 0; background: transparent; color: var(--on-surface); font: 500 15px/1.4 var(--font); }
+.cmd-esc { padding: 2px 6px; border: 0; border-radius: 6px; background: var(--surface-highest); color: var(--on-surface-variant); font: 600 11px/1.3 var(--font); cursor: pointer; }
+.cmd-list { flex: 1; overflow: auto; padding: 8px; display: grid; gap: 2px; }
+.cmd-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--on-surface); cursor: pointer; text-align: left; }
+.cmd-row.on, .cmd-row:hover { background: var(--secondary-container); color: var(--on-secondary-container); }
+.cmd-ic { display: grid; color: var(--on-surface-variant); flex: none; }
+.cmd-row.on .cmd-ic { color: var(--on-secondary-container); }
+.cmd-lbl { flex: 1; min-width: 0; display: grid; gap: 1px; font: 500 14px/1.3 var(--font); }
+.cmd-grp { font: 400 11px/1.2 var(--font); opacity: .68; }
+.cmd-key { font: 500 11px/1 var(--font); color: var(--on-surface-variant); padding: 3px 6px; border-radius: 6px; background: var(--surface-container); }
+.cmd-empty { padding: 24px; text-align: center; color: var(--on-surface-variant); font: 400 14px/1.4 var(--font); }
+
+@media print { html, body { background: #fff !important; } .ed-lossy-banner, .cmd-veil { display: none !important; } }

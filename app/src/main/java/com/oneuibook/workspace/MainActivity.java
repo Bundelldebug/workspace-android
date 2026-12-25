@@ -59,10 +59,10 @@ import java.util.concurrent.Executors;
  * web → WorkspaceAndroid.postMessage({ id, method, args }), host → window.__wsHost({ id, result | error } | { event, data }).
  */
 public final class MainActivity extends Activity {
-    static final String VERSION = "9.5 B1A6";
+    static final String VERSION = "9.5 B1A8";
     static final String APP_HOST = "appassets.workspace.local", FILE_HOST = "files.workspace.local";
     static final String ORIGIN = "https://" + APP_HOST;
-    private static final int REQ_OPEN = 5101, REQ_CREATE = 5102, REQ_IMAGE = 5103;
+    private static final int REQ_OPEN = 5101, REQ_CREATE = 5102, REQ_IMAGE = 5103, REQ_PDF = 5104;
     private static final long MAX_INLINE = 300L * 1024 * 1024;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -74,7 +74,7 @@ public final class MainActivity extends Activity {
     private Uri pendingOpen;
     private String pendingNewKind;
     private boolean pendingPicker;
-    private String openReqId, createReqId, imageReqId;
+    private String openReqId, createReqId, imageReqId, pdfReqId;
     private byte[] createBytes;
     private float density = 1f;
     private int topInset, bottomInset;
@@ -290,6 +290,12 @@ public final class MainActivity extends Activity {
                 startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQ_IMAGE);
                 return;
             }
+            case "pickPdf": {
+                pdfReqId = id;
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), REQ_PDF);
+                return;
+            }
             case "print": case "exportPdf": print(id, a.optString("name", "문서").replaceAll("\\.pdf$", "")); return;
             case "share": {
                 Uri u = Uri.parse(a.optString("path"));
@@ -455,6 +461,10 @@ public final class MainActivity extends Activity {
                 if (sizeOf(u) > 25L * 1024 * 1024) throw new Exception("25MB보다 큰 이미지는 넣을 수 없습니다.");
                 return new JSONObject().put("name", nameOf(u)).put("data", Base64.encodeToString(readAll(u), Base64.NO_WRAP));
             });
+        } else if (req == REQ_PDF && pdfReqId != null) {
+            String id = pdfReqId; pdfReqId = null;
+            if (u == null) { reply(id, null); return; }
+            background(id, () -> fileObject(u));
         }
     }
 

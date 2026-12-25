@@ -19,8 +19,23 @@
   const x = X();
   for (const ff of x.all(doc, 'fontface')) if ((x.attr(ff, 'lang') || '').toUpperCase() === 'HANGUL') for (const f of x.all(ff, 'font')) h.fonts[+x.attr(f, 'id')] = x.attr(f, 'face');
   for (const bf of x.all(doc, 'borderFill')) {
-   const b = { border: false };
-   for (const side of ['leftBorder', 'rightBorder', 'topBorder', 'bottomBorder']) { const s = x.kid(bf, side); if (s && (x.attr(s, 'type') || 'NONE') !== 'NONE') b.border = true; }
+   const b = { border: false, sides: {} };
+   const mapSide = { topBorder: 't', rightBorder: 'r', bottomBorder: 'b', leftBorder: 'l' };
+   for (const side of ['leftBorder', 'rightBorder', 'topBorder', 'bottomBorder']) {
+    const s = x.kid(bf, side);
+    if (!s) continue;
+    const tp = (x.attr(s, 'type') || 'NONE').toUpperCase();
+    if (tp !== 'NONE') {
+     b.border = true;
+     const style = /DOUBLE/.test(tp) ? 'double' : /DOT/.test(tp) ? 'dotted' : /DASH/.test(tp) ? 'dashed' : 'solid';
+     const wm = /([\d.]+)/.exec(x.attr(s, 'width') || '');
+     const w = wm ? Math.max(0.5, Math.round(+wm[1] * 2.835 * 10) / 10) : 0.75;
+     const col = (x.attr(s, 'color') || '#000000').replace('#', '').toUpperCase();
+     b.sides[mapSide[side]] = { style, w, color: /^[0-9A-F]{6}$/.test(col) ? col : '000000' };
+    } else {
+     b.sides[mapSide[side]] = { style: 'none', w: 0, color: '' };
+    }
+   }
    const wb = x.all(bf, 'winBrush')[0];
    if (wb) { const c = x.attr(wb, 'faceColor'); if (c && c !== 'none' && !/^#?FFFFFF$/i.test(c)) b.bg = c.replace('#', '').toUpperCase(); }
    h.fills[x.attr(bf, 'id')] = b;
@@ -37,6 +52,8 @@
     else if (n === 'strikeout' && !/^(NONE|3D)?$/.test(x.attr(k, 'shape') || 'NONE')) r.s = true;
     else if (n === 'supscript') r.sup = true; else if (n === 'subscript') r.sub = true;
     else if (n === 'fontRef') { const f = h.fonts[+x.attr(k, 'hangul')]; if (f) r.font = f; }
+    else if (n === 'spacing') { const sp = +x.attr(k, 'hangul'); if (sp) r.ls = Math.round(sp / 10 * 10) / 10; }
+    else if (n === 'ratio') { const rt = +x.attr(k, 'hangul'); if (rt && rt !== 100) r.sx = rt; }
    }
    h.chars[x.attr(c, 'id')] = r;
   }
@@ -47,7 +64,12 @@
     if (n === 'align') { const a = (x.attr(k, 'horizontal') || '').toUpperCase(); if (a === 'CENTER') ps.align = 'center'; else if (a === 'RIGHT') ps.align = 'right'; }
     else if (n === 'margin') { for (const m of x.kids(k)) { const v = +x.attr(m, 'value') || 0; const ln = x.ln(m); if (ln === 'left' && v > 0) ps.indent = v / 100; else if (ln === 'intent' && v) ps.first = v / 100; else if (ln === 'prev' && v > 0) ps.before = v / 100; else if (ln === 'next' && v > 0) ps.after = v / 100; } }
     else if (n === 'lineSpacing' && (x.attr(k, 'type') || '') === 'PERCENT') { const v = +x.attr(k, 'value'); if (v && v !== 160) ps.line = v / 100 / 1.6 * 1.15; }
-    else if (n === 'heading' && x.attr(k, 'type') === 'OUTLINE') ps.outline = (+x.attr(k, 'level') || 0) + 1;
+    else if (n === 'heading') {
+     const ht = (x.attr(k, 'type') || '').toUpperCase();
+     if (ht === 'OUTLINE') ps.outline = (+x.attr(k, 'level') || 0) + 1;
+     else if (ht === 'BULLET') ps.bulletLvl = +x.attr(k, 'level') || 0;
+     else if (ht === 'NUMBER') ps.numberLvl = +x.attr(k, 'level') || 0;
+    }
    }
    h.paras[x.attr(p, 'id')] = ps;
   }
@@ -68,25 +90,37 @@
   const ps = Object.assign({}, ctx.h.paras[x.attr(p, 'paraPrIDRef')] || {});
   const st = ctx.h.styles[x.attr(p, 'styleIDRef')];
   if (st && st.heading) ps.heading = st.heading;
-  delete ps.outline;
+  else if (ps.outline) ps.heading = Math.min(6, ps.outline);
+  let list = null;
+  if (ps.bulletLvl != null) list = { ordered: false, level: ps.bulletLvl, id: 'hb-' + ps.bulletLvl };
+  else if (ps.numberLvl != null) list = { ordered: true, level: ps.numberLvl, id: 'hn-' + ps.numberLvl, start: 1 };
+  delete ps.outline; delete ps.bulletLvl; delete ps.numberLvl;
   if (x.attr(p, 'pageBreak') === '1' && out.length) out.push({ type: 'pagebreak' });
   const runs = [], after = [];
   for (const r of x.kids(p)) {
    if (x.ln(r) !== 'run') continue;
    const cs = ctx.h.chars[x.attr(r, 'charPrIDRef')] || {};
+   let activeHref = null;
    for (const k of x.kids(r)) {
     const n = x.ln(k);
-    if (n === 't') readText(k, cs, runs);
+    if (n === 't') { const before = runs.length; readText(k, cs, runs); if (activeHref) for (let i = before; i < runs.length; i++) if (runs[i].text) runs[i].href = activeHref; }
     else if (n === 'tbl') after.push(readTable(k, ctx));
     else if (n === 'pic') { const im = readPic(k, ctx); if (im) { if (isInline(k)) runs.push({ image: im }); else after.push({ type: 'p', ps: { align: 'center' }, runs: [{ image: im }] }); } }
-    else if (n === 'ctrl') readCtrl(k, ctx);
+    else if (n === 'ctrl') {
+     readCtrl(k, ctx, runs);
+     for (const ck of x.kids(k)) {
+      if (x.ln(ck) === 'fieldBegin' && (x.attr(ck, 'type') || '').toUpperCase() === 'HYPERLINK') {
+       for (const sp of x.all(ck, 'stringParam')) if (/url|command/i.test(x.attr(sp, 'name') || '')) { const u = String(sp.textContent || '').split(';')[0]; if (/^(https?:|mailto:|#)/i.test(u)) activeHref = u; }
+      } else if (x.ln(ck) === 'fieldEnd') activeHref = null;
+     }
+    }
     else if (n === 'rect' || n === 'container' || n === 'ellipse' || n === 'polygon') {
      for (const dt of x.all(k, 'drawText')) { const sl = x.kid(dt, 'subList'); if (sl) { const inner = []; readParas(sl, ctx, inner); if (inner.length) after.push({ type: 'table', bordered: true, rows: [[{ colspan: 1, rowspan: 1, blocks: inner }]] }); } }
      for (const pc of x.all(k, 'pic')) { const im = readPic(pc, ctx); if (im) after.push({ type: 'p', ps: { align: 'center' }, runs: [{ image: im }] }); }
-    } else if (n === 'equation') { const sc = x.kid(k, 'script'); if (sc) runs.push({ text: sc.textContent, i: true }); }
+    } else if (n === 'equation') { const sc = x.kid(k, 'script'); if (sc) runs.push({ eq: sc.textContent }); }
    }
   }
-  if (runs.length || !after.length) out.push({ type: 'p', ps, runs });
+  if (runs.length || !after.length) { const blk = { type: 'p', ps, runs }; if (list) blk.list = list; out.push(blk); }
   out.push(...after);
  }
  function isInline(pic) { const pos = X().kid(pic, 'pos'); return !pos || X().attr(pos, 'treatAsChar') === '1'; }
@@ -118,13 +152,23 @@
   const w = sz ? Math.round((+x.attr(sz, 'width') || 0) / HU) : 0, h = sz ? Math.round((+x.attr(sz, 'height') || 0) / HU) : 0;
   return { src, w: w > 0 ? w : 0, h: h > 0 ? h : 0 };
  }
- function readCtrl(c, ctx) {
+ function readCtrl(c, ctx, runs) {
   const x = X();
   for (const k of x.kids(c)) {
    const n = x.ln(k);
    if ((n === 'header' || n === 'footer') && !ctx.page[n]) {
     const sl = x.kid(k, 'subList');
     if (sl) { const b = []; readParas(sl, ctx, b); const html = F().blocksToHtml(b); if (F().blocksToText(b).trim()) ctx.page[n] = html; }
+   } else if (n === 'colPr') {
+    const cc = +x.attr(k, 'colCount'); if (cc > 1) ctx.page.cols = Math.min(4, cc);
+   } else if (n === 'footNote') {
+    const sl = x.kid(k, 'subList');
+    if (sl) {
+     const b = []; readParas(sl, ctx, b);
+     const id = String(ctx.footnotes.length + 1);
+     ctx.footnotes.push({ id, html: F().blocksToHtml(b) });
+     if (runs) runs.push({ fn: id });
+    }
    }
   }
  }
@@ -145,7 +189,9 @@
     const sl = x.kid(tc, 'subList');
     if (sl) readParas(sl, ctx, blocks);
     const va = sl ? (x.attr(sl, 'vertAlign') || '').toUpperCase() : '';
-    row.push({ colspan: span ? Math.max(1, +x.attr(span, 'colSpan') || 1) : 1, rowspan: span ? Math.max(1, +x.attr(span, 'rowSpan') || 1) : 1, w: csz ? Math.round((+x.attr(csz, 'width') || 0) / 100) || null : null, bg: fill && fill.bg || null, valign: va === 'CENTER' ? 'middle' : va === 'BOTTOM' ? 'bottom' : null, blocks: blocks.length ? blocks : [{ type: 'p', ps: {}, runs: [] }] });
+    const cell = { colspan: span ? Math.max(1, +x.attr(span, 'colSpan') || 1) : 1, rowspan: span ? Math.max(1, +x.attr(span, 'rowSpan') || 1) : 1, w: csz ? Math.round((+x.attr(csz, 'width') || 0) / 100) || null : null, bg: fill && fill.bg || null, valign: va === 'CENTER' ? 'middle' : va === 'BOTTOM' ? 'bottom' : null, blocks: blocks.length ? blocks : [{ type: 'p', ps: {}, runs: [] }] };
+    if (fill && fill.sides && Object.values(fill.sides).some(s => s.style !== 'solid' || s.color !== '000000' || s.w > 1)) cell.borders = fill.sides;
+    row.push(cell);
    }
    rows.push(row);
   }
@@ -177,7 +223,7 @@
   }
   const headerPath = (items.header && items.header.href) || 'Contents/header.xml';
   const hText = await z.text(headerPath);
-  const ctx = { h: header(hText ? x.parse(hText) : null), bin: {}, page: {} };
+  const ctx = { h: header(hText ? x.parse(hText) : null), bin: {}, page: {}, footnotes: [] };
   let budget = 64 * 1024 * 1024;
   for (const id in items) {
    const it = items[id];
@@ -195,13 +241,16 @@
   for (let i = 0; i < sections.length; i++) {
    const t = await z.text(sections[i]);
    if (!t) continue;
+   const wmM = /<!--ws-wm:([^>]+)-->/.exec(t);
+   if (wmM && !ctx.page.watermark) { try { ctx.page.watermark = JSON.parse(decodeURIComponent(wmM[1])); } catch (_) {} }
    const doc = x.parse(t);
    if (!page) page = readPage(doc);
    if (i > 0 && blocks.length) blocks.push({ type: 'pagebreak' });
    readParas(doc.documentElement, ctx, blocks);
   }
   const model = { kind: 'docs', html: F().blocksToHtml(blocks) };
-  if (page || ctx.page.header || ctx.page.footer) model.page = Object.assign({}, page || {}, ctx.page);
+  if (page || ctx.page.header || ctx.page.footer || ctx.page.cols || ctx.page.watermark) model.page = Object.assign({}, page || {}, ctx.page);
+  if (ctx.footnotes.length) model.footnotes = ctx.footnotes;
   return model;
  }
 
@@ -222,22 +271,22 @@
   }
   font(f) { if (!f) return 0; const i = this.fonts.indexOf(f); if (i >= 0) return i; this.fonts.push(f); return this.fonts.length - 1; }
   charId(r) {
-   const c = { size: r.size || 10, b: !!r.b, i: !!r.i, u: !!r.u, s: !!r.s, sup: !!r.sup, sub: !!r.sub, color: (r.color || '000000').toUpperCase(), bg: r.bg ? r.bg.toUpperCase() : '', font: this.font(r.font) };
+   const c = { size: r.size || 10, b: !!r.b, i: !!r.i, u: !!r.u, s: !!r.s, sup: !!r.sup, sub: !!r.sub, ls: r.ls ? Math.round(r.ls * 10) : 0, sx: r.sx ? Math.round(r.sx) : 100, color: (r.color || '000000').toUpperCase(), bg: r.bg ? r.bg.toUpperCase() : '', font: this.font(r.font) };
    const k = JSON.stringify(c);
    if (!this.charKey.has(k)) { this.charKey.set(k, this.chars.length); this.chars.push(c); }
    return this.charKey.get(k);
   }
   paraId(ps) {
-   const p = { align: ps.align || 'justify', left: Math.round((ps.indent || 0) * 100), first: Math.round((ps.first || 0) * 100), before: Math.round((ps.before || 0) * 100), after: Math.round((ps.after || 0) * 100), line: ps.line ? Math.round(ps.line / 1.15 * 160) : 160, pb: !!ps.pageBreakBefore };
+   const p = { align: ps.align || 'justify', left: Math.round((ps.indent || 0) * 100), first: Math.round((ps.first || 0) * 100), before: Math.round((ps.before || 0) * 100), after: Math.round((ps.after || 0) * 100), line: ps.line ? Math.round(ps.line / 1.15 * 160) : 160, pb: !!ps.pageBreakBefore, hType: ps.hType || 'NONE', hLevel: ps.hLevel || 0 };
    const k = JSON.stringify(p);
    if (!this.paraKey.has(k)) { this.paraKey.set(k, this.paras.length); this.paras.push(p); }
    return this.paraKey.get(k);
   }
-  fillId(bg, border) {
-   if (!bg && border) return 3;
-   if (!bg) return 1;
-   const k = (border ? 'b' : 'n') + bg;
-   if (!this.fillKey.has(k)) { this.fills.push({ border, bg }); this.fillKey.set(k, this.fills.length - 1); }
+  fillId(bg, border, sides) {
+   if (!bg && !sides && border) return 3;
+   if (!bg && !sides) return 1;
+   const k = (border ? 'b' : 'n') + (bg || '') + (sides ? JSON.stringify(sides) : '');
+   if (!this.fillKey.has(k)) { this.fills.push({ border, bg, sides }); this.fillKey.set(k, this.fills.length - 1); }
    return this.fillKey.get(k);
   }
   nid() { return ++this.idSeq; }
@@ -247,7 +296,7 @@
   const fr = LANGS.map(l => l.toLowerCase() + '="' + c.font + '"').join(' ');
   const all = v => LANGS.map(l => l.toLowerCase() + '="' + v + '"').join(' ');
   return '<hh:charPr id="' + id + '" height="' + Math.round(c.size * 100) + '" textColor="#' + c.color + '" shadeColor="' + (c.bg ? '#' + c.bg : 'none') + '" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="2">' +
-   '<hh:fontRef ' + fr + '/><hh:ratio ' + all(100) + '/><hh:spacing ' + all(0) + '/><hh:relSz ' + all(100) + '/><hh:offset ' + all(0) + '/>' +
+   '<hh:fontRef ' + fr + '/><hh:ratio ' + all(c.sx || 100) + '/><hh:spacing ' + all(c.ls || 0) + '/><hh:relSz ' + all(100) + '/><hh:offset ' + all(0) + '/>' +
    (c.b ? '<hh:bold/>' : '') + (c.i ? '<hh:italic/>' : '') +
    '<hh:underline type="' + (c.u ? 'BOTTOM' : 'NONE') + '" shape="SOLID" color="#' + c.color + '"/>' +
    '<hh:strikeout shape="' + (c.s ? 'SOLID' : 'NONE') + '" color="#' + c.color + '"/>' +
@@ -257,39 +306,75 @@
  function paraXml(p, id) {
   const m = '<hh:margin><hc:intent value="' + p.first + '" unit="HWPUNIT"/><hc:left value="' + p.left + '" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="' + p.before + '" unit="HWPUNIT"/><hc:next value="' + p.after + '" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="' + p.line + '" unit="HWPUNIT"/>';
   return '<hh:paraPr id="' + id + '" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" suppressLineNumbers="0" checked="0" textDir="LTR">' +
-   '<hh:align horizontal="' + p.align.toUpperCase() + '" vertical="BASELINE"/><hh:heading type="NONE" idRef="0" level="0"/>' +
+   '<hh:align horizontal="' + p.align.toUpperCase() + '" vertical="BASELINE"/><hh:heading type="' + (p.hType || 'NONE') + '" idRef="0" level="' + (p.hLevel || 0) + '"/>' +
    '<hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" widowOrphan="0" keepWithNext="0" keepLines="0" pageBreakBefore="' + (p.pb ? 1 : 0) + '" lineWrap="BREAK"/>' +
    '<hh:autoSpacing eAsianEng="0" eAsianNum="0"/><hp:switch><hp:case hp:required-namespace="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar">' + m + '</hp:case><hp:default>' + m + '</hp:default></hp:switch>' +
    '<hh:border borderFillIDRef="2" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/></hh:paraPr>';
  }
  function fillXml(f, id) {
-  const t = f.border ? 'SOLID' : 'NONE';
-  const side = s => '<hh:' + s + ' type="' + t + '" width="0.12 mm" color="#000000"/>';
+  const mapT = s => !s ? (f.border ? 'SOLID' : 'NONE') : s.style === 'none' ? 'NONE' : s.style === 'double' ? 'DOUBLE_SLIM' : s.style === 'dotted' ? 'DOT' : s.style === 'dashed' ? 'DASH' : 'SOLID';
+  const side = (tag, key) => {
+   const s = f.sides && f.sides[key];
+   const t = mapT(s);
+   const w = s && s.w ? (s.w / 2.835).toFixed(2) + ' mm' : '0.12 mm';
+   const col = s && s.color ? '#' + s.color : '#000000';
+   return '<hh:' + tag + ' type="' + t + '" width="' + w + '" color="' + col + '"/>';
+  };
   return '<hh:borderFill id="' + id + '" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0"><hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>' +
-   side('leftBorder') + side('rightBorder') + side('topBorder') + side('bottomBorder') + '<hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/>' +
+   side('leftBorder', 'l') + side('rightBorder', 'r') + side('topBorder', 't') + side('bottomBorder', 'b') + '<hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/>' +
    (f.bg ? '<hc:fillBrush><hc:winBrush faceColor="#' + f.bg + '" hatchColor="#999999" alpha="0"/></hc:fillBrush>' : id === 2 ? '<hc:fillBrush><hc:winBrush faceColor="none" hatchColor="#999999" alpha="0"/></hc:fillBrush>' : '') + '</hh:borderFill>';
  }
  function headerXml(w) {
   const fonts = LANGS.map(l => '<hh:fontface lang="' + l + '" fontCnt="' + w.fonts.length + '">' + w.fonts.map((f, i) => '<hh:font id="' + i + '" face="' + X().esc(f) + '" type="TTF" isEmbedded="0"><hh:typeInfo familyType="FCAT_GOTHIC" weight="6" proportion="4" contrast="0" strokeVariation="1" armStyle="1" letterform="1" midline="1" xHeight="1"/></hh:font>').join('') + '</hh:fontface>').join('');
+  const styles = '<hh:styles itemCnt="7">' +
+   '<hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>' +
+   '<hh:style id="1" type="PARA" name="개요 1" engName="Outline 1" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>' +
+   '<hh:style id="2" type="PARA" name="개요 2" engName="Outline 2" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>' +
+   '<hh:style id="3" type="PARA" name="개요 3" engName="Outline 3" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>' +
+   '<hh:style id="4" type="PARA" name="개요 4" engName="Outline 4" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>' +
+   '<hh:style id="5" type="PARA" name="인용" engName="Quote" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>' +
+   '<hh:style id="6" type="PARA" name="코드" engName="Code" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>' +
+   '</hh:styles>';
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hh:head ' + NS + ' version="1.5" secCnt="1"><hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/><hh:refList>' +
    '<hh:fontfaces itemCnt="7">' + fonts + '</hh:fontfaces>' +
    '<hh:borderFills itemCnt="' + (w.fills.length - 1) + '">' + w.fills.slice(1).map((f, i) => fillXml(f, i + 1)).join('') + '</hh:borderFills>' +
    '<hh:charProperties itemCnt="' + w.chars.length + '">' + w.chars.map(charXml).join('') + '</hh:charProperties>' +
    '<hh:tabProperties itemCnt="1"><hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/></hh:tabProperties>' +
-   '<hh:numberings itemCnt="0"/>' +
+   '<hh:numberings itemCnt="1"><hh:numbering id="1" start="1"><hh:paraHead start="1" level="1" align="LEFT" useInstWidth="1" autoIndent="1" widthAdjust="0" textOffsetType="PERCENT" textOffset="50" numFormat="DIGIT" charPrIDRef="0" checkable="0">^1.</hh:paraHead></hh:numbering></hh:numberings>' +
+   '<hh:bullets itemCnt="1"><hh:bullet id="1" char="•" useImage="0"><hh:paraHead level="1" align="LEFT" useInstWidth="1" autoIndent="1" widthAdjust="0" textOffsetType="PERCENT" textOffset="50" numFormat="DIGIT" charPrIDRef="0" checkable="0"/></hh:bullet></hh:bullets>' +
    '<hh:paraProperties itemCnt="' + w.paras.length + '">' + w.paras.map(paraXml).join('') + '</hh:paraProperties>' +
-   '<hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles>' +
+   styles +
    '</hh:refList><hh:compatibleDocument targetProgram="HWP201X"><hh:layoutCompatibility/></hh:compatibleDocument><hh:docOption><hh:linkinfo path="" pageInherit="0" footnoteInherit="0"/></hh:docOption><hh:trackchageConfig flags="56"/></hh:head>';
  }
 
- function runsXml(runs, w, base) {
+ function runsXml(runs, w, base, footnotes) {
   let out = '', cur = -1, open = false, inT = false;
   const startRun = id => { if (inT) { out += '</hp:t>'; inT = false; } if (open) out += '</hp:run>'; out += '<hp:run charPrIDRef="' + id + '">'; open = true; cur = id; };
   const t = s => { if (!inT) { out += '<hp:t>'; inT = true; } out += s; };
   for (const r of runs) {
    if (r.image) { if (cur < 0) startRun(w.charId(base)); if (inT) { out += '</hp:t>'; inT = false; } out += picXml(r.image, w); continue; }
+   if (r.eq != null) { if (inT) { out += '</hp:t>'; inT = false; } startRun(w.charId(base)); out += '<hp:equation id="' + w.nid() + '" zOrder="0" numberingType="EQUATION" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" version="Equation Version 60" baseLine="85" textColor="#000000" baseUnit="1000" lineMode="CHAR" font="HYhwpEQ"><hp:script>' + X().esc(r.eq) + '</hp:script></hp:equation>'; continue; }
+   if (r.fn && footnotes) {
+    const fnObj = footnotes.find(f => String(f.id) === String(r.fn));
+    if (fnObj) {
+     if (inT) { out += '</hp:t>'; inT = false; }
+     startRun(w.charId(base));
+     const fbs = F().htmlToBlocks(fnObj.html || '').map(b => paraBlockXml(b, w, null, 40000, null)).join('');
+     out += '<hp:ctrl><hp:footNote number="' + X().esc(String(r.fn)) + '" suffixChar=")" instId="' + w.nid() + '"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" linkListIDRef="0" linkListNextIDRef="0" textWidth="40000" textHeight="1000" hasTextRef="0" hasNumRef="0">' + fbs + '</hp:subList></hp:footNote></hp:ctrl>';
+     continue;
+    }
+   }
    const id = w.charId(Object.assign({}, base, r));
    if (id !== cur) startRun(id);
+   if (r.href) {
+    if (inT) { out += '</hp:t>'; inT = false; }
+    const fid = w.nid();
+    out += '<hp:ctrl><hp:fieldBegin id="' + fid + '" type="HYPERLINK" name="" editable="0" dirty="1" zorder="-1" fieldid="' + fid + '"><hp:parameters cnt="1" name=""><hp:stringParam name="Command">' + X().esc(r.href) + ';1;0;0</hp:stringParam></hp:parameters></hp:fieldBegin></hp:ctrl>';
+    t(X().esc(r.text || r.href));
+    if (inT) { out += '</hp:t>'; inT = false; }
+    out += '<hp:ctrl><hp:fieldEnd beginIDRef="' + fid + '" fieldid="' + fid + '"/></hp:ctrl>';
+    continue;
+   }
    if (r.br) t('<hp:lineBreak/>');
    else if (r.tab) t('<hp:tab width="4000" leader="0" type="1"/>');
    else if (r.pageBreak) continue;
@@ -331,25 +416,26 @@
   w.listCounters.set(key, n);
   return n + '. ';
  }
- function paraBlockXml(b, w, extra, contentWidth) {
+function paraBlockXml(b, w, extra, contentWidth, footnotes) {
   const ps = Object.assign({}, b.ps || {});
   const base = {};
-  if (ps.heading) { base.b = true; base.size = HEAD_SIZES[ps.heading] || 12; ps.before = ps.before || 8; ps.after = ps.after || 4; }
-  if (ps.title) { base.b = true; base.size = 26; }
+  let styleId = 0;
+  if (ps.heading) { base.b = true; base.size = HEAD_SIZES[ps.heading] || 12; ps.before = ps.before || 8; ps.after = ps.after || 4; styleId = Math.min(4, ps.heading); ps.hType = 'OUTLINE'; ps.hLevel = Math.min(6, ps.heading) - 1; }
+  if (ps.title) { base.b = true; base.size = 26; styleId = 1; }
   if (ps.subtitle) { base.size = 15; base.color = '5F6368'; }
-  if (ps.code) base.font = 'D2Coding';
-  if (ps.quote) { ps.indent = (ps.indent || 0) + 18; base.color = base.color || '444746'; }
-  if (b.list) ps.indent = (ps.indent || 0) + 18 * (b.list.level + 1);
+  if (ps.code) { base.font = 'D2Coding'; styleId = 6; }
+  if (ps.quote) { ps.indent = (ps.indent || 0) + 18; base.color = base.color || '444746'; styleId = 5; }
+  if (b.list) { ps.indent = (ps.indent || 0) + 18 * (b.list.level + 1); ps.hType = b.list.ordered ? 'NUMBER' : 'BULLET'; ps.hLevel = Math.min(6, b.list.level || 0); }
   const runs = (b.runs || []).slice();
   const pre = listPrefix(b, w);
-  if (pre) runs.unshift({ text: pre });
+  if (pre && b.list && b.list.check) runs.unshift({ text: pre });
   if (extra && extra.pageBreak) ps.pageBreakBefore = true;
   const id = w.nid();
-  let body = runsXml(runs, w, base);
+  let body = runsXml(runs, w, base, footnotes);
   if (!body) body = '<hp:run charPrIDRef="' + w.charId(base) + '"/>';
-  return '<hp:p id="' + id + '" paraPrIDRef="' + w.paraId(ps) + '" styleIDRef="0" pageBreak="' + (extra && extra.pageBreak ? 1 : 0) + '" columnBreak="0" merged="0">' + (extra && extra.secPr ? extra.secPr : '') + body + '</hp:p>';
+  return '<hp:p id="' + id + '" paraPrIDRef="' + w.paraId(ps) + '" styleIDRef="' + styleId + '" pageBreak="' + (extra && extra.pageBreak ? 1 : 0) + '" columnBreak="0" merged="0">' + (extra && extra.secPr ? extra.secPr : '') + body + '</hp:p>';
  }
- function tableXml(t, w, width) {
+ function tableXml(t, w, width, footnotes) {
   const grid = [];
   let cols = 0;
   t.rows.forEach((row, r) => {
@@ -365,15 +451,22 @@
   });
   cols = Math.max(1, cols);
   const nrows = grid.length;
-  const colW = Math.floor(width / cols);
+  // Preserve actual column widths when present
+  const colWidths = new Array(cols).fill(0);
+  t.rows.forEach(row => row.forEach(cell => { if ((cell.colspan || 1) === 1 && cell.w && !colWidths[cell._c]) colWidths[cell._c] = Math.round(cell.w * 100); }));
+  const known = colWidths.filter(Boolean);
+  const rem = cols - known.length;
+  const fallbackW = rem > 0 ? Math.max(2000, Math.floor((width - known.reduce((a, b) => a + b, 0)) / rem)) : Math.floor(width / cols);
+  const colH = colWidths.map(v => v || fallbackW);
+  const totalW = colH.reduce((a, b) => a + b, 0);
   const tid = w.nid();
   let rowsXml = '';
   t.rows.forEach(row => {
    rowsXml += '<hp:tr>';
    for (const cell of row) {
-    const cw = colW * (cell.colspan || 1);
-    const inner = (cell.blocks && cell.blocks.length ? cell.blocks : [{ type: 'p', ps: {}, runs: [] }]).map(b => blockXml(b, w, null, cw - 1020)).join('') || paraBlockXml({ type: 'p', ps: {}, runs: [] }, w);
-    rowsXml += '<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="' + w.fillId(cell.bg, t.bordered !== false) + '">' +
+    let cw = 0; for (let k = 0; k < (cell.colspan || 1); k++) cw += colH[cell._c + k] || fallbackW;
+    const inner = (cell.blocks && cell.blocks.length ? cell.blocks : [{ type: 'p', ps: {}, runs: [] }]).map(b => blockXml(b, w, null, cw - 1020, footnotes)).join('') || paraBlockXml({ type: 'p', ps: {}, runs: [] }, w);
+    rowsXml += '<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="' + w.fillId(cell.bg, t.bordered !== false, cell.borders) + '">' +
      '<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="' + (cell.valign === 'middle' ? 'CENTER' : cell.valign === 'bottom' ? 'BOTTOM' : 'TOP') + '" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">' + inner + '</hp:subList>' +
      '<hp:cellAddr colAddr="' + cell._c + '" rowAddr="' + cell._r + '"/><hp:cellSpan colSpan="' + (cell.colspan || 1) + '" rowSpan="' + (cell.rowspan || 1) + '"/>' +
      '<hp:cellSz width="' + cw + '" height="1000"/><hp:cellMargin left="510" right="510" top="141" bottom="141"/></hp:tc>';
@@ -382,14 +475,14 @@
   });
   return '<hp:p id="' + w.nid() + '" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0">' +
    '<hp:tbl id="' + tid + '" zOrder="' + tid + '" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="' + nrows + '" colCnt="' + cols + '" cellSpacing="0" borderFillIDRef="' + (t.bordered !== false ? 3 : 1) + '" noAdjust="0">' +
-   '<hp:sz width="' + colW * cols + '" widthRelTo="ABSOLUTE" height="' + nrows * 1000 + '" heightRelTo="ABSOLUTE" protect="0"/>' +
+   '<hp:sz width="' + totalW + '" widthRelTo="ABSOLUTE" height="' + nrows * 1000 + '" heightRelTo="ABSOLUTE" protect="0"/>' +
    '<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>' +
    '<hp:outMargin left="283" right="283" top="283" bottom="283"/><hp:inMargin left="510" right="510" top="141" bottom="141"/>' + rowsXml + '</hp:tbl><hp:t/></hp:run></hp:p>';
  }
- function blockXml(b, w, extra, width) {
-  if (b.type === 'table') return tableXml(b, w, width);
+ function blockXml(b, w, extra, width, footnotes) {
+  if (b.type === 'table') return tableXml(b, w, width, footnotes);
   if (b.type === 'hr') return paraBlockXml({ type: 'p', ps: { align: 'center' }, runs: [{ text: '────────────────────', color: '9AA0A6' }] }, w, extra);
-  return paraBlockXml(b, w, extra, width);
+  return paraBlockXml(b, w, extra, width, footnotes);
  }
  function secPrXml(page) {
   const pw = Math.round((page.w || 595.3) * 100), ph = Math.round((page.h || 841.9) * 100);
@@ -404,7 +497,7 @@
    '<hp:footNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="-1" type="SOLID" width="0.12 mm" color="#000000"/><hp:noteSpacing betweenNotes="283" belowLine="567" aboveLine="850"/><hp:numbering type="CONTINUOUS" newNum="1"/><hp:placement place="EACH_COLUMN" beneathText="0"/></hp:footNotePr>' +
    '<hp:endNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="14692344" type="SOLID" width="0.12 mm" color="#000000"/><hp:noteSpacing betweenNotes="0" belowLine="567" aboveLine="850"/><hp:numbering type="CONTINUOUS" newNum="1"/><hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr>' +
    ['BOTH', 'EVEN', 'ODD'].map(t => '<hp:pageBorderFill type="' + t + '" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill>').join('') +
-   '</hp:secPr><hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" sameGap="0"/></hp:ctrl></hp:run>';
+   '</hp:secPr><hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="' + Math.max(1, Math.min(4, page.cols || 1)) + '" sameSz="1" sameGap="1134"/></hp:ctrl></hp:run>';
  }
  function hfXml(kind, html, w, width) {
   const blocks = F().htmlToBlocks(html || '');
@@ -431,10 +524,11 @@
    if (pendingBreak) { extra.pageBreak = true; pendingBreak = false; }
    if (b.type === 'table') {
     if (extra.pageBreak) body += paraBlockXml({ type: 'p', ps: {}, runs: [] }, w, extra);
-    body += tableXml(b, w, width);
-   } else body += blockXml(b, w, extra, width);
+    body += tableXml(b, w, width, model.footnotes);
+   } else body += blockXml(b, w, extra, width, model.footnotes);
   }
-  const section = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hs:sec ' + NS + '>' + body + '</hs:sec>';
+  const wmComment = page.watermark && page.watermark.text ? `<!--ws-wm:${encodeURIComponent(JSON.stringify(page.watermark))}-->` : '';
+  const section = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + wmComment + '<hs:sec ' + NS + '>' + body + '</hs:sec>';
   const head = headerXml(w);
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const title = X().esc((model.source && model.source.name || '').replace(/\.[^.]+$/, ''));

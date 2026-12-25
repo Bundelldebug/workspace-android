@@ -17,9 +17,20 @@
 .sh-ac .mi[aria-selected="true"] { background: var(--secondary-container); color: var(--on-secondary-container); }
 .sh-foot { flex: none; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; margin: 0 16px 12px; border-radius: 0 0 var(--r-lg) var(--r-lg); background: var(--surface-container); }
 .sh-tabs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 0 4px; }
-.sh-tab { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 14px; border: 0; border-radius: var(--r-full); background: transparent; color: var(--on-surface-variant); font: 500 13px/20px var(--font); cursor: pointer; transition: border-radius var(--m-fast-spatial-d, .25s) var(--m-fast-spatial, ease), background .2s; }
+.sh-tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 14px; border: 0; border-radius: var(--r-full); background: transparent; color: var(--on-surface-variant); font: 500 13px/20px var(--font); cursor: pointer; overflow: hidden; transition: border-radius var(--m-fast-spatial-d, .25s) var(--m-fast-spatial, ease), background .2s; }
 .sh-tab[aria-selected="true"] { background: var(--secondary-container); color: var(--on-secondary-container); padding-right: 8px; border-radius: var(--r-md); }
+.sh-tab.has-color::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 2px 2px 0 0; background: var(--tab-color); }
+.sh-tab .lk { display: inline-grid; opacity: .75; }
 .sh-tab .dd { display: grid; }
+.sh-fx-ind { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--r-full); background: var(--tertiary-container, var(--secondary-container)); color: var(--on-tertiary-container, var(--on-secondary-container)); font: 600 11px/1 var(--font); }
+.sh-ps-grid { display: grid; gap: 8px; }
+.sh-ps-opt { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface-container); cursor: pointer; font: 500 13px/18px var(--font); }
+.sh-ps-opt input { accent-color: var(--primary); }
+.sh-tstyle-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.sh-tstyle-card { display: grid; gap: 3px; padding: 6px; border: 2px solid transparent; border-radius: 10px; background: var(--surface-container); cursor: pointer; font: 500 11px/14px var(--font); text-align: center; }
+.sh-tstyle-card[aria-pressed="true"] { border-color: var(--primary); }
+.sh-tstyle-sw { display: grid; gap: 2px; }
+.sh-tstyle-sw span { height: 7px; border-radius: 2px; }
 .sh-stat { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 8px 0 14px; border: 0; border-radius: var(--r-full); background: var(--surface-container-high, var(--surface-high)); color: var(--on-surface); font: 500 13px/20px var(--font); cursor: pointer; font-variant-numeric: tabular-nums; }
 .sh-stat[hidden] { display: none; }
 .sh-filter { max-height: 260px; overflow: auto; min-width: 220px; }
@@ -29,6 +40,14 @@
 .sh-fnlist .mi { min-height: 36px; border-radius: var(--r-full); font-family: Consolas, var(--font); }
 .sh-print { border-collapse: collapse; font: 10pt Arial, "Malgun Gothic", sans-serif; }
 .sh-print td { border: 1px solid #e0e0e0; padding: 2px 4px; overflow: hidden; }
+.sh-charts { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.sh-chart { position: absolute; pointer-events: auto; border-radius: 12px; box-shadow: var(--shadow-2); cursor: move; background: var(--surface-lowest); overflow: hidden; }
+.sh-chart svg { display: block; width: 100%; height: 100%; }
+.sh-chart .ch-tools { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; opacity: 0; transition: opacity .15s; background: color-mix(in srgb, var(--surface-container-high) 90%, transparent); border-radius: var(--r-full); padding: 2px; }
+.sh-chart:hover .ch-tools, .sh-chart.sel .ch-tools { opacity: 1; }
+.sh-chart .ch-rs { position: absolute; right: 2px; bottom: 2px; width: 0; height: 0; cursor: nwse-resize; border-bottom: 11px solid var(--primary); border-left: 11px solid transparent; opacity: .7; }
+.sh-dvbtn { position: absolute; z-index: 3; width: 20px; height: 20px; padding: 0; border: 1px solid var(--outline-variant); border-radius: 4px; background: var(--surface-container-high); color: var(--on-surface); display: grid; place-items: center; cursor: pointer; }
+.sh-print-charts { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
 
 @media (max-width: 719px) {
  .sh-bar { padding: 0 8px 4px; }

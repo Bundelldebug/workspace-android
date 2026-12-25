@@ -237,13 +237,266 @@
   EDATE: a => { const d = fromSerial(num(a[0])); return (Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + num(a[1]), d.getUTCDate()) - EPOCH) / 86400000; },
   DAYS: a => num(a[0]) - num(a[1]),
   DATEDIF: a => { const s = fromSerial(num(a[0])), e = fromSerial(num(a[1])); const u = str(a[2]).toUpperCase(); if (u === 'D') return Math.floor(num(a[1]) - num(a[0])); const months = (e.getUTCFullYear() - s.getUTCFullYear()) * 12 + e.getUTCMonth() - s.getUTCMonth() - (e.getUTCDate() < s.getUTCDate() ? 1 : 0); return u === 'M' ? months : Math.floor(months / 12); },
+  // B1A7: Aggregation / Math
+  SUMPRODUCT: a => {
+   const arrs = a.map(rng);
+   const h = arrs[0].length, w = (arrs[0][0] || []).length;
+   let total = 0;
+   for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+    let prod = 1;
+    for (const ar of arrs) { const v = ar[r] && ar[r][c]; prod *= (typeof v === 'number' ? v : 0); }
+    total += prod;
+   }
+   return total;
+  },
+  SUBTOTAL: a => {
+   const fn = num(a[0]) % 100;
+   const rest = a.slice(1);
+   const map = { 1: FN.AVERAGE, 2: FN.COUNT, 3: FN.COUNTA, 4: FN.MAX, 5: FN.MIN, 6: FN.PRODUCT, 7: FN.STDEV, 9: FN.SUM, 10: FN.VAR };
+   if (!map[fn]) throw new FErr(ERR.VAL);
+   return map[fn](rest);
+  },
+  AVERAGEIFS: a => {
+   const s = rng(a[0]); const conds = [];
+   for (let k = 1; k + 1 < a.length; k += 2) conds.push([rng(a[k]), criteria(a[k + 1])]);
+   let t = 0, n = 0;
+   s.forEach((row, i) => row.forEach((v, j) => { if (conds.every(([r, f]) => f(r[i] && r[i][j])) && typeof v === 'number') { t += v; n++; } }));
+   if (!n) throw new FErr(ERR.DIV);
+   return t / n;
+  },
+  MAXIFS: a => {
+   const s = rng(a[0]); const conds = [];
+   for (let k = 1; k + 1 < a.length; k += 2) conds.push([rng(a[k]), criteria(a[k + 1])]);
+   let best = -Infinity, found = false;
+   s.forEach((row, i) => row.forEach((v, j) => { if (conds.every(([r, f]) => f(r[i] && r[i][j])) && typeof v === 'number') { if (v > best) best = v; found = true; } }));
+   return found ? best : 0;
+  },
+  MINIFS: a => {
+   const s = rng(a[0]); const conds = [];
+   for (let k = 1; k + 1 < a.length; k += 2) conds.push([rng(a[k]), criteria(a[k + 1])]);
+   let best = Infinity, found = false;
+   s.forEach((row, i) => row.forEach((v, j) => { if (conds.every(([r, f]) => f(r[i] && r[i][j])) && typeof v === 'number') { if (v < best) best = v; found = true; } }));
+   return found ? best : 0;
+  },
+  MROUND: a => { const m = num(a[1]); if (!m) return 0; return Math.round(num(a[0]) / m) * m; },
+  QUOTIENT: a => { const d = num(a[1]); if (!d) throw new FErr(ERR.DIV); return Math.trunc(num(a[0]) / d); },
+  FACT: a => { const n = Math.floor(num(a[0])); if (n < 0) throw new FErr(ERR.NUM); let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; },
+  COMBIN: a => { const n = Math.floor(num(a[0])), k = Math.floor(num(a[1])); if (k < 0 || k > n) throw new FErr(ERR.NUM); let r = 1; for (let i = 0; i < Math.min(k, n - k); i++) r = r * (n - i) / (i + 1); return Math.round(r); },
+  RADIANS: a => num(a[0]) * Math.PI / 180,
+  DEGREES: a => num(a[0]) * 180 / Math.PI,
+  SIN: a => Math.sin(num(a[0])), COS: a => Math.cos(num(a[0])), TAN: a => Math.tan(num(a[0])),
+  ATAN2: a => Math.atan2(num(a[1]), num(a[0])),
+  // B1A7: Financial
+  PMT: a => {
+   const r = num(a[0]), n = num(a[1]), pv = num(a[2]), fv = a[3] != null ? num(a[3]) : 0, type = a[4] ? 1 : 0;
+   if (r === 0) return -(pv + fv) / n;
+   const p = Math.pow(1 + r, n);
+   return -r * (pv * p + fv) / ((1 + r * type) * (p - 1));
+  },
+  FV: a => {
+   const r = num(a[0]), n = num(a[1]), pmt = num(a[2]), pv = a[3] != null ? num(a[3]) : 0, type = a[4] ? 1 : 0;
+   if (r === 0) return -(pv + pmt * n);
+   const p = Math.pow(1 + r, n);
+   return -(pv * p + pmt * (1 + r * type) * (p - 1) / r);
+  },
+  PV: a => {
+   const r = num(a[0]), n = num(a[1]), pmt = num(a[2]), fv = a[3] != null ? num(a[3]) : 0, type = a[4] ? 1 : 0;
+   if (r === 0) return -(fv + pmt * n);
+   const p = Math.pow(1 + r, n);
+   return -(fv + pmt * (1 + r * type) * (p - 1) / r) / p;
+  },
+  NPV: a => { const r = num(a[0]); const vals = nums(a.slice(1)); return vals.reduce((s, v, i) => s + v / Math.pow(1 + r, i + 1), 0); },
+  IRR: a => {
+   const vals = nums([a[0]]); let g = a[1] != null ? num(a[1]) : 0.1;
+   for (let it = 0; it < 100; it++) {
+    let f = 0, df = 0;
+    for (let i = 0; i < vals.length; i++) { const d = Math.pow(1 + g, i); f += vals[i] / d; df -= i * vals[i] / (d * (1 + g)); }
+    if (Math.abs(f) < 1e-7) return g;
+    if (df === 0) break;
+    g -= f / df;
+   }
+   throw new FErr(ERR.NUM);
+  },
+  RATE: a => {
+   const n = num(a[0]), pmt = num(a[1]), pv = num(a[2]), fv = a[3] != null ? num(a[3]) : 0;
+   let r = a[5] != null ? num(a[5]) : 0.1;
+   for (let it = 0; it < 100; it++) {
+    const p = Math.pow(1 + r, n);
+    const f = pv * p + pmt * (p - 1) / r + fv;
+    const df = n * pv * Math.pow(1 + r, n - 1) + pmt * (n * Math.pow(1 + r, n - 1) * r - (p - 1)) / (r * r);
+    if (Math.abs(f) < 1e-7) return r;
+    if (!isFinite(df) || df === 0) break;
+    r -= f / df;
+   }
+   throw new FErr(ERR.NUM);
+  },
+  // B1A7: Date / Workdays
+  EOMONTH: a => { const d = fromSerial(num(a[0])); const m = Math.floor(num(a[1])); return (Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m + 1, 0) - EPOCH) / 86400000; },
+  NETWORKDAYS: a => {
+   let s = Math.floor(num(a[0])), e = Math.floor(num(a[1]));
+   const neg = s > e ? -1 : 1; if (s > e) [s, e] = [e, s];
+   const hol = new Set(a[2] ? flat([a[2]]).map(x => Math.floor(num(x.v))) : []);
+   let n = 0;
+   for (let d = s; d <= e; d++) { const dow = fromSerial(d).getUTCDay(); if (dow !== 0 && dow !== 6 && !hol.has(d)) n++; }
+   return n * neg;
+  },
+  WORKDAY: a => {
+   let d = Math.floor(num(a[0])), left = Math.trunc(num(a[1]));
+   const step = left < 0 ? -1 : 1; left = Math.abs(left);
+   const hol = new Set(a[2] ? flat([a[2]]).map(x => Math.floor(num(x.v))) : []);
+   while (left > 0) { d += step; const dow = fromSerial(d).getUTCDay(); if (dow !== 0 && dow !== 6 && !hol.has(d)) left--; }
+   return d;
+  },
+  DATEVALUE: a => { const d = parseDate(str(a[0])); if (d == null) throw new FErr(ERR.VAL); return Math.floor(d); },
+  TIMEVALUE: a => { const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(str(a[0]).trim()); if (!m) throw new FErr(ERR.VAL); return (+m[1] * 3600 + +m[2] * 60 + +(m[3] || 0)) / 86400; },
+  SECOND: a => fromSerial(num(a[0])).getUTCSeconds(),
+  WEEKNUM: a => { const d = fromSerial(num(a[0])); const jan1 = new Date(Date.UTC(d.getUTCFullYear(), 0, 1)); const days = Math.floor((d - jan1) / 86400000); return Math.ceil((days + jan1.getUTCDay() + 1) / 7); },
+  ISOWEEKNUM: a => { const d = fromSerial(num(a[0])); const tmp = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); const day = tmp.getUTCDay() || 7; tmp.setUTCDate(tmp.getUTCDate() + 4 - day); const ys = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1)); return Math.ceil((((tmp - ys) / 86400000) + 1) / 7); },
+  // B1A7: Dynamic Arrays / Info
+  TRANSPOSE: a => { const t = rng(a[0]); const h = t.length, w = (t[0] || []).length; const out = []; for (let c = 0; c < w; c++) { const row = []; for (let r = 0; r < h; r++) row.push(t[r][c]); out.push(row); } return { spill: out }; },
+  UNIQUE: a => {
+   const t = rng(a[0]); const seen = new Set(); const out = [];
+   for (const r of t) { const k = JSON.stringify(r); if (!seen.has(k)) { seen.add(k); out.push(r); } }
+   return { spill: out.length ? out : [['']] };
+  },
+  SORT: a => {
+   const t = rng(a[0]).map(r => r.slice());
+   const col = (a[1] != null ? Math.max(1, num(a[1])) : 1) - 1;
+   const ord = a[2] != null ? num(a[2]) : 1;
+   t.sort((x, y) => {
+    const xv = x[col], yv = y[col];
+    const c = (typeof xv === 'number' && typeof yv === 'number') ? xv - yv : String(xv == null ? '' : xv).localeCompare(String(yv == null ? '' : yv), 'ko');
+    return ord < 0 ? -c : c;
+   });
+   return { spill: t };
+  },
+  FILTER: a => {
+   const t = rng(a[0]), inc = rng(a[1]);
+   const out = [];
+   for (let r = 0; r < t.length; r++) {
+    const flag = inc[r] ? inc[r][0] : (inc[0] && inc[0][r]);
+    if (flag === true || (typeof flag === 'number' && flag !== 0)) out.push(t[r]);
+   }
+   if (!out.length) { if (a[2] !== undefined) return a[2]; throw new FErr(ERR.NA); }
+   return { spill: out };
+  },
+  TEXTSPLIT: a => { const s = str(a[0]), cd = a[1] != null ? str(a[1]) : ','; return { spill: [s.split(cd)] }; },
+  ADDRESS: a => { const r = Math.floor(num(a[0])), c = Math.floor(num(a[1])), abs = a[2] != null ? num(a[2]) : 1; return (abs === 1 || abs === 3 ? '$' : '') + colName(c - 1) + (abs === 1 || abs === 2 ? '$' : '') + r; },
+  ISNA: a => a[0] === ERR.NA,
+  ISERR: a => isErr(a[0]) && a[0] !== ERR.NA,
+  ISLOGICAL: a => typeof a[0] === 'boolean',
+  N: a => typeof a[0] === 'number' ? a[0] : typeof a[0] === 'boolean' ? (a[0] ? 1 : 0) : 0,
+  TYPE: a => a[0] == null || typeof a[0] === 'number' ? 1 : isErr(a[0]) ? 16 : typeof a[0] === 'boolean' ? 4 : Array.isArray(a[0]) ? 64 : 2,
+  // B1A8: Dynamic arrays, text extraction, statistics & regression
+  SEQUENCE: a => {
+   const rows = Math.max(1, Math.min(1000, Math.floor(num(a[0]))));
+   const cols = Math.max(1, Math.min(100, a[1] != null ? Math.floor(num(a[1])) : 1));
+   const start = a[2] != null ? num(a[2]) : 1;
+   const step = a[3] != null ? num(a[3]) : 1;
+   const out = []; let cur = start;
+   for (let r = 0; r < rows; r++) { const row = []; for (let c = 0; c < cols; c++) { row.push(cur); cur += step; } out.push(row); }
+   return { spill: out };
+  },
+  RANDARRAY: a => {
+   const rows = Math.max(1, Math.min(1000, a[0] != null ? Math.floor(num(a[0])) : 1));
+   const cols = Math.max(1, Math.min(100, a[1] != null ? Math.floor(num(a[1])) : 1));
+   const mn = a[2] != null ? num(a[2]) : 0;
+   const mx = a[3] != null ? num(a[3]) : 1;
+   const isInt = a[4] ? bool(a[4]) : false;
+   if (mx < mn) throw new FErr(ERR.VAL);
+   const out = [];
+   for (let r = 0; r < rows; r++) {
+    const row = [];
+    for (let c = 0; c < cols; c++) {
+     row.push(isInt ? Math.floor(mn) + Math.floor(Math.random() * (Math.floor(mx) - Math.floor(mn) + 1)) : mn + Math.random() * (mx - mn));
+    }
+    out.push(row);
+   }
+   return { spill: out };
+  },
+  TEXTBEFORE: a => {
+   const s = str(a[0]), d = str(a[1]), inst = a[2] != null ? Math.trunc(num(a[2])) : 1;
+   if (!d) return '';
+   if (inst === 0) throw new FErr(ERR.VAL);
+   if (inst > 0) {
+    let idx = -1;
+    for (let k = 0; k < inst; k++) { idx = s.indexOf(d, idx + 1); if (idx < 0) throw new FErr(ERR.NA); }
+    return s.slice(0, idx);
+   }
+   let idx = s.length;
+   for (let k = 0; k < -inst; k++) { idx = s.lastIndexOf(d, idx - 1); if (idx < 0) throw new FErr(ERR.NA); }
+   return s.slice(0, idx);
+  },
+  TEXTAFTER: a => {
+   const s = str(a[0]), d = str(a[1]), inst = a[2] != null ? Math.trunc(num(a[2])) : 1;
+   if (!d) return s;
+   if (inst === 0) throw new FErr(ERR.VAL);
+   if (inst > 0) {
+    let idx = -1;
+    for (let k = 0; k < inst; k++) { idx = s.indexOf(d, idx + 1); if (idx < 0) throw new FErr(ERR.NA); }
+    return s.slice(idx + d.length);
+   }
+   let idx = s.length;
+   for (let k = 0; k < -inst; k++) { idx = s.lastIndexOf(d, idx - 1); if (idx < 0) throw new FErr(ERR.NA); }
+   return s.slice(idx + d.length);
+  },
+  'RANK.EQ': a => FN.RANK(a),
+  PERCENTILE: a => {
+   const n = nums([a[0]]).sort((x, y) => x - y);
+   const k = num(a[1]);
+   if (!n.length || k < 0 || k > 1) throw new FErr(ERR.NUM);
+   if (n.length === 1) return n[0];
+   const idx = k * (n.length - 1), lo = Math.floor(idx), hi = Math.ceil(idx);
+   return n[lo] + (n[hi] - n[lo]) * (idx - lo);
+  },
+  'PERCENTILE.INC': a => FN.PERCENTILE(a),
+  'STDEV.S': a => FN.STDEV(a),
+  'STDEV.P': a => { const n = nums(a); if (!n.length) throw new FErr(ERR.DIV); const m = n.reduce((s, v) => s + v, 0) / n.length; return Math.sqrt(n.reduce((s, v) => s + (v - m) ** 2, 0) / n.length); },
+  'VAR.S': a => FN.VAR(a),
+  'VAR.P': a => { const n = nums(a); if (!n.length) throw new FErr(ERR.DIV); const m = n.reduce((s, v) => s + v, 0) / n.length; return n.reduce((s, v) => s + (v - m) ** 2, 0) / n.length; },
+  CORREL: a => {
+   const xs = flat([a[0]]).map(o => o.v), ys = flat([a[1]]).map(o => o.v);
+   if (xs.length !== ys.length) throw new FErr(ERR.NA);
+   const px = [], py = [];
+   for (let i = 0; i < xs.length; i++) if (typeof xs[i] === 'number' && typeof ys[i] === 'number') { px.push(xs[i]); py.push(ys[i]); }
+   if (px.length < 2) throw new FErr(ERR.DIV);
+   const mx = px.reduce((s, v) => s + v, 0) / px.length, my = py.reduce((s, v) => s + v, 0) / py.length;
+   let sxy = 0, sxx = 0, syy = 0;
+   for (let i = 0; i < px.length; i++) { const dx = px[i] - mx, dy = py[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
+   if (!sxx || !syy) throw new FErr(ERR.DIV);
+   return sxy / Math.sqrt(sxx * syy);
+  },
+  SLOPE: a => {
+   const ys = flat([a[0]]).map(o => o.v), xs = flat([a[1]]).map(o => o.v);
+   if (xs.length !== ys.length) throw new FErr(ERR.NA);
+   const px = [], py = [];
+   for (let i = 0; i < xs.length; i++) if (typeof xs[i] === 'number' && typeof ys[i] === 'number') { px.push(xs[i]); py.push(ys[i]); }
+   if (px.length < 2) throw new FErr(ERR.DIV);
+   const mx = px.reduce((s, v) => s + v, 0) / px.length, my = py.reduce((s, v) => s + v, 0) / py.length;
+   let sxy = 0, sxx = 0;
+   for (let i = 0; i < px.length; i++) { const dx = px[i] - mx; sxy += dx * (py[i] - my); sxx += dx * dx; }
+   if (!sxx) throw new FErr(ERR.DIV);
+   return sxy / sxx;
+  },
+  INTERCEPT: a => {
+   const ys = flat([a[0]]).map(o => o.v), xs = flat([a[1]]).map(o => o.v);
+   if (xs.length !== ys.length) throw new FErr(ERR.NA);
+   const px = [], py = [];
+   for (let i = 0; i < xs.length; i++) if (typeof xs[i] === 'number' && typeof ys[i] === 'number') { px.push(xs[i]); py.push(ys[i]); }
+   if (px.length < 2) throw new FErr(ERR.DIV);
+   const mx = px.reduce((s, v) => s + v, 0) / px.length, my = py.reduce((s, v) => s + v, 0) / py.length;
+   const sl = FN.SLOPE([a[0], a[1]]);
+   return my - sl * mx;
+  },
+  FORECAST: a => { const x = num(a[0]); return FN.INTERCEPT([a[1], a[2]]) + FN.SLOPE([a[1], a[2]]) * x; },
+  LET: a => a[a.length - 1],
  };
  const eq = (a, b) => typeof a === 'string' && typeof b === 'string' ? a.toLowerCase() === b.toLowerCase() : a === b || (a != null && b != null && String(a) === String(b) && typeof a === typeof b);
 
  // ---------- book ----------
  class Book {
-  constructor(sheets) { this.sheets = sheets; this.cache = new Map(); this.stack = new Set(); this.ast = new Map(); }
-  invalidate() { this.cache.clear(); }
+  constructor(sheets, names) { this.sheets = sheets; this.names = names || {}; this.locals = null; this.cache = new Map(); this.stack = new Set(); this.ast = new Map(); this.spills = new Map(); }
+  invalidate() { this.cache.clear(); this.spills.clear(); }
   sheetIndex(name) {
    if (name == null) return -1;
    const i = this.sheets.findIndex(s => s.name === name || s.name.toLowerCase() === String(name).toLowerCase());
@@ -261,12 +514,23 @@
     try { v = this.evalFormula(si, raw.slice(1)); }
     catch (e) { v = e instanceof FErr ? e.code : ERR.VAL; }
     this.stack.delete(key);
+    if (v && v.spill) {
+     const p = parseAddr(a);
+     if (p) {
+      for (let dr = 0; dr < v.spill.length; dr++) for (let dc = 0; dc < (v.spill[dr] || []).length; dc++) {
+       if (dr === 0 && dc === 0) continue;
+       this.spills.set(si + '!' + addr(p.r + dr, p.c + dc), v.spill[dr][dc]);
+      }
+     }
+     v = v.spill[0] ? v.spill[0][0] : '';
+    }
     if (v && v.range) v = v.range[0] ? v.range[0][0] : null;
     if (Array.isArray(v)) v = v[0] && v[0][0];
     if (v == null) v = 0;
     if (typeof v === 'number' && !isFinite(v)) v = ERR.NUM;
     if (v === ERR.NAME) { const cell = this.sheets[si].cells[a]; if (cell && cell.c != null) v = cell.c; } // function we do not know: keep the value the file was saved with
    } else if (typeof raw === 'string' && raw[0] === "'") v = raw.slice(1);
+   else if (raw == null && this.spills.has(key)) v = this.spills.get(key);
    else v = raw == null ? null : raw;
    this.cache.set(key, v);
    return v;
@@ -296,7 +560,15 @@
     case 'ref':
      if (n.b) return { range: this.range(si, n.sheet, n.a, n.b) };
      { const s = n.sheet != null ? this.sheetIndex(n.sheet) : si; if (s < 0) throw new FErr(ERR.REF); const v = this.value(s, n.a.replace(/\$/g, '').toUpperCase()); if (isErr(v)) throw new FErr(v); return v; }
-    case 'name': throw new FErr(ERR.NAME);
+    case 'name': {
+     if (this.locals) {
+      const lk = Object.keys(this.locals).find(k => k.toLowerCase() === n.v.toLowerCase());
+      if (lk !== undefined) return this.locals[lk];
+     }
+     const ref = this.names[n.v] || this.names[Object.keys(this.names).find(k => k.toLowerCase() === n.v.toLowerCase())];
+     if (ref) return this.evalFormula(si, String(ref).replace(/^=/, ''));
+     throw new FErr(ERR.NAME);
+    }
     case 'arr': return n.items.map(r => r.map(e => this.ev(e, si)));
     case 'bin': {
      const l = this.scalar(this.ev(n.l, si)), r = this.scalar(this.ev(n.r, si));
@@ -317,14 +589,48 @@
       try { const v = this.scalarMaybe(this.ev(n.args[0], si)); if (isErr(v) && (n.name === 'IFERROR' || v === ERR.NA)) return this.ev(n.args[1], si); return v; }
       catch (e) { if (e instanceof FErr && (n.name === 'IFERROR' || e.code === ERR.NA)) return this.ev(n.args[1], si); throw e; }
      }
+     if (n.name === 'INDIRECT') {
+      const refStr = str(this.scalar(this.ev(n.args[0], si)));
+      return this.evalFormula(si, refStr.replace(/^=/, ''));
+     }
+     if (n.name === 'OFFSET' && n.args[0] && n.args[0].t === 'ref') {
+      const base = parseAddr(n.args[0].a);
+      if (!base) throw new FErr(ERR.REF);
+      const dr = num(this.scalar(this.ev(n.args[1], si))), dc = num(this.scalar(this.ev(n.args[2], si)));
+      const h = n.args[3] ? num(this.scalar(this.ev(n.args[3], si))) : 1;
+      const w = n.args[4] ? num(this.scalar(this.ev(n.args[4], si))) : 1;
+      const r0 = base.r + dr, c0 = base.c + dc;
+      if (r0 < 0 || c0 < 0) throw new FErr(ERR.REF);
+      return { range: this.range(si, n.args[0].sheet, addr(r0, c0), addr(r0 + h - 1, c0 + w - 1)) };
+     }
+     if (n.name === 'ROW') { const a = n.args[0] && n.args[0].t === 'ref' ? parseAddr(n.args[0].a) : null; return a ? a.r + 1 : 1; }
+     if (n.name === 'COLUMN') { const a = n.args[0] && n.args[0].t === 'ref' ? parseAddr(n.args[0].a) : null; return a ? a.c + 1 : 1; }
      if (n.name === 'IF') {
       const c = bool(this.scalar(this.ev(n.args[0], si)));
       const pick = c ? n.args[1] : n.args[2];
       if (!pick) return c;
       return this.ev(pick, si);
      }
+     if (n.name === 'FILTER') {
+      const rng1 = this.ev(n.args[0], si);
+      const inc = this.ev(n.args[1], si);
+      const fb = n.args[2] ? this.ev(n.args[2], si) : undefined;
+      return f([rng1, inc, fb]);
+     }
+     if (n.name === 'LET') {
+      if (n.args.length < 3 || n.args.length % 2 === 0) throw new FErr(ERR.VAL);
+      const prev = this.locals;
+      this.locals = Object.assign({}, prev);
+      try {
+       for (let i = 0; i < n.args.length - 1; i += 2) {
+        if (!n.args[i] || n.args[i].t !== 'name') throw new FErr(ERR.NAME);
+        this.locals[n.args[i].v] = this.ev(n.args[i + 1], si);
+       }
+       return this.ev(n.args[n.args.length - 1], si);
+      } finally { this.locals = prev; }
+     }
      const args = n.args.map(a => this.ev(a, si));
-     const RANGE_FN = /^(SUM|AVERAGE|MIN|MAX|COUNT|COUNTA|COUNTBLANK|PRODUCT|MEDIAN|STDEV|VAR|LARGE|SMALL|RANK|AND|OR|XOR|SUMIF|COUNTIF|AVERAGEIF|SUMIFS|COUNTIFS|VLOOKUP|HLOOKUP|XLOOKUP|MATCH|INDEX|ROWS|COLUMNS|CONCAT|TEXTJOIN)$/;
+     const RANGE_FN = /^(SUM|AVERAGE|MIN|MAX|COUNT|COUNTA|COUNTBLANK|PRODUCT|MEDIAN|STDEV|STDEV\.S|STDEV\.P|VAR|VAR\.S|VAR\.P|LARGE|SMALL|RANK|RANK\.EQ|PERCENTILE|PERCENTILE\.INC|CORREL|SLOPE|INTERCEPT|FORECAST|AND|OR|XOR|SUMIF|COUNTIF|AVERAGEIF|SUMIFS|COUNTIFS|AVERAGEIFS|MAXIFS|MINIFS|SUMPRODUCT|SUBTOTAL|NPV|IRR|VLOOKUP|HLOOKUP|XLOOKUP|MATCH|INDEX|ROWS|COLUMNS|CONCAT|TEXTJOIN|TRANSPOSE|UNIQUE|SORT|FILTER)$/;
      const pass = RANGE_FN.test(n.name) ? args : args.map(a => this.scalar(a));
      return f(pass);
     }
@@ -437,5 +743,29 @@
   });
  }
 
- root.WFormula = { Book, parse, tokenize, formatValue, shift, adjust, rewriteRefs, colIndex, colName, parseAddr, addr, isErr, toSerial, fromSerial, parseDate, FUNCTIONS: Object.keys(FN).sort() };
+ // Extract all cell/range references from a formula string (for multi-color highlights while editing).
+ function extractRefs(src) {
+  const out = [];
+  if (typeof src !== 'string' || src[0] !== '=') return out;
+  let i = 1, inStr = false;
+  while (i < src.length) {
+   const c = src[i];
+   if (c === '"') { inStr = !inStr; i++; continue; }
+   if (inStr) { i++; continue; }
+   const prev = src[i - 1] || '';
+   if (!/[\w$.ㄱ-힝]/.test(prev)) {
+    const m = /^((?:'(?:[^']|'')+'|[A-Za-z_ㄱ-힝][\w.ㄱ-힝]*)!)?(\$?)([A-Za-z]{1,3})(\$?)(\d+)(?::(\$?)([A-Za-z]{1,3})(\$?)(\d+))?(?![\w(])/.exec(src.slice(i));
+    if (m) {
+     const sheet = m[1] ? m[1].slice(0, -1).replace(/^'|'$/g, '').replace(/''/g, "'") : null;
+     const a = parseAddr(m[3] + m[5]), b = m[7] ? parseAddr(m[7] + m[9]) : a;
+     if (a && b) out.push({ raw: m[0], sheet, r0: Math.min(a.r, b.r), c0: Math.min(a.c, b.c), r1: Math.max(a.r, b.r), c1: Math.max(a.c, b.c), start: i, end: i + m[0].length });
+     i += m[0].length; continue;
+    }
+   }
+   i++;
+  }
+  return out;
+ }
+
+ root.WFormula = { Book, parse, tokenize, formatValue, shift, adjust, rewriteRefs, extractRefs, colIndex, colName, parseAddr, addr, isErr, toSerial, fromSerial, parseDate, FUNCTIONS: Object.keys(FN).sort() };
 })(typeof window !== 'undefined' ? window : globalThis);

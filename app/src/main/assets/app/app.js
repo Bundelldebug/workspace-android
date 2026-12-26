@@ -123,6 +123,7 @@
    const draft = file.path ? await Store.getDraft(file.path) : null;
    veil.remove();
    openEditor(doc, fromEl && fromEl.getBoundingClientRect());
+   root.WHistory.keep(doc, model, 'open');
    if (doc.notice) snackbar(doc.notice, { closable: true, duration: 7000 });
    if (draft && draft.model && draft.time > (file.mtime || 0)) offerDraft(doc, draft);
    Store.touch(recentEntry(doc));
@@ -150,6 +151,7 @@
   setStatus('unsaved');
  }
  App.openDraft = openDraft;
+ App.replaceModel = model => { App.doc.model = model; openEditor(App.doc); changed(); };
  function offerDraft(doc, draft) {
   snackbar('저장하지 않은 변경 사항이 남아 있습니다.', { action: '복원', duration: 10000, onAction: () => { doc.model = draft.model; doc.dirty = true; openEditor(doc); setStatus('unsaved'); } });
  }
@@ -273,6 +275,7 @@
    editable ? { label: doc.password ? '문서 암호 변경…' : '문서 암호 설정…', icon: doc.password ? 'lock' : 'lock_open', run: () => setDocPassword() } : null,
    '-',
    editable ? { label: '이름 바꾸기', icon: 'edit', run: () => { App.ui.title.focus(); App.ui.title.select(); } } : null,
+   editable ? { label: '버전 기록…', icon: 'history', run: () => root.WHistory.open(App) } : null,
    { label: '파일 정보', icon: 'info', run: () => docInfo() },
    App.platform === 'android' && doc.path ? { label: '공유', icon: 'share', run: () => share() } : null,
    '-',
@@ -339,6 +342,7 @@
    try {
     const model = App.editor.getModel();
     await Store.putDraft({ id: d.path || d.id, name: d.name, path: d.path, ext: d.ext, kind: d.kind, model });
+    root.WHistory.keep(d, model, 'auto');
     if (!d.path) Store.touch(Object.assign(recentEntry(d, model), { draftOnly: true }));
     if (App.doc === d && d.dirty) {
      if (Store.settings.autosave && d.path && !d.noAutosave && F.canSaveInPlace(model) && App.platform !== 'web') save({ quiet: true });
@@ -383,6 +387,7 @@
    setStatus('saved');
    Host.call('setDirty', { dirty: false }).catch(() => {});
    Store.dropDraft(doc.path); Store.dropDraft(doc.id);
+   if (!opts.quiet) root.WHistory.keep(doc, App.editor.getModel(), 'save');
    Store.touch(recentEntry(doc));
    return true;
   } catch (e) {
@@ -412,6 +417,8 @@
    Host.call('setDirty', { dirty: false }).catch(() => {});
    setStatus('saved');
    Store.dropDraft(oldId); Store.forget({ id: oldId });
+   if (doc.path && oldId === doc.id) await Store.moveVersions(oldId, doc.path);
+   root.WHistory.keep(doc, App.editor.getModel(), 'save');
    if (doc.path) Store.touch(recentEntry(doc));
    const b = App.ui.shell.querySelector('.ed-title-row .badge'); if (b) b.textContent = '.' + doc.ext.toUpperCase(); else App.ui.title.after(h('span.badge', { text: '.' + doc.ext.toUpperCase() }));
    return true;
@@ -445,9 +452,11 @@
   return done;
  }
  async function print() {
+  const ed = App.editor;
+  if (ed && ed.printSetup && !(await ed.printSetup())) return;
   const done = printable();
   try { await Host.call('print', { name: App.doc.name }); } catch (e) { errorDialog('인쇄하지 못했습니다', e); }
-  finally { setTimeout(done, 300); }
+  finally { setTimeout(done, 300); if (ed) ed.handout = null; }
  }
  async function exportPdf() {
   const done = printable();
@@ -536,23 +545,28 @@
   const existing = document.querySelector('.cmd-veil');
   if (existing) { existing.remove(); return; }
   const cmds = collectCommands();
+  const idOf = c => c.group + '|' + c.label;
+  const used = Store.settings.cmdRecent || [];
+  cmds.forEach(c => { const i = used.indexOf(idOf(c)); c.recent = i < 0 ? 0 : used.length - i; });
   const veil = h('div.cmd-veil');
   const box = h('div.cmd-box', { role: 'dialog', 'aria-label': '빠른 명령 검색' });
-  const inp = h('input.cmd-inp', { placeholder: '명령 검색 (예: 목차, 차트, 워터마크, 스파크라인, 정렬…)', 'aria-label': '명령 검색' });
+  const inp = h('input.cmd-inp', { placeholder: '명령 검색 (초성도 됩니다: ㅁㅊ → 목차)', 'aria-label': '명령 검색' });
   const list = h('div.cmd-list', { role: 'listbox' });
   let shown = [], idx = 0;
   const close = () => { veil.remove(); App.editor && App.editor.focus && App.editor.focus(); };
-  const exec = c => { close(); setTimeout(() => { try { c.run(); } catch (e) { snackbar('실행하지 못했습니다: ' + (e && e.message || e)); } }, 0); };
+  const exec = c => { close(); Store.setSetting('cmdRecent', [idOf(c)].concat(used.filter(x => x !== idOf(c))).slice(0, 8)); setTimeout(() => { try { c.run(); } catch (e) { snackbar('실행하지 못했습니다: ' + (e && e.message || e)); } }, 0); };
   const render = () => {
-   const q = inp.value.trim().toLowerCase();
-   shown = q ? cmds.filter(c => (c.label + ' ' + c.group + ' ' + c.key).toLowerCase().includes(q)) : cmds.slice(0, 40);
+   const q = inp.value.trim();
+   shown = q
+    ? cmds.map(c => ({ c, s: Math.max(root.WSearch.score(c.label, q) * 2, root.WSearch.score(c.group + ' ' + c.label + ' ' + c.key, q)) })).filter(x => x.s).sort((a, b) => b.s - a.s || b.c.recent - a.c.recent).map(x => x.c)
+    : cmds.filter(c => c.recent).sort((a, b) => b.recent - a.recent).concat(cmds.filter(c => !c.recent)).slice(0, 40);
    idx = Math.min(idx, Math.max(0, shown.length - 1));
    list.innerHTML = '';
    if (!shown.length) { list.append(h('div.cmd-empty', { text: '일치하는 명령이 없습니다.' })); return; }
    shown.slice(0, 50).forEach((c, i) => {
     const row = h('button.cmd-row' + (i === idx ? '.on' : ''), { type: 'button', role: 'option', 'aria-selected': String(i === idx) },
      h('span.cmd-ic', { html: icon(c.icon, 18) }),
-     h('span.cmd-lbl', null, h('span', { text: c.label }), h('span.cmd-grp', { text: c.group })),
+     h('span.cmd-lbl', null, h('span', { text: c.label }), h('span.cmd-grp', { text: (!q && c.recent ? '최근 사용 · ' : '') + c.group })),
      c.key ? h('span.cmd-key', { text: c.key }) : null);
     row.addEventListener('click', () => exec(c));
     row.addEventListener('pointerenter', () => { idx = i; list.querySelectorAll('.cmd-row').forEach((x, k) => x.classList.toggle('on', k === i)); });
@@ -662,6 +676,7 @@
   applyTheme();
   document.title = App.info.app.name || '워크스페이스';
   goHome();
+  setTimeout(() => Store.pruneVersions(), 8000);
   if (App.info.openFiles && App.info.openFiles.length) App.openFile(App.info.openFiles[0]);
   else if (App.info.openError) errorDialog('파일을 열 수 없습니다', App.info.openError);
   else if (App.info.newKind) { const t = root.WTemplates.list.find(x => x.blank && x.kind === App.info.newKind); if (t) App.newDocument(t); }

@@ -153,9 +153,12 @@
      }
     }
    });
-   ed.addEventListener('input', () => { this.dirty(); this.autoformat(); });
+   ed.addEventListener('input', e => { this.dirty(); if (e.inputType === 'insertText' && e.data === ' ' && !this.trackChanges && root.WStore.settings.autotextSpace !== false && (root.WStore.settings.autotext || []).length) setTimeout(() => root.WAutotext.expand(this, true) || this.autoformat(), 0); else this.autoformat(); });
    ed.addEventListener('keydown', e => this.keys(e));
    ed.addEventListener('paste', e => this.paste(e));
+   ed.addEventListener('compositionstart', () => { this.composing = true; });
+   ed.addEventListener('compositionend', () => { this.composing = false; });
+   ed.addEventListener('blur', () => { this.composing = false; });
    ed.addEventListener('drop', e => this.dropFiles(e));
    ed.addEventListener('click', e => this.click(e));
    ed.addEventListener('contextmenu', e => this.context(e));
@@ -187,6 +190,9 @@
    if (mod && !e.shiftKey && k === 'z') { e.preventDefault(); this.undo(); }
    else if (mod && (k === 'y' || (e.shiftKey && k === 'z'))) { e.preventDefault(); this.redo(); }
    else if (mod && !e.shiftKey && !e.altKey && (k === 'b' || k === 'i' || k === 'u')) { e.preventDefault(); this.exec({ b: 'bold', i: 'italic', u: 'underline' }[k]); }
+   else if (e.key === 'F3' && !mod) { e.preventDefault(); if (e.shiftKey || !root.WAutotext.expand(this)) root.WAutotext.open(this); }
+   else if (e.code === 'Space' && mod && e.altKey && root.WReadAloud.available()) { e.preventDefault(); root.WReadAloud.open(this); }
+   else if (e.key === 'F7') { e.preventDefault(); root.WProofPanel.open(this); }
    else if (e.key === 'F11') { e.preventDefault(); this.toggleFocusMode(); }
    else if (e.key === 'Escape' && this.focusMode) { e.preventDefault(); this.toggleFocusMode(); }
    else if (mod && k === 'h') { e.preventDefault(); this.openFind(true); }
@@ -194,7 +200,7 @@
    else if (mod && k === '\\') { e.preventDefault(); this.clearFormat(); }
    else if (mod && e.shiftKey && k === 'c') { e.preventDefault(); this.wordCount(); }
    else if (mod && e.shiftKey && 'lerj'.includes(k)) { e.preventDefault(); this.exec({ l: 'justifyLeft', e: 'justifyCenter', r: 'justifyRight', j: 'justifyFull' }[k]); }
-   else if (mod && e.shiftKey && (k === '7' || k === '8' || k === '9')) { e.preventDefault(); if (k === '9') this.toggleChecklist(); else this.list(k === '7'); }
+   else if (mod && e.shiftKey && /^Digit[6-9]$/.test(e.code)) { e.preventDefault(); if (e.code === 'Digit8') this.toggleMarks(); else if (e.code === 'Digit9') this.toggleChecklist(); else this.list(e.code === 'Digit7'); }
    else if (mod && e.altKey && /^[0-6]$/.test(k)) { e.preventDefault(); this.setBlock(k === '0' ? STYLES[0] : STYLES.find(s => s.tag === 'h' + k)); }
    else if (mod && e.shiftKey && (k === '.' || k === '>')) { e.preventDefault(); this.bumpSize(1); }
    else if (mod && e.shiftKey && (k === ',' || k === '<')) { e.preventDefault(); this.bumpSize(-1); }
@@ -202,7 +208,6 @@
    else if (mod && k === '.' && !e.shiftKey) { e.preventDefault(); this.exec('superscript'); }
    else if (mod && k === ',' && !e.shiftKey) { e.preventDefault(); this.exec('subscript'); }
    else if (mod && e.shiftKey && k === 'x') { e.preventDefault(); this.exec('strikeThrough'); }
-   else if (mod && e.shiftKey && k === '8') { e.preventDefault(); this.toggleMarks(); }
    else if (mod && e.altKey && k === 'f') { e.preventDefault(); this.insertFootnote(); }
    else if (mod && e.altKey && k === 'm') { e.preventDefault(); this.insertComment(); }
    else if (!mod && e.altKey && !e.shiftKey && root.WStore.settings.keymap === 'hancom' && k === 'l') { e.preventDefault(); this.charSpacingDialog(); }
@@ -255,7 +260,7 @@
    this.ed.focus({ preventScroll: true });
    document.execCommand('formatBlock', false, s.tag);
    const blk = this.closest('p, h1, h2, h3, h4, h5, h6, blockquote, pre');
-   if (blk) { blk.classList.remove('title', 'subtitle'); if (s.cls) blk.classList.add(s.cls); if (!blk.className) blk.removeAttribute('class'); }
+   if (blk) { blk.classList.remove('title', 'subtitle'); if (s.cls) blk.classList.add(s.cls); if (!blk.className) blk.removeAttribute('class'); root.WHeadNum.join(this, blk); }
    this.dirty(); this.syncToolbar();
   }
   setSize(pt) {
@@ -289,18 +294,21 @@
   hoistLists() {
    const s = getSelection();
    const keep = s.rangeCount ? [s.anchorNode, s.anchorOffset] : null;
+   this.liftBlocks();
+   if (keep && keep[0] && this.ed.contains(keep[0])) { try { const r = document.createRange(); r.setStart(keep[0], keep[1]); r.collapse(true); s.removeAllRanges(); s.addRange(r); } catch (e) {} }
+  }
+  liftBlocks() {
    for (const p of Array.from(this.ed.querySelectorAll('p, h1, h2, h3, h4, h5, h6'))) {
-    if (!p.querySelector(':scope > ul, :scope > ol') || !p.parentNode) continue;
+    if (!p.querySelector(':scope > ul, :scope > ol, :scope > p, :scope > table, :scope > hr') || !p.parentNode) continue;
     const parts = [];
     let cur = null;
     for (const n of Array.from(p.childNodes)) {
-     if (n.nodeType === 1 && /^(UL|OL|P|DIV|TABLE|H\d)$/.test(n.tagName)) { cur = null; parts.push(n); }
+     if (n.nodeType === 1 && /^(UL|OL|P|DIV|TABLE|HR|H\d)$/.test(n.tagName)) { cur = null; parts.push(n); }
      else { if (!cur) { cur = p.cloneNode(false); parts.push(cur); } cur.append(n); }
     }
     const real = parts.filter(n => !(n.tagName === p.tagName && !n.textContent.trim() && !n.querySelector('img, br + *')));
     p.replaceWith(...real);
    }
-   if (keep && keep[0] && this.ed.contains(keep[0])) { try { const r = document.createRange(); r.setStart(keep[0], keep[1]); r.collapse(true); s.removeAllRanges(); s.addRange(r); } catch (e) {} }
   }
   toggleChecklist() {
    let ul = this.closest('ul');
@@ -397,11 +405,48 @@
 
   // ---------- undo ----------
   serial() { return this.stripped().innerHTML; }
+  // Chromium leaves broken structure behind (a list inside a paragraph, a list right inside a list, bare text between
+  // paragraphs). Such markup changes when it is read back, which made undo stop halfway, so it is put right first.
+  tidy() {
+   const ed = this.ed;
+   if (this.composing) return;
+   const INLINE = /^(SPAN|B|I|U|S|A|FONT|BR|STRONG|EM|SUB|SUP|CODE|INS|DEL|MARK|IMG)$/, bare = n => n.nodeType === 3 ? !!n.data.trim() : n.nodeType === 1 && INLINE.test(n.tagName);
+   const NEST = ':is(p, h1, h2, h3, h4, h5, h6) > :is(ul, ol, p, table, hr)', LISTS = 'ul > :not(li), ol > :not(li), li > li', SPAN = '[style*="letter-spacing: 0.1px"]';
+   const loose = Array.from(ed.querySelectorAll('ul, ol')).flatMap(l => Array.from(l.childNodes).filter(n => n.nodeType === 3 && n.data.trim()));
+   if (!loose.length && !ed.querySelector(NEST + ', ' + LISTS + ', ' + SPAN) && !Array.from(ed.childNodes).some(n => bare(n) || n.nodeName === 'LI')) return;
+   const s = getSelection(), keep = s.rangeCount && ed.contains(s.anchorNode) ? [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset] : null;
+   // words left between list items go back into the item before them
+   for (const n of loose) { let li = n.previousElementSibling; if (!li || li.tagName !== 'LI') { li = document.createElement('li'); n.before(li); } const sub = Array.from(li.children).find(c => /^(UL|OL)$/.test(c.tagName)); if (sub) sub.before(n); else li.append(n); }
+   ed.querySelectorAll(SPAN).forEach(el => {
+    el.style.removeProperty('letter-spacing');
+    if (el.style.fontSize && el.parentElement && getComputedStyle(el).fontSize === getComputedStyle(el.parentElement).fontSize) el.style.removeProperty('font-size');
+    if (!el.getAttribute('style')) { el.removeAttribute('style'); if (el.tagName === 'SPAN' && !el.attributes.length) el.replaceWith(...el.childNodes); }
+   });
+   for (let k = 0; k < 6 && ed.querySelector(NEST); k++) this.liftBlocks();
+   for (let k = 0, x; k < 500 && (x = ed.querySelector(LISTS)); k++) {
+    if (x.tagName === 'LI') { const up = x.parentElement; up.after(...Array.from(up.children).filter(c => c.tagName === 'LI')); continue; }
+    const prev = x.previousElementSibling;
+    if (/^(UL|OL)$/.test(x.tagName) && prev && prev.tagName === 'LI') { prev.append(x); continue; }
+    const li = document.createElement('li'); if (/^(UL|OL)$/.test(x.tagName)) li.style.listStyle = 'none';
+    x.replaceWith(li); li.append(x);
+   }
+   let p = null;
+   for (const n of Array.from(ed.childNodes)) {
+    if (n.nodeName === 'LI') { const ul = document.createElement('ul'); n.replaceWith(ul); ul.append(n); p = null; continue; }
+    if (!bare(n)) { if (n.nodeType === 1) p = null; continue; }
+    const fresh = !p; if (fresh) { p = document.createElement('p'); n.before(p); }
+    if (n.nodeName === 'BR') { if (fresh) p.append(n); else n.remove(); p = null; } else p.append(n);
+   }
+   if (keep) { try { s.setBaseAndExtent(...keep); } catch (_) { /* the caret's place is gone */ } }
+  }
   snapshot(initial) {
+   this.tidy();
+   if (!initial) { root.WCaptions.renumber(this); root.WCites.renumber(this); }
+   root.WHeadNum.renumber(this);
    const html = this.serial();
-   const last = this.undoStack[this.undoStack.length - 1];
-   if (last && last.html === html) return;
-   this.undoStack.push({ html, sel: this.saveSel() });
+   const last = this.undoStack[this.undoStack.length - 1], meta = JSON.stringify([this.footnotes, this.comments, this.page]);
+   if (last && last.html === html && last.meta === meta) return;
+   this.undoStack.push({ html, meta, sel: this.saveSel() });
    if (this.undoStack.length > 200) this.undoStack.shift();
    if (!initial) this.redoStack = [];
    this.syncUndo();
@@ -419,8 +464,11 @@
   }
   restore(s) {
    this.ed.innerHTML = s.html;
+   if (s.meta) { const [f, c, p] = JSON.parse(s.meta), moved = p && JSON.stringify(p) !== JSON.stringify(this.page); this.footnotes = f; this.comments = c; if (moved) { this.page = p; this.applyPage(); this.renderWatermark(); if (this.zoom === 'fit') this.applyZoom(); } this.renderFootnotes(); if (moved) this.drawPages(this.pageCount || 1); }
    this.loadSel(s.sel);
+   this.tidy();
    this.ctx.changed(); this.paginate(); this.renderOutline(); this.syncUndo(); this.syncToolbar();
+   s.html = this.serial(); // what the browser made of it, so the next undo does not see a new edit
   }
   saveSel() {
    const r = this.range(); if (!r) return null;
@@ -453,40 +501,45 @@
    const blocks = Array.from(this.ed.children);
    for (const b of blocks) if (b.dataset.pg) { b.style.marginTop = b.dataset.pgm || ''; delete b.dataset.pg; delete b.dataset.pgm; if (!b.getAttribute('style')) b.removeAttribute('style'); }
    if (this.paged) {
-    for (let pass = 0; pass < 3; pass++) {
-     const base = this.ed.getBoundingClientRect().top;
-     const z = this.zoomFactor();
-     let shift = 0, changedAny = false;
-     for (const b of blocks) {
-      const r = b.getBoundingClientRect();
-      const top = (r.top - base) / z + shift, height = r.height / z;
-      const pageIdx = Math.max(0, Math.floor(top / step));
-      const contentBottom = pageIdx * step + p.h - m.bottom;
-      const forced = b.matches('hr.page-break');
-      if ((top + height > contentBottom + 1 && height < p.h - m.top - m.bottom && top > pageIdx * step + m.top + 1) || (forced && top < contentBottom)) {
-       const nextTop = (pageIdx + 1) * step + m.top;
-       const push = forced ? nextTop - top - height : nextTop - top;
-       if (push > 0.5) {
-        const cur = parseFloat(getComputedStyle(b).marginTop) || 0;
-        b.dataset.pg = '1'; b.dataset.pgm = b.style.marginTop || '';
-        const el = forced ? b.nextElementSibling : b;
-        if (forced) { b.dataset.pg = '1'; b.style.marginBottom = ''; }
-        if (el && el !== b) { if (!el.dataset.pg) { el.dataset.pg = '1'; el.dataset.pgm = el.style.marginTop || ''; } el.style.marginTop = ((parseFloat(getComputedStyle(el).marginTop) || 0) + push) + 'px'; }
-        else b.style.marginTop = (cur + push) + 'px';
-        shift += push; changedAny = true;
-       }
-      }
-     }
-     if (!changedAny) break;
-     if (pass === 0) continue;
-    }
+    // measure everything once, then work the pushes out on paper: each push moves all later blocks by the same amount
+    const base = this.ed.getBoundingClientRect().top, z = this.zoomFactor();
+    const box = blocks.map(b => { const r = b.getBoundingClientRect(); return { top: (r.top - base) / z, h: r.height / z, mt: parseFloat(getComputedStyle(b).marginTop) || 0 }; });
+    let shift = 0, breakTo = 0;
+    const cols = this.page.cols > 1;
+    blocks.forEach((b, i) => {
+     const top = box[i].top + shift, height = box[i].h;
+     const pageIdx = Math.max(0, Math.floor(top / step)), start = pageIdx * step + m.top, bottom = pageIdx * step + p.h - m.bottom;
+     const forced = b.matches('hr.page-break');
+     let to = 0;
+     if (breakTo) { if (top < breakTo) to = breakTo; breakTo = 0; }
+     else if (cols || forced) to = 0;
+     else if (pageIdx && top < start - 1) to = start;
+     else if (top + height > bottom + 1 && height < p.h - m.top - m.bottom && top > start + 1) to = start + step;
+     if (forced) { breakTo = start + step; b.dataset.pg = '1'; b.dataset.pgm = b.style.marginTop || ''; }
+     if (!(to - top > 0.5)) return;
+     const gap = i ? Math.max(box[i].mt, box[i].top - box[i - 1].top - box[i - 1].h) : box[i].mt;
+     if (!b.dataset.pg) { b.dataset.pg = '1'; b.dataset.pgm = b.style.marginTop || ''; }
+     b.style.marginTop = gap + (to - top) + 'px';
+     shift += to - top;
+    });
    }
+   this.tocPages();
+   // the height kept from the last time would hide that the text got shorter; the view must not jump while it is measured
+   const view = this.ed.closest('.dc-canvas'), sy = view ? view.scrollTop : 0; this.ed.style.minHeight = '';
    const total = this.ed.scrollHeight;
    const pages = this.paged ? Math.max(1, Math.ceil((total - 1) / step)) : 1;
    this.pageCount = pages;
    const minH = this.paged ? pages * step - GAP : total;
-   this.ed.style.minHeight = minH + 'px';
+   this.ed.style.minHeight = minH + 'px'; if (view && view.scrollTop !== sy) view.scrollTop = sy;
    this.drawPages(pages);
+   if (this.placeImg) this.placeImg(); // the page may have moved under the picture's frame
+  }
+  pageStep() { return this.page.h + GAP; }
+  // page numbers in tables of contents: shown and saved, but not part of what undo compares
+  tocPages() {
+   const as = this.ed.querySelectorAll('nav.ws-toc a'); if (!as.length) return;
+   const base = this.ed.getBoundingClientRect().top, z = this.zoomFactor(), step = this.page.h + GAP, one = this.page.cols > 1;
+   for (const a of as) { const href = a.getAttribute('href') || '', t = this.paged && !one && href.length > 1 ? this.ed.querySelector('#' + CSS.escape(href.slice(1))) : null, n = t ? String(Math.max(0, Math.floor(((t.getBoundingClientRect().top || (t.parentElement || t).getBoundingClientRect().top) - base) / z / step + .001)) + 1) : ''; if ((a.dataset.p || '') !== n) { if (n) a.dataset.p = n; else delete a.dataset.p; } }
   }
   drawPages(n) {
    const p = this.page, layer = this.pagesLayer;
@@ -600,24 +653,31 @@
    dialog({ title: '특수 문자', body: grid, actions: [{ label: '닫기', value: true, default: true }] });
   }
   insertDate() { const d = new Date(); this.insertHtml(d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.'); }
+  async cropImage(img) {
+   const r = await root.WCrop.open(img.src); if (!r || !img.isConnected) return;
+   const w = img.offsetWidth * r.w, hh = img.offsetHeight * r.h;
+   img.src = r.src; img.setAttribute('width', Math.max(1, Math.round(w))); img.setAttribute('height', Math.max(1, Math.round(hh))); img.style.width = ''; img.style.height = '';
+   this.hideImageTools(); this.dirty(); this.snapshot();
+  }
+  // what the table of contents shows; every heading gets an id of its own (a copied heading brings its old one along)
+  tocHtml() {
+   const seen = new Set(), stamp = Date.now().toString(36);
+   return '<div class="toc-head"><span>목차</span><button type="button" class="toc-refresh">목차 업데이트</button></div>' + Array.from(this.ed.querySelectorAll('h1, h2, h3, h4')).filter(x => x.textContent.trim()).map((x, i) => {
+    if (!/^h-\w+$/.test(x.id) || seen.has(x.id)) x.id = 'h-' + stamp + i;
+    seen.add(x.id);
+    return '<a href="#' + x.id + '" style="margin-left:' + (+x.tagName[1] - 1) * 16 + 'pt">' + root.WXml.escHtml(x.textContent.trim()) + '</a>';
+   }).join('');
+  }
   insertToc() {
-   const hs = Array.from(this.ed.querySelectorAll('h1, h2, h3, h4'));
-   if (!hs.length) { snackbar('목차를 만들려면 제목 1~4 스타일을 쓴 단락이 필요합니다.'); return; }
-   hs.forEach((x, i) => { if (!x.id) x.id = 'h-' + Date.now().toString(36) + i; });
-   const inner = '<div class="toc-head"><span>목차</span><button type="button" class="toc-refresh">목차 업데이트</button></div>' +
-    hs.map(x => '<a href="#' + x.id + '" style="margin-left:' + (+x.tagName[1] - 1) * 16 + 'pt">' + root.WXml.escHtml(x.textContent.trim() || '(빈 제목)') + '</a>').join('');
-   const old = this.ed.querySelector('nav.ws-toc');
-   if (old) { old.innerHTML = inner; this.dirty(); snackbar('목차를 업데이트했습니다.'); return; }
-   this.insertHtml('<nav class="ws-toc" contenteditable="false">' + inner + '</nav><p><br></p>');
+   if (this.ed.querySelector('nav.ws-toc:not(.ws-lof)')) { this.updateToc(); return; }
+   const html = this.tocHtml();
+   if (!html.includes('<a ')) { snackbar('목차를 만들려면 제목 1~4 스타일을 쓴 단락이 필요합니다.'); return; }
+   this.insertHtml('<nav class="ws-toc" contenteditable="false">' + html + '</nav><p><br></p>');
   }
   updateToc() {
-   const old = this.ed.querySelector('nav.ws-toc');
+   const old = this.ed.querySelector('nav.ws-toc:not(.ws-lof)');
    if (!old) return this.insertToc();
-   const hs = Array.from(this.ed.querySelectorAll('h1, h2, h3, h4'));
-   hs.forEach((x, i) => { if (!x.id) x.id = 'h-' + Date.now().toString(36) + i; });
-   old.innerHTML = '<div class="toc-head"><span>목차</span><button type="button" class="toc-refresh">목차 업데이트</button></div>' +
-    hs.map(x => '<a href="#' + x.id + '" style="margin-left:' + (+x.tagName[1] - 1) * 16 + 'pt">' + root.WXml.escHtml(x.textContent.trim() || '(빈 제목)') + '</a>').join('');
-   this.dirty(); snackbar('목차를 업데이트했습니다.');
+   old.innerHTML = this.tocHtml(); this.dirty(); this.snapshot(); snackbar('목차를 업데이트했습니다.');
   }
   renderWatermark() {
    if (!this.wmLayer) return;
@@ -644,7 +704,7 @@
    if (!ok) return;
    const val = txt.value.trim();
    this.page.watermark = val ? { text: val, opacity: +op.value / 100, angle: ang.value, color: '#6B7280' } : null;
-   this.renderWatermark(); this.ctx.changed();
+   this.renderWatermark(); this.ctx.changed(); this.snapshot();
   }
   async equationDialog(existingEl) {
    const r = this.range() || this.savedRange;
@@ -731,41 +791,7 @@
    rows.forEach(r => tbody.append(r));
    this.dirty();
   }
-  async compareDialog() {
-   const picked = await this.ctx.host.call('openDialog', {}).catch(() => null);
-   const f = Array.isArray(picked) ? picked[0] : picked;
-   if (!f || !f.data) return;
-   let other;
-   try { other = await root.WFormats.open(f.name, root.WZip.b64decode(f.data)); }
-   catch (e) { return snackbar('비교할 문서를 열지 못했습니다: ' + (e && e.message || e)); }
-   if (!other || other.kind !== 'docs') return snackbar('문서(타이핑) 파일만 비교할 수 있습니다.');
-   const curLines = (this.ed.innerText || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-   const tmp = document.createElement('div'); tmp.innerHTML = other.html || '';
-   const othLines = (tmp.innerText || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-   // Simple LCS diff
-   const m = curLines.length, n = othLines.length;
-   const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
-   for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) dp[i][j] = curLines[i] === othLines[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-   const ops = []; let i = 0, j = 0;
-   while (i < m && j < n) {
-    if (curLines[i] === othLines[j]) { ops.push({ k: 'same', t: curLines[i] }); i++; j++; }
-    else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ k: 'del', t: curLines[i++] }); }
-    else { ops.push({ k: 'add', t: othLines[j++] }); }
-   }
-   while (i < m) ops.push({ k: 'del', t: curLines[i++] });
-   while (j < n) ops.push({ k: 'add', t: othLines[j++] });
-   const diffBox = h('div.dc-diff', null, ops.map(o => h('div.df-' + o.k, { text: (o.k === 'add' ? '+ ' : o.k === 'del' ? '- ' : '  ') + o.t })));
-   const act = await dialog({
-    title: '문서 비교: ' + f.name,
-    body: diffBox,
-    actions: [{ label: '닫기', value: 'close' }, { label: '변경 내용 추적으로 적용', value: 'apply', kind: 'filled', default: true }]
-   });
-   if (act === 'apply') {
-    const html = ops.map(o => o.k === 'add' ? '<p><ins class="ws-ins" data-author="비교">' + root.WXml.escHtml(o.t) + '</ins></p>' : o.k === 'del' ? '<p><del class="ws-del" data-author="비교">' + root.WXml.escHtml(o.t) + '</del></p>' : '<p>' + root.WXml.escHtml(o.t) + '</p>').join('');
-    this.ed.innerHTML = html || '<p><br></p>';
-    this.dirty(); this.openReviewPanel();
-   }
-  }
+  compareDialog() { return root.WDocCompare.open(this); }
   async headerFooter() {
    const p = this.page;
    const txt = v => String(v || '').replace(/<[^>]+>/g, '');
@@ -792,9 +818,9 @@
    p.header = wrap(head.value); p.footer = wrap(foot.value);
    p.diffFirst = diffSw.getAttribute('aria-checked') === 'true';
    p.headerFirst = wrap(head1.value); p.footerFirst = wrap(foot1.value);
-   this.drawPages(this.pageCount || 1); this.ctx.changed();
+   this.drawPages(this.pageCount || 1); this.ctx.changed(); this.snapshot();
   }
-  pageNumbers() { this.page.footer = '<p style="text-align:center">{page}</p>'; this.drawPages(this.pageCount || 1); this.ctx.changed(); snackbar('쪽 번호를 바닥글에 넣었습니다.'); }
+  pageNumbers() { this.page.footer = '<p style="text-align:center">{page}</p>'; this.drawPages(this.pageCount || 1); this.ctx.changed(); this.snapshot(); snackbar('쪽 번호를 바닥글에 넣었습니다.'); }
   async pageSetup() {
    const p = this.page;
    const cur = Object.keys(PAGE_SIZES).find(k => { const [w, hh] = PAGE_SIZES[k]; return (w === p.w && hh === p.h) || (w === p.h && hh === p.w); }) || 'A4';
@@ -815,7 +841,7 @@
    const px = v => Math.max(0, Math.round((+v || 0) / 25.4 * 96));
    Object.assign(p, { w, h: hh, cols: +colsSel.value || 1, margin: { top: px(mt.value), bottom: px(mb.value), left: px(ml.value), right: px(mr.value) } });
    this.paged = this._pgSwitch.getAttribute('aria-checked') === 'true';
-   this.applyPage(); this.paginate(); this.applyZoom(); this.ctx.changed();
+   this.applyPage(); this.paginate(); this.applyZoom(); this.ctx.changed(); this.snapshot();
   }
 
   // ---------- ruler, marks, char spacing, footnotes, comments, track changes ----------
@@ -866,7 +892,7 @@
       else this.page.margin.right = Math.max(12, Math.min(this.page.w / 2 - 24, Math.round(orig - dx)));
       this.applyPage(); this.drawPages(this.pageCount || 1);
      };
-     const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); this.paginate(); this.ctx.changed(); };
+     const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); this.paginate(); this.ctx.changed(); this.snapshot(); };
      hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up);
     });
     return hd;
@@ -902,19 +928,29 @@
   }
   async setColumns(n) {
    this.page.cols = Math.max(1, Math.min(3, n));
-   this.applyPage(); this.paginate(); this.ctx.changed();
+   this.applyPage(); this.paginate(); this.ctx.changed(); this.snapshot();
    snackbar(this.page.cols + '단으로 설정했습니다.');
   }
   async insertFootnote() {
    const r = this.range() || this.savedRange;
-   const id = String(this.footnotes.length + 1);
+   const id = String(1 + this.footnotes.reduce((n, f) => Math.max(n, +f.id || 0), 0));
    const ta = h('textarea', { rows: '3', placeholder: '각주 내용을 입력하세요' });
-   const ok = await dialog({ title: '각주 삽입 (' + id + ')', size: 'narrow', body: h('div.field', null, h('label', { text: '각주 내용' }), ta), actions: [{ label: '취소', value: false }, { label: '삽입', value: true, default: true }] });
+   const ok = await dialog({ title: '각주 삽입', size: 'narrow', body: h('div.field', null, h('label', { text: '각주 내용' }), ta), actions: [{ label: '취소', value: false }, { label: '삽입', value: true, default: true }] });
    if (!ok) return;
    this.footnotes.push({ id, html: '<p>' + root.WXml.escHtml(ta.value.trim() || '각주 내용') + '</p>' });
    this.restoreRange(r);
    this.insertHtml('<sup class="ws-fn" data-fn="' + id + '" contenteditable="false">' + id + '</sup>');
-   this.renderFootnotes();
+   this.numberFootnotes(); this.renderFootnotes(); this.snapshot();
+  }
+  // footnote numbers follow the order in the text
+  numberFootnotes() {
+   const order = [], marks = Array.from(this.ed.querySelectorAll('sup.ws-fn'));
+   for (const el of marks) { const f = this.footnotes.find(x => x.id === el.dataset.fn); if (f && !order.includes(f)) order.push(f); }
+   for (const f of this.footnotes) if (!order.includes(f)) order.push(f);
+   const to = new Map(order.map((f, i) => [f.id, String(i + 1)]));
+   for (const el of marks) { const n = to.get(el.dataset.fn); if (n && (el.dataset.fn !== n || el.textContent !== n)) { el.dataset.fn = n; el.textContent = n; } }
+   order.forEach((f, i) => { f.id = String(i + 1); });
+   this.footnotes = order;
   }
   renderFootnotes() {
    if (!this.fnBox) return;
@@ -930,7 +966,7 @@
     const del = iconButton('close', '각주 삭제', () => {
      this.footnotes.splice(idx, 1);
      this.ed.querySelectorAll('sup.ws-fn[data-fn="' + fn.id + '"]').forEach(el => el.remove());
-     this.renderFootnotes(); this.dirty();
+     this.numberFootnotes(); this.renderFootnotes(); this.dirty(); this.snapshot();
     }, 'sm');
     this.fnBox.append(h('div.fn-row', null, h('b.fn-num', { text: fn.id }), inp, del));
    });
@@ -979,8 +1015,8 @@
       h('div.rv-head', null, h('span.rv-kind.' + (isIns ? 'ins' : 'del'), { text: isIns ? '삽입' : '삭제' }), h('span.muted', { text: el.dataset.author || '사용자' })),
       h('div.rv-text', { text: el.textContent.slice(0, 80) }),
       h('div.rv-acts', null,
-       button('수락', { kind: 'tonal xs', onclick: () => { if (isIns) el.replaceWith(...el.childNodes); else el.remove(); this.dirty(); this.openReviewPanel(); } }),
-       button('거절', { kind: 'text xs danger', onclick: () => { if (isIns) el.remove(); else el.replaceWith(...el.childNodes); this.dirty(); this.openReviewPanel(); } })));
+       button('수락', { kind: 'tonal xs', onclick: () => { root.WDocCompare.settle(this.ed, el, true); this.dirty(); this.openReviewPanel(); } }),
+       button('거절', { kind: 'text xs danger', onclick: () => { root.WDocCompare.settle(this.ed, el, false); this.dirty(); this.openReviewPanel(); } })));
      wrap.append(card);
     });
    }
@@ -1000,8 +1036,7 @@
    root.WMotion.animate(panel, [{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], 'default-spatial');
   }
   acceptAllRevs(accept) {
-   this.ed.querySelectorAll('ins.ws-ins').forEach(el => { if (accept) el.replaceWith(...el.childNodes); else el.remove(); });
-   this.ed.querySelectorAll('del.ws-del').forEach(el => { if (accept) el.remove(); else el.replaceWith(...el.childNodes); });
+   this.ed.querySelectorAll('ins.ws-ins, del.ws-del').forEach(el => root.WDocCompare.settle(this.ed, el, accept));
    this.dirty();
   }
 
@@ -1146,6 +1181,9 @@
     { label: '아래 셀과 병합', icon: 'merge', disabled: !inT, run: () => this.tableOp('mergeDown') },
     { label: '셀 나누기…', icon: 'table', disabled: !inT, run: () => this.splitCell() },
     '-',
+    { label: '글을 표로 바꾸기…', icon: 'table', disabled: inT, run: () => root.WDocJoin.toTable(this) },
+    { label: '표를 글로 바꾸기…', icon: 'text_size', disabled: !inT, run: () => root.WDocJoin.toText(this) },
+    '-',
     { label: '블록 계산식', icon: 'sum', disabled: !inT, sub: () => [
      { label: '위 셀 합계', run: () => this.tableCalc('upSum') },
      { label: '위 셀 평균', run: () => this.tableCalc('upAvg') },
@@ -1154,6 +1192,7 @@
      { label: '왼쪽 셀 합계', run: () => this.tableCalc('leftSum') },
      { label: '왼쪽 셀 평균', run: () => this.tableCalc('leftAvg') }] },
     '-',
+    root.WDocSplit.items(this, !inT),
     { label: '표 자동 서식', icon: 'palette', disabled: !inT, sub: () => [['default', '기본'], ['navy', '네이비 헤더'], ['stripe', '줄무늬 회색'], ['green', '그린 비즈니스'], ['minimal', '미니멀 가로선']].map(([k, l]) => ({ label: l, run: () => this.tableStylePreset(k) })) },
     { label: '열 기준 오름차순 정렬', icon: 'sort', disabled: !inT, run: () => this.sortTable(false) },
     { label: '열 기준 내림차순 정렬', icon: 'sort', disabled: !inT, run: () => this.sortTable(true) },
@@ -1172,7 +1211,7 @@
   click(e) {
    const li = e.target.closest('ul.checklist > li');
    if (li && e.offsetX < 0) { li.setAttribute('data-checked', String(li.getAttribute('data-checked') !== 'true')); this.dirty(); return; }
-   if (e.target.classList && e.target.classList.contains('toc-refresh')) { e.preventDefault(); this.updateToc(); return; }
+   if (e.target.classList && e.target.classList.contains('toc-refresh')) { e.preventDefault(); const lof = e.target.closest('nav.ws-lof'); if (lof) root.WCaptions.refresh(this, lof); else this.updateToc(); return; }
    if (e.target.classList && e.target.classList.contains('ws-eq')) { e.preventDefault(); this.equationDialog(e.target); return; }
    const a = e.target.closest('a');
    if (a && (e.ctrlKey || e.metaKey || a.closest('nav.ws-toc'))) { e.preventDefault(); const href = a.getAttribute('href'); if (href && href.startsWith('#')) { const t = this.ed.querySelector(href); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } else if (href) this.ctx.host.call('openUrl', { url: href }).catch(() => {}); return; }
@@ -1185,7 +1224,7 @@
    const handle = h('span.dc-imghandle');
    box.append(handle);
    const place = () => { const r = img.getBoundingClientRect(), c = this.canvas.getBoundingClientRect(); Object.assign(box.style, { left: (r.left - c.left + this.canvas.scrollLeft) + 'px', top: (r.top - c.top + this.canvas.scrollTop) + 'px', width: r.width + 'px', height: r.height + 'px' }); };
-   place();
+   place(); this.placeImg = place;
    const setWrap = w => {
     img.classList.remove('img-wrap-left', 'img-wrap-right', 'img-wrap-block', 'img-wrap-behind');
     if (w === 'inline') img.removeAttribute('data-wrap');
@@ -1198,6 +1237,8 @@
     button('오른쪽 어울림', { kind: 'text xs', onclick: () => setWrap('right') }),
     button('자리 차지', { kind: 'text xs', onclick: () => setWrap('top-bottom') }),
     button('글 뒤로', { kind: 'text xs', onclick: () => setWrap('behind') }),
+    img.dataset.chart ? button('차트 고치기', { kind: 'text xs', onclick: () => root.WChartBox.docs(this, img) }) : img.dataset.qr ? button('QR 내용', { kind: 'text xs', onclick: () => root.WQrCode.docs(this, img) }) : button('자르기', { kind: 'text xs', onclick: () => this.cropImage(img) }),
+    button('캡션', { kind: 'text xs', onclick: () => root.WCaptions.insert(this) }),
     button('원래 크기', { kind: 'text xs', onclick: () => { img.removeAttribute('width'); img.removeAttribute('height'); img.style.width = ''; img.style.height = ''; this.dirty(); place(); } }),
     iconButton('delete', '이미지 삭제', () => { img.remove(); this.hideImageTools(); this.dirty(); }, 'sm'));
    box.append(bar);
@@ -1212,7 +1253,7 @@
     handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up);
    });
   }
-  hideImageTools() { if (this.imgBox) { this.imgBox.remove(); this.imgBox = null; this.activeImg = null; } }
+  hideImageTools() { if (this.imgBox) { this.imgBox.remove(); this.imgBox = null; this.activeImg = null; this.placeImg = null; } }
 
   // ---------- clipboard ----------
   paste(e) {
@@ -1283,7 +1324,7 @@
    caseSw.addEventListener('click', () => { caseSw.setAttribute('aria-checked', String(caseSw.getAttribute('aria-checked') !== 'true')); cur = -1; run(); });
    wordSw.addEventListener('click', () => { wordSw.setAttribute('aria-checked', String(wordSw.getAttribute('aria-checked') !== 'true')); cur = -1; run(); });
    const replaceOne = () => { if (cur < 0) { go(1); return; } const r = hits[cur]; if (!r) return; const s = getSelection(); s.removeAllRanges(); s.addRange(r); this.ed.focus({ preventScroll: true }); document.execCommand('insertText', false, rep.value); this.dirty(); run(); if (hits.length) { cur = Math.min(cur, hits.length - 1) - 1; go(1); } };
-   const replaceAll = () => { const n = hits.length; if (!n) return; for (let i = hits.length - 1; i >= 0; i--) { const r = hits[i]; r.deleteContents(); r.insertNode(document.createTextNode(rep.value)); } this.ed.normalize(); this.dirty(); this.snapshot(); run(); snackbar(n + '개를 바꿨습니다.'); };
+   const replaceAll = () => { const n = hits.length; if (!n) return; for (let i = hits.length - 1; i >= 0; i--) root.WSearch.replaceRange(hits[i], rep.value); this.ed.normalize(); this.dirty(); this.snapshot(); run(); snackbar(n + '개를 바꿨습니다.'); };
    const close = () => { panel.hidden = true; if (root.CSS && CSS.highlights) CSS.highlights.delete('ws-find'); this.ed.focus(); };
    panel.append(h('header', null, h('h3', { text: '찾기 및 바꾸기' }), iconButton('close', '닫기', close)),
     h('div.scroll', null, h('div.stack', { style: { display: 'grid', gap: '12px' } },
@@ -1297,25 +1338,7 @@
    if (sel && sel.length < 80) q.value = sel;
    setTimeout(() => { q.focus(); q.select(); run(); }, 30);
   }
-  search(needle, matchCase, wholeWord) {
-   const out = [];
-   if (!needle) return out;
-   const w = document.createTreeWalker(this.ed, NodeFilter.SHOW_TEXT);
-   const n2 = matchCase ? needle : needle.toLowerCase();
-   const isWord = ch => !ch || !/[\wㄱ-힝]/.test(ch);
-   let n;
-   while ((n = w.nextNode())) {
-    const t = matchCase ? n.nodeValue : n.nodeValue.toLowerCase();
-    let i = t.indexOf(n2);
-    while (i >= 0) {
-     if (!wholeWord || (isWord(t[i - 1]) && isWord(t[i + needle.length]))) {
-      const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + needle.length); out.push(r);
-     }
-     i = t.indexOf(n2, i + needle.length);
-    }
-   }
-   return out;
-  }
+  search(needle, matchCase, wholeWord) { return root.WSearch.find(this.ed, needle, { matchCase, wholeWord }); }
 
   // ---------- outline ----------
   toggleOutline(force) {
@@ -1329,20 +1352,21 @@
    const list = h('div.dc-ol');
    if (!hs.length) list.append(h('p.t-body-m.muted', { text: '제목 스타일을 쓴 단락이 여기에 표시됩니다.', style: { margin: '4px 8px' } }));
    hs.forEach(x => { const lvl = x.matches('p.title') ? 0 : +x.tagName[1] - 1; const b = h('button.mi.sl', { type: 'button', text: x.textContent.trim() || '(빈 제목)', style: { paddingLeft: 12 + lvl * 14 + 'px' } }); b.addEventListener('click', () => x.scrollIntoView({ behavior: 'smooth', block: 'start' })); list.append(b); });
-   const bms = Array.from(this.ed.querySelectorAll('a.ws-bm'));
+   const bms = Array.from(this.ed.querySelectorAll('a.ws-bm:not([data-bm^="cap_"]):not([data-bm^="ref_"])'));
    if (bms.length) {
     list.append(h('div.t-label-m.muted', { text: '책갈피', style: { margin: '12px 8px 4px' } }));
     bms.forEach(bm => { const b = h('button.mi.sl', { type: 'button', text: '🔖 ' + (bm.dataset.bm || bm.id) }); b.addEventListener('click', () => bm.scrollIntoView({ behavior: 'smooth', block: 'center' })); list.append(b); });
    }
    this.outline.innerHTML = '';
-   this.outline.append(h('header', null, h('h3', { text: '문서 개요' }), iconButton('close', '닫기', () => this.toggleOutline(false))), h('div.scroll.menu-like', null, list));
+   this.outline.append(h('header', null, h('h3', { text: '문서 개요' }), iconButton('move_down', '제목 순서 바꾸기', () => root.WReorder.open(this)), iconButton('close', '닫기', () => this.toggleOutline(false))), h('div.scroll.menu-like', null, list));
   }
 
   // ---------- word count ----------
   wordCount() {
-   const st = this.counts();
+   const st = this.counts(), rg = this.range() || this.savedRange, part = rg && !rg.collapsed && this.ed.contains(rg.commonAncestorContainer) ? rg.toString() : '', bare = part.replace(/\s/g, '').length;
    const body = h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto', gap: '10px 24px', color: 'var(--on-surface)' } },
     [['쪽', st.pages], ['단어', st.words], ['글자 (공백 포함)', st.chars], ['글자 (공백 제외)', st.charsNoSpace], ['원고지 (200자)', Math.ceil(st.charsNoSpace / 200)]].map(([k, v]) => [h('span', { text: k }), h('b.tabular', { text: v.toLocaleString() })]));
+   if (bare) body.append(h('span', { text: '고른 부분' }), h('b.tabular', { text: part.replace(/\n/g, '').length.toLocaleString() + '자 (공백 제외 ' + bare.toLocaleString() + '자)' }));
    dialog({ title: '글자 수', body, size: 'narrow', actions: [{ label: '닫기', value: true, default: true }] });
   }
   counts() {
@@ -1366,7 +1390,9 @@
      { label: '모두 선택', key: 'Ctrl+A', run: () => { this.ed.focus(); document.execCommand('selectAll'); } },
      '-',
      { label: '찾기', icon: 'search', key: 'Ctrl+F', run: () => this.openFind(false) },
-     { label: '찾기 및 바꾸기', icon: 'find_replace', key: 'Ctrl+H', run: () => this.openFind(true) }] },
+     { label: '찾기 및 바꾸기', icon: 'find_replace', key: 'Ctrl+H', run: () => this.openFind(true) },
+     { label: '표기 통일…', icon: 'find_replace', run: () => root.WUnify.open(this) },
+     { label: '여러 낱말 한꺼번에 바꾸기…', icon: 'find_replace', run: () => root.WSwapWords.open(this) }] },
     { label: '보기', items: () => [
      { label: '문서 개요', icon: 'outline', on: !this.outline.hidden, run: () => this.toggleOutline() },
      { label: '눈금자', icon: 'ruler', check: this.showRuler, run: () => this.toggleRuler() },
@@ -1379,9 +1405,12 @@
      { label: '전체 화면', icon: 'fullscreen', run: () => this.ctx.host.call('fullscreen', {}).catch(() => document.documentElement.requestFullscreen && document.documentElement.requestFullscreen()) }] },
     { label: '삽입', items: () => [
      { label: '이미지', icon: 'image', run: () => this.insertImage() },
+     { label: '차트…', icon: 'chart', run: () => root.WChartBox.docs(this) },
      { label: '표', icon: 'table', sub: () => [2, 3, 4, 5].map(n => ({ label: n + ' × ' + n + ' 표', run: () => this.insertTable(n, n) })).concat(['-', { label: '크기 직접 고르기…', run: () => this.tablePicker(this.tbEls.table) }]) },
      { label: '링크', icon: 'link', run: () => this.insertLink() },
      { label: '수식…', icon: 'functions', run: () => this.equationDialog() },
+     { label: 'QR 코드…', icon: 'grid_view', run: () => root.WQrCode.docs(this) },
+     { label: '서명 · 도장…', icon: 'stamp', run: () => root.WSeal.docs(this) },
      { label: '책갈피…', icon: 'bookmark', run: () => this.insertBookmark() },
      '-',
      { label: '각주', icon: 'footnote', key: 'Ctrl+Alt+F', run: () => this.insertFootnote() },
@@ -1394,38 +1423,65 @@
      '-',
      { label: '머리글과 바닥글…', icon: 'header', run: () => this.headerFooter() },
      { label: '쪽 번호', icon: 'list_number', run: () => this.pageNumbers() },
-     { label: '목차', icon: 'toc', run: () => this.insertToc() }] },
+     { label: '목차', icon: 'toc', run: () => this.insertToc() },
+     { label: '찾아보기 (색인)…', icon: 'search', run: () => root.WDocIndex.open(this) },
+     { label: '인용 · 참고문헌', icon: 'bookmark', sub: () => root.WCites.menu(this) },
+     { label: '캡션', icon: 'text_box', sub: () => root.WCaptions.menu(this) }, '-',
+     { label: '상용구…', icon: 'text_box', key: 'F3', run: () => root.WAutotext.open(this) },
+     { label: '메일 머지…', icon: 'group', run: () => root.WMailMerge.open(this) },
+     { label: '문서 합치기…', icon: 'layers_list', run: () => root.WDocJoin.open(this) },
+     { label: '문서 나누기…', icon: 'page_break', run: () => root.WDocSplit.open(this) }] },
     { label: '서식', items: () => [
      { label: '텍스트', icon: 'bold', sub: () => [
       { label: '굵게', key: 'Ctrl+B', run: () => this.exec('bold') }, { label: '기울임꼴', key: 'Ctrl+I', run: () => this.exec('italic') }, { label: '밑줄', key: 'Ctrl+U', run: () => this.exec('underline') },
       { label: '취소선', key: 'Alt+Shift+5', run: () => this.exec('strikeThrough') }, { label: '위 첨자', key: 'Ctrl+.', run: () => this.exec('superscript') }, { label: '아래 첨자', key: 'Ctrl+,', run: () => this.exec('subscript') }] },
+     { label: '로마자로 쓰기…', icon: 'translate', run: () => root.WRoman.open(this) },
+     { label: '금액을 글자로 쓰기…', icon: 'currency', run: () => root.WHanum.open(this) },
      { label: '글자 변환', icon: 'translate', sub: () => [['upper', '대문자로'], ['lower', '소문자로'], ['title', '첫 글자 대문자'], ['half', '반각으로'], ['full', '전각으로']].map(([m, l]) => ({ label: l, run: () => this.transformText(m) })) },
      { label: '글자 간격 · 장평…', icon: 'text_size', key: root.WStore.settings.keymap === 'hancom' ? 'Alt+L' : '', run: () => this.charSpacingDialog() },
      { label: '단락 스타일', icon: 'text_size', sub: () => STYLES.map(s => ({ label: s.label, check: this.curStyle === s.label, run: () => this.setBlock(s) })) },
+     { label: '문서 모양…', icon: 'palette', run: () => root.WDocLook.open(this) },
+     { label: '제목 번호', icon: 'list_number', sub: () => root.WHeadNum.menu(this) },
+     { label: '제목 순서 바꾸기…', icon: 'move_down', run: () => root.WReorder.open(this) },
      { label: '정렬', icon: 'align_left', sub: () => [['justifyLeft', '왼쪽'], ['justifyCenter', '가운데'], ['justifyRight', '오른쪽'], ['justifyFull', '양쪽']].map(([c, l]) => ({ label: l, check: this.curAlign === c, run: () => this.exec(c) })) },
      { label: '줄 및 단락 간격', icon: 'line_spacing', run: () => this.spacingMenu(this.tbEls.spacing) },
      { label: '다단', icon: 'columns', sub: () => [1, 2, 3].map(n => ({ label: n + '단', check: (this.page.cols || 1) === n, run: () => this.setColumns(n) })) },
-     { label: '목록', icon: 'list_bullet', sub: () => [{ label: '글머리 기호', run: () => this.list(false) }, { label: '번호 매기기', run: () => this.list(true) }, { label: '체크리스트', run: () => this.toggleChecklist() }] },
+     { label: '목록', icon: 'list_bullet', sub: () => [{ label: '글머리 기호', key: 'Ctrl+Shift+6', run: () => this.list(false) }, { label: '번호 매기기', key: 'Ctrl+Shift+7', run: () => this.list(true) }, { label: '체크리스트', key: 'Ctrl+Shift+9', run: () => this.toggleChecklist() }] },
      { label: '표', icon: 'table', sub: () => this.tableItems() },
      '-',
      { label: '워터마크…', icon: 'watermark', run: () => this.watermarkDialog() },
+     { label: '쪽 수 맞추기…', icon: 'minimize', run: () => root.WFitPages.open(this) },
      { label: '페이지 설정…', icon: 'page_setup', run: () => this.pageSetup() },
      { label: '서식 지우기', icon: 'format_clear', key: 'Ctrl+\\', run: () => this.clearFormat() }] },
     { label: '도구', items: () => [
+     { label: '할 일 모으기…', icon: 'checklist', run: () => root.WTodos.open(this) },
+     { label: '사진 용량 줄이기…', icon: 'image', run: () => root.WSlimPics.open(this) },
+     { label: '빈칸 채우기…', icon: 'text_box', run: () => root.WFillIn.open(this) },
+     { label: '번역 대조표…', icon: 'translate', run: () => root.WBitext.open(this) },
+     { label: '조항 번호 맞추기…', icon: 'list_number', run: () => root.WClauses.open(this) },
+     { label: '시험지 유형 만들기…', icon: 'checklist', run: () => root.WExam.open(this) },
+     { label: '맞춤법 · 띄어쓰기 검사', icon: 'spell', key: 'F7', run: () => root.WProofPanel.open(this) },
+     { label: '글 분석', icon: 'chart', run: () => root.WDocStyle.open(this) },
+     { label: '개인정보 가리기…', icon: 'lock', run: () => root.WPrivacy.open(this, 'docs') },
+     root.WReadAloud.available() ? { label: '소리 내어 읽기', icon: 'play', key: 'Ctrl+Alt+Space', run: () => root.WReadAloud.open(this) } : null,
+     { label: '프레젠테이션으로 만들기…', icon: 'slides', run: () => root.WToSlides.open(this) },
+     '-',
      { label: '변경 내용 추적', icon: 'track_changes', check: this.trackChanges, run: () => this.toggleTrackChanges() },
      { label: '검토 · 메모 패널', icon: 'comment', run: () => this.openReviewPanel() },
      { label: '다른 문서와 비교…', icon: 'compare', run: () => this.compareDialog() },
      '-',
      { label: '글자 수', icon: 'word_count', key: 'Ctrl+Shift+C', run: () => this.wordCount() },
-     { label: '맞춤법 검사 표시', icon: 'spell', check: this.ed.spellcheck, run: () => { this.ed.spellcheck = !this.ed.spellcheck; root.WStore.setSetting('spell', this.ed.spellcheck); const html = this.ed.innerHTML; this.ed.innerHTML = html; } }] }
+     { label: '브라우저 맞춤법 표시', icon: 'spell', check: this.ed.spellcheck, run: () => { this.ed.spellcheck = !this.ed.spellcheck; root.WStore.setSetting('spell', this.ed.spellcheck); const html = this.ed.innerHTML; this.ed.innerHTML = html; } }] }
    ];
   }
 
   // ---------- output ----------
-  stripped() {
+  stripped(pages) {
    const c = this.ed.cloneNode(true);
+   if (!pages) c.querySelectorAll('nav a[data-p]').forEach(a => a.removeAttribute('data-p'));
    c.querySelectorAll('[data-pg]').forEach(el => { el.style.marginTop = el.dataset.pgm || ''; el.removeAttribute('data-pg'); el.removeAttribute('data-pgm'); if (!el.getAttribute('style')) el.removeAttribute('style'); });
    c.querySelectorAll('.dc-imgbox').forEach(x => x.remove());
+   c.querySelectorAll('[style]').forEach(el => { const t = el.style.cssText; if (t && t !== el.getAttribute('style')) el.setAttribute('style', t); }); // one spelling for the same style
    return c;
   }
   getModel() {
@@ -1436,7 +1492,7 @@
    if (p.diffFirst) page.diffFirst = true;
    if (p.cols > 1) page.cols = p.cols;
    if (p.watermark && p.watermark.text) page.watermark = Object.assign({}, p.watermark);
-   const model = { kind: 'docs', html: this.stripped().innerHTML, page, source: this.source };
+   const model = { kind: 'docs', html: this.stripped(true).innerHTML, page, source: this.source };
    if (this.footnotes.length) model.footnotes = this.footnotes.map(f => Object.assign({}, f));
    if (this.comments.length) model.comments = this.comments.map(c => Object.assign({}, c));
    return model;
@@ -1448,14 +1504,14 @@
    const colCss = p.cols > 1 ? 'column-count:' + p.cols + ';column-gap:28px;' : '';
    const fnHtml = this.footnotes.length ? '<div class="dc-print-fn"><hr>' + this.footnotes.map(f => '<p><sup>' + root.WXml.escHtml(f.id) + '</sup> ' + String(f.html || '').replace(/<\/?p[^>]*>/g, '') + '</p>').join('') + '</div>' : '';
    const wmHtml = p.watermark && p.watermark.text ? '<div class="dc-watermark' + (p.watermark.angle === 'horiz' ? ' horiz' : '') + '" style="position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:0;"><span style="font:700 68pt Malgun Gothic,sans-serif;color:#6b7280;opacity:' + (p.watermark.opacity != null ? p.watermark.opacity : 0.14) + ';">' + root.WXml.escHtml(p.watermark.text) + '</span></div>' : '';
-   const body = h('div.dc-edit.dc-printbody', { html: wmHtml + this.stripped().innerHTML + fnHtml, style: { padding: '0 ' + m.right + 'px 0 ' + m.left + 'px;' + colCss } });
+   const body = h('div.dc-edit.dc-printbody', { html: wmHtml + this.stripped(true).innerHTML + fnHtml, style: { padding: '0 ' + m.right + 'px 0 ' + m.left + 'px;' + colCss } });
    const css = h('style', { text: '@page { size: ' + p.w + 'px ' + p.h + 'px; margin: ' + m.top + 'px 0 ' + m.bottom + 'px 0; } .dc-printbody hr.page-break { break-after: page; border: 0; margin: 0; } .dc-printbody .ws-ins { text-decoration: none; background: transparent; } .dc-printbody .ws-del { display: none; }' });
    wrap.append(css, body);
    return wrap;
   }
   commit() {}
-  back() { if (this.focusMode) { this.toggleFocusMode(); return true; } if (!this.rightPanel.hidden) { this.rightPanel.hidden = true; return true; } return false; }
-  destroy() { document.documentElement.classList.remove('focus-mode'); document.removeEventListener('selectionchange', this.onSel); if (this.ro) this.ro.disconnect(); if (root.CSS && CSS.highlights) CSS.highlights.delete('ws-find'); }
+  back() { if (this.focusMode) { this.toggleFocusMode(); return true; } if (!this.rightPanel.hidden) { this.rightPanel.hidden = true; root.WProofPanel.clear(); return true; } return false; }
+  destroy() { document.documentElement.classList.remove('focus-mode'); document.removeEventListener('selectionchange', this.onSel); if (this.ro) this.ro.disconnect(); if (root.CSS && CSS.highlights) { CSS.highlights.delete('ws-find'); CSS.highlights.delete('ws-field'); } root.WProofPanel.clear(); root.WReadAloud.stop(); }
  }
  function rgbHex(c) { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ''); return m ? [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('').toUpperCase() : ''; }
  root.WDocsEditor = DocsEditor;

@@ -37,7 +37,7 @@ Documents, spreadsheets, presentations, PDFs, pictures, audio and video in one a
 | Documents | DOCX, ODT, HWPX, HWP, DOC, RTF, Markdown, HTML, plain text | DOCX, ODT, HWPX, RTF, Markdown, HTML, plain text |
 | Spreadsheets | XLSX, ODS, XLS, CSV, TSV | XLSX, ODS, CSV, TSV |
 | Presentations | PPTX, ODP | PPTX, ODP |
-| PDF | view, search (Windows), print | — |
+| PDF | view, search, select text, locked PDFs, print | PDF (markup, page changes, forms, password), conversion to DOCX and other documents, PNG and JPEG |
 | Pictures | PNG, JPEG, WebP, GIF, BMP, SVG, AVIF | rotate, flip, crop, pen and highlighter, saved over the original or as a copy |
 | Audio and video | whatever the system WebView can play (MP4, WebM, MP3, M4A, WAV, FLAC, OGG…) | — |
 
@@ -45,16 +45,17 @@ Files that can't be saved in their own format (HWP, DOC, XLS) are saved as a new
 
 ## Editing
 
-- **Documents**: styles, fonts, lists and checklists, tables (merge, insert rows and columns), pictures, links, page setup, headers and footers, page breaks, find and replace, word count, outline, print and PDF export. Typing `* `, `1. ` or `[] ` at the start of a line starts a list.
-- **Spreadsheets**: formulas (SUM, AVERAGE, IF, VLOOKUP and more), fill handle, sort, filter, merge, freeze, number formats, several sheets, references between sheets that follow inserted rows and columns.
-- **Presentations**: layouts, text boxes, shapes, pictures, speaker notes, slide reordering, full-screen slideshow.
-- Undo and redo everywhere, autosave to the file you opened (when the app is allowed to write to it), and a local draft so changes survive if the app is closed.
+- **Documents**: styles, fonts, lists and checklists, tables (merge, insert rows and columns), pictures, links, page setup, headers and footers, page breaks, find and replace, word count, outline, print and PDF export. Also tracked changes, document comparison, rule-based Korean spelling check, mail merge, contents, captions, footnotes, references, index, clause renumbering and side-by-side translation tables. Typing `* `, `1. ` or `[] ` at the start of a line starts a list.
+- **Spreadsheets**: about 260 functions (including array formulas, LET and LAMBDA), charts, conditional formatting, subtotals, row and column grouping, comparing, merging and splitting sheets, survey tallies, data analysis, fill handle, sort, filter, merge, freeze, number formats, several sheets, references between sheets that follow inserted rows and columns.
+- **Presentations**: layouts, text boxes, shapes, pictures, tables, charts, diagrams, animations, sections, speaker notes, slide checks, rehearsal, and a full-screen slideshow with drawing, zoom and a timer.
+- **PDF**: highlighter, pen, eraser, notes and signatures, moving, rotating and removing pages, merge and split, form filling, page numbers, margin cropping, several pages per sheet, passwords, PDF comparison, and copying tables to a spreadsheet.
+- Undo and redo everywhere, autosave to the file you opened (when the app is allowed to write to it), and a local draft so changes survive if the app is closed, and a version history per document.
 
 ## Viewer
 
 The separate Viewer app has been merged into Workspace. PDFs, pictures, audio and video open here. Audio and video are streamed from the file instead of being loaded into memory.
 
-Not carried over from Viewer: text recognition (OCR), PDF page editing and PDF markup, screen capture, PSD/TIFF/HEIC decoding beyond what Android itself supports.
+Not carried over from Viewer: text recognition (OCR), screen capture, PSD/TIFF/HEIC decoding beyond what Android itself supports.
 
 ## Install
 
@@ -73,7 +74,7 @@ Documents never leave the device. The editor page can't load anything from the n
 ## Not verified
 
 - Physical phones, tablets and foldables (checked on the emulator only).
-- HWPX files saved here, opened in Hancom Office.
+- Files saved here, opened in the real Microsoft Office, Hancom Office, LibreOffice or Adobe Reader.
 - PDF export dialog and printing on Windows.
 - `.ppt` (old PowerPoint) files are not supported.
 

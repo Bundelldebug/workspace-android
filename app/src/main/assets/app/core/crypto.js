@@ -237,14 +237,16 @@
   0x28db77f5,0x23047d84,0x32caab7b,0x40c72493,0x3c9ebe0a,0x15c9bebc,0x431d67c4,0x9c100d4c,
   0x4cc5d4be,0xcb3e42b6,0x597f299c,0xfc657e2a,0x5fcb6fab,0x3ad6faec,0x6c44198c,0x4a475817
  ];
- function sha512(msg) {
+ const IV384 = [0xcbbb9d5d,0xc1059ed8,0x629a292a,0x367cd507,0x9159015a,0x3070dd17,0x152fecd8,0xf70e5939,0x67332667,0xffc00b31,0x8eb44a87,0x68581511,0xdb0c2e0d,0x64f98fa7,0x47b5481d,0xbefa4fa4];
+ const sha384 = msg => sha512(msg, IV384).slice(0, 48);
+ function sha512(msg, iv) {
   const len = msg.length, bitLen = len * 8;
   const plen = Math.ceil((len + 17) / 128) * 128;
   const buf = new Uint8Array(plen); buf.set(msg); buf[len] = 0x80;
   const dv = new DataView(buf.buffer);
   dv.setUint32(plen - 8, Math.floor(bitLen / 0x100000000), false);
   dv.setUint32(plen - 4, bitLen >>> 0, false);
-  const H = new Uint32Array([
+  const H = new Uint32Array(iv || [
    0x6a09e667,0xf3bcc908,0xbb67ae85,0x84caa73b,0x3c6ef372,0xfe94f82b,0xa54ff53a,0x5f1d36f1,
    0x510e527f,0xade682d1,0x9b05688c,0x2b3e6c1f,0x1f83d9ab,0xfb41bd6b,0x5be0cd19,0x137e2179
   ]);
@@ -439,5 +441,5 @@
   ]);
  }
 
- root.WCrypto = { isEncryptedOoxml, decryptOoxml, encryptOoxml, sha256, sha512, aes: AES };
+ root.WCrypto = { isEncryptedOoxml, decryptOoxml, encryptOoxml, sha256, sha384, sha512, aes: AES };
 })(typeof window !== 'undefined' ? window : globalThis);

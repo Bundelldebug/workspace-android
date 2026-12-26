@@ -16,10 +16,14 @@ $AssetApp = Join-Path $ProjectRoot "app\src\main\assets\app"
 if (Test-Path -LiteralPath (Join-Path $SharedApp "index.html")) {
     if (Test-Path -LiteralPath $AssetApp) { Remove-Item -LiteralPath $AssetApp -Recurse -Force }
     Copy-Item -Recurse -Force $SharedApp $AssetApp
+    Copy-Item -Force (Join-Path (Split-Path $SharedApp -Parent) "version.txt") (Join-Path $ProjectRoot "version.txt")
     Write-Host "[0/5] shared web app copied from OneUI_Workspace_Native"
 }
 Copy-Item -Recurse -Force (Join-Path $ProjectRoot "app") (Join-Path $StageRoot "app")
 $AppDir = Join-Path $StageRoot "app\src\main"
+$Ver = @(Get-Content -LiteralPath (Join-Path $ProjectRoot "version.txt"))
+$MainJava = Join-Path $AppDir "java\com\oneuibook\workspace\MainActivity.java"
+[IO.File]::WriteAllText($MainJava, [IO.File]::ReadAllText($MainJava).Replace('@VERSION@', $Ver[0].Trim()), (New-Object Text.UTF8Encoding($false)))
 $BuildDir = Join-Path $StageRoot "build"
 
 $ToolchainBase = $env:PLAY_TOOLCHAIN
@@ -48,7 +52,7 @@ $ResZip = Join-Path $BuildDir "compiled_res\res.zip"
 & $Aapt2 compile --dir "$AppDir\res" -o $ResZip
 if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed" }
 $UnsignedApk = Join-Path $BuildDir "unsigned.apk"
-& $Aapt2 link -I $AndroidJar --manifest "$AppDir\AndroidManifest.xml" --java "$BuildDir\gen" -o $UnsignedApk $ResZip
+& $Aapt2 link -I $AndroidJar --replace-version --version-name $Ver[0].Trim() --version-code $Ver[2].Trim() --manifest "$AppDir\AndroidManifest.xml" --java "$BuildDir\gen" -o $UnsignedApk $ResZip
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
 
 Write-Host "[2/5] javac"

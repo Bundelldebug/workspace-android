@@ -76,7 +76,7 @@
   // watermark metadata (optional, lossless round-trip)
   const wmM = /<!--ws-wm:([^>]+)-->/.exec(docXml);
   if (wmM) { try { page.watermark = JSON.parse(decodeURIComponent(wmM[1])); } catch (_) {} }
-  const model = { kind: 'docs', html: F().blocksToHtml(blocks), page };
+  const model = { kind: 'docs', html: F().blocksToHtml(F().checklists(blocks)), page };
   if (ctx.footnotes.length) model.footnotes = ctx.footnotes;
   if (ctx.comments.length) model.comments = ctx.comments;
   return model;
@@ -126,7 +126,7 @@
 
  async function readNumbering(zip, base) {
   const xml = await zip.text(base + '/numbering.xml');
-  const abs = {}, nums = {};
+  const abs = {}, nums = {}, starts = {};
   if (!xml) return { abs, nums };
   const doc = X().parse(xml);
   for (const a of X().kids(doc.documentElement, 'abstractNum')) {
@@ -134,13 +134,17 @@
    for (const l of X().kids(a, 'lvl')) levels[X().attr(l, 'ilvl')] = { fmt: X().attr(X().kid(l, 'numFmt'), 'val') || 'decimal', start: +X().attr(X().kid(l, 'start'), 'val') || 1, text: X().attr(X().kid(l, 'lvlText'), 'val') };
    abs[X().attr(a, 'abstractNumId')] = levels;
   }
-  for (const n of X().kids(doc.documentElement, 'num')) nums[X().attr(n, 'numId')] = X().attr(X().kid(n, 'abstractNumId'), 'val');
-  return { abs, nums };
+  for (const n of X().kids(doc.documentElement, 'num')) {
+   nums[X().attr(n, 'numId')] = X().attr(X().kid(n, 'abstractNumId'), 'val');
+   for (const o of X().kids(n, 'lvlOverride')) { const s = X().kid(o, 'startOverride'); if (s) starts[X().attr(n, 'numId') + ':' + X().attr(o, 'ilvl')] = +X().attr(s, 'val') || 1; }
+  }
+  return { abs, nums, starts };
  }
 
  async function bodyBlocks(el, out, ctx) {
   for (const c of X().kids(el)) {
    const n = X().ln(c);
+   if (n === 'p' && X().attr(c, 'rsidR') === '00B0C0D1' && !X().kids(c).length) continue; // our own gap between two tables
    if (n === 'p') await para(c, out, ctx);
    else if (n === 'tbl') out.push(await table(c, ctx));
    else if (n === 'sdt') { const content = X().kid(c, 'sdtContent'); if (content) await bodyBlocks(content, out, ctx); }
@@ -223,7 +227,7 @@
    const lvl = absId != null && ctx.numbering.abs[absId] ? ctx.numbering.abs[absId][ilvl] : null;
    if (numId && numId !== '0') {
     const ordered = lvl ? !/bullet|none/.test(lvl.fmt) : false;
-    block.list = { ordered, level: ilvl, id: 'n' + numId + '-' + ilvl, start: lvl ? lvl.start : 1 };
+    block.list = { ordered, level: ilvl, id: 'n' + numId + '-' + ilvl, start: (ctx.numbering.starts || {})[numId + ':' + ilvl] || (lvl ? lvl.start : 1) };
     if (lvl && lvl.fmt === 'bullet' && /[☐□❑]/.test(lvl.text || '')) block.list.check = true;
     delete ps.indent; delete ps.first;
    }
@@ -232,13 +236,16 @@
   if (ps.heading || ps.title || ps.subtitle) { delete baseRun.size; delete baseRun.b; delete baseRun.color; delete baseRun.font; }
   else { if (baseRun.size === 11 || baseRun.size === ctx.styles.defaults.size) delete baseRun.size; }
   delete baseRun.hidden;
+  if (ps.quote && baseRun.color === '444746') delete baseRun.color; // our own quote style
   const breaks = [];
   await runs(p, block, baseRun, ctx, null, breaks);
+  const edge = X().kid(ppr, 'pBdr'); // an empty paragraph with only a line above or below it is a rule
+  if (edge && !block.list && !breaks.length && !block.runs.length && ['top', 'bottom'].some(k => { const v = X().attr(X().kid(edge, k), 'val'); return v && !/^(nil|none)$/.test(v); }) && !X().kid(edge, 'left')) { out.push({ type: 'hr' }); return; }
   // split at explicit page breaks
   if (breaks.length) {
    let cur = { type: 'p', ps: Object.assign({}, ps), runs: [], list: block.list };
    for (const r of block.runs) {
-    if (r.pageBreak) { out.push(cur); out.push({ type: 'pagebreak' }); cur = { type: 'p', ps: Object.assign({}, ps), runs: [] }; }
+    if (r.pageBreak) { if (cur.runs.length) out.push(cur); /* a paragraph holding only the break is not a blank line */ out.push({ type: 'pagebreak' }); cur = { type: 'p', ps: Object.assign({}, ps), runs: [] }; }
     else cur.runs.push(r);
    }
    if (cur.runs.length) out.push(cur);
@@ -247,6 +254,9 @@
   out.push(block);
  }
 
+ // links inside the document point at a bookmark by its plain name
+ const bookmarks = new WeakMap();
+ function hasBookmark(el, name) { const d = el.ownerDocument; if (!bookmarks.has(d)) bookmarks.set(d, new Set(X().all(d, 'bookmarkStart').map(b => X().attr(b, 'name')).filter(n => !/^_/.test(n || '')))); return bookmarks.get(d).has(name); }
  async function runs(el, block, baseRun, ctx, href, breaks, rev) {
   let field = 0; // complex field state: 1 = instruction, 2 = result
   for (const c of X().kids(el)) {
@@ -284,10 +294,11 @@
     }
    } else if (n === 'hyperlink') {
     const rel = ctx.rels[X().rid(c)];
-    const link = rel ? rel.target : (X().attr(c, 'anchor') ? '#' + X().attr(c, 'anchor') : null);
+    const link = rel ? rel.target : (X().attr(c, 'anchor') ? '#' + (hasBookmark(c, X().attr(c, 'anchor')) ? 'bm-' : '') + X().attr(c, 'anchor') : null);
     await runs(c, block, baseRun, ctx, link, breaks, rev);
    } else if (n === 'fldSimple' || n === 'smartTag' || n === 'customXml' || n === 'sdt' || n === 'sdtContent' || n === 'dir' || n === 'bdo') {
-    const inner = n === 'sdt' ? X().kid(c, 'sdtContent') : c;
+    const inner = n === 'sdt' ? X().kid(c, 'sdtContent') : c, tag = n === 'sdt' && X().attr(X().path(c, 'sdtPr', 'tag'), 'val') || '';
+    if (/^ws-eq:./.test(tag)) { block.runs.push({ eq: tag.slice(6) }); continue; }
     if (inner) await runs(inner, block, baseRun, ctx, href, breaks, rev);
    } else if (n === 'AlternateContent') {
     const ch = X().kid(c, 'Choice') || X().kid(c, 'Fallback');
@@ -331,7 +342,7 @@
   if (blip) {
    const src = await media(ctx, X().attr(blip, 'embed') || X().attr(blip, 'link'));
    const alt = X().attr(X().all(d, 'docPr')[0], 'descr') || '';
-   const im = { src, w, h, alt };
+   const im = { src, w, h, alt }, made = /^ws-((?:chart|qr):\{[\s\S]*\})$/.exec(X().attr(X().all(d, 'docPr')[0], 'title') || ''); if (made) im.data = made[1];
    if (wrap) im.wrap = wrap;
    block.runs.push({ image: im });
    return;
@@ -463,7 +474,7 @@
   const landscape = page.w > page.h ? ' w:orient="landscape"' : '';
   const colsAttr = page.cols > 1 ? ` w:num="${page.cols}" w:space="708"` : ' w:space="708"';
   const titlePg = page.diffFirst ? '<w:titlePg/>' : '';
-  const sect = `<w:sectPr>${headerRef}${footerRef}${titlePg}<w:pgSz w:w="${tw(page.w)}" w:h="${tw(page.h)}"${landscape}/><w:pgMar w:top="${tw(page.margin.t)}" w:right="${tw(page.margin.r)}" w:bottom="${tw(page.margin.b)}" w:left="${tw(page.margin.l)}" w:header="708" w:footer="708" w:gutter="0"/><w:cols${colsAttr}/><w:docGrid w:linePitch="360"/></w:sectPr>`;
+  const sect = `<w:sectPr>${headerRef}${footerRef}<w:pgSz w:w="${tw(page.w)}" w:h="${tw(page.h)}"${landscape}/><w:pgMar w:top="${tw(page.margin.t)}" w:right="${tw(page.margin.r)}" w:bottom="${tw(page.margin.b)}" w:left="${tw(page.margin.l)}" w:header="708" w:footer="708" w:gutter="0"/><w:cols${colsAttr}/>${titlePg}<w:docGrid w:linePitch="360"/></w:sectPr>`;
   const wmComment = page.watermark && page.watermark.text ? `<!--ws-wm:${encodeURIComponent(JSON.stringify(page.watermark))}-->` : '';
   const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${wmComment}<w:document ${NS}><w:body>${body}${sect}</w:body></w:document>`;
   const defaultExt = new Set();
@@ -496,7 +507,7 @@
    + head(1, 40, 400, 120, '000000') + head(2, 32, 360, 120, '000000') + head(3, 28, 320, 80, '434343') + head(4, 24, 280, 80, '666666') + head(5, 22, 240, 80, '666666') + head(6, 22, 240, 80, '666666')
    + '<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="C4C7C5"/></w:pBdr><w:ind w:left="720"/></w:pPr><w:rPr><w:color w:val="444746"/></w:rPr></w:style>'
    + '<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="0"/><w:ind w:left="720"/><w:contextualSpacing/></w:pPr></w:style>'
-   + '<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:shd w:val="clear" w:color="auto" w:fill="F1F3F4"/></w:pPr><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:sz w:val="20"/></w:rPr></w:style>'
+   + '<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F1F3F4"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:sz w:val="20"/></w:rPr></w:style>'
    + '<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0B57D0"/><w:u w:val="single"/></w:rPr></w:style>'
    + '<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>'
    + '<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:left w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:right w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="auto"/></w:tblBorders></w:tblPr></w:style>'
@@ -526,10 +537,11 @@
 
  function blocksXml(blocks, st, widthPt) {
   const out = [];
-  for (const b of blocks) {
+  for (let i = 0; i < blocks.length; i++) {
+   const b = blocks[i];
    if (b.type === 'pagebreak') { out.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>'); continue; }
    if (b.type === 'hr') { out.push('<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="C4C7C5"/></w:pBdr></w:pPr></w:p>'); continue; }
-   if (b.type === 'table') { out.push(tableXml(b, st, widthPt)); continue; }
+   if (b.type === 'table') { out.push(tableXml(b, st, widthPt)); if (!blocks[i + 1] || blocks[i + 1].type === 'table') out.push('<w:p w:rsidR="00B0C0D1"/>'); continue; /* Word needs a paragraph between tables and at the end */ }
    out.push(paraXml(b, st, widthPt));
   }
   return out.join('');
@@ -562,6 +574,7 @@
   if (ps.before != null) sp.push(`w:before="${Math.round(ps.before * 20)}"`);
   if (ps.after != null) sp.push(`w:after="${Math.round(ps.after * 20)}"`);
   if (ps.line) sp.push(`w:line="${Math.round(ps.line * 240)}" w:lineRule="auto"`);
+  if (ps.toc && widthPt) ppr.push(`<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${Math.round(widthPt * 20)}"/></w:tabs>`);
   if (sp.length) ppr.push(`<w:spacing ${sp.join(' ')}/>`);
   if (!b.list && (ps.indent || ps.first)) {
    const a = [];
@@ -581,7 +594,7 @@
     let j = i; const group = [];
     while (j < rs.length && rs[j].href === r.href) group.push(rs[j++]);
     const id = 'rId' + (st.rid++);
-    if (/^#/.test(r.href)) runs.push(`<w:hyperlink w:anchor="${e(r.href.slice(1))}">${group.map(g => runXml(g, st, widthPt, true)).join('')}</w:hyperlink>`);
+    if (/^#/.test(r.href)) runs.push(`<w:hyperlink w:anchor="${e(r.href.replace(/^#(bm-)?/, ''))}">${group.map(g => runXml(g, st, widthPt, true)).join('')}</w:hyperlink>`);
     else {
      st.rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${e(r.href)}" TargetMode="External"/>`);
      runs.push(`<w:hyperlink r:id="${id}">${group.map(g => runXml(g, st, widthPt, true)).join('')}</w:hyperlink>`);
@@ -595,24 +608,29 @@
   return `<w:p>${ppr.length ? '<w:pPr>' + ppr.join('') + '</w:pPr>' : ''}${runs.join('')}</w:p>`;
  }
 
+ function revision(xml, r, st) {
+  for (const [k, v] of [['ins', r.ins], ['del', r.del]]) if (v) xml = `<w:${k} w:id="${st.imgId++}" w:author="${e(v.author || '사용자')}"${/^\d{4}-\d\d-\d\dT[\d:.]+Z?$/.test(v.date || '') ? ` w:date="${e(v.date.replace(/\.\d+/, ''))}"` : ''}>${xml}</w:${k}>`;
+  return xml;
+ }
  function runXml(r, st, widthPt, link) {
   if (r.br) return '<w:r><w:br/></w:r>';
   if (r.tab) return '<w:r><w:tab/></w:r>';
   if (r.pageBreak) return '<w:r><w:br w:type="page"/></w:r>';
   if (r.fn) return `<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="${e(r.fn)}"/></w:r>`;
   if (r.bm) { const bid = st.bmId = (st.bmId || 1) + 1; return `<w:bookmarkStart w:id="${bid}" w:name="${e(r.bm)}"/><w:bookmarkEnd w:id="${bid}"/>`; }
-  if (r.eq != null) return `<w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve">${e(F().formatHwpEq(r.eq))}</w:t></w:r>`;
-  if (r.image) return imageXml(r.image, st, widthPt);
+  // the equation is written as it looks; its source travels in the tag of a content control (64 letters at most in Word)
+  if (r.eq != null) { const seen = `<w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve">${e(F().formatHwpEq(r.eq))}</w:t></w:r>`, tag = 'ws-eq:' + r.eq; return tag.length <= 64 ? `<w:sdt><w:sdtPr><w:tag w:val="${e(tag)}"/></w:sdtPr><w:sdtContent>${seen}</w:sdtContent></w:sdt>` : seen; }
+  if (r.image) return revision(imageXml(r.image, st, widthPt), r, st);
   const rpr = [];
   if (link) rpr.push('<w:rStyle w:val="Hyperlink"/>');
   if (r.font) rpr.push(`<w:rFonts w:ascii="${e(r.font)}" w:hAnsi="${e(r.font)}" w:eastAsia="${e(r.font)}" w:cs="${e(r.font)}"/>`);
   if (r.b) rpr.push('<w:b/><w:bCs/>');
   if (r.i) rpr.push('<w:i/><w:iCs/>');
-  if (r.s) rpr.push('<w:strike/>');
+  if (r.s && !(r.sm && r.del)) rpr.push('<w:strike/>');
   if (r.color) rpr.push(`<w:color w:val="${r.color}"/>`);
   if (r.size) rpr.push(`<w:sz w:val="${Math.round(r.size * 2)}"/><w:szCs w:val="${Math.round(r.size * 2)}"/>`);
   if (r.bg) rpr.push(`<w:shd w:val="clear" w:color="auto" w:fill="${r.bg}"/>`);
-  if (r.u) rpr.push('<w:u w:val="single"/>');
+  if (r.u && !(r.um && r.ins)) rpr.push('<w:u w:val="single"/>');
   if (r.ls) rpr.push(`<w:spacing w:val="${Math.round(r.ls * 20)}"/>`);
   if (r.sx && r.sx !== 100) rpr.push(`<w:w w:val="${Math.round(r.sx)}"/>`);
   if (r.sup) rpr.push('<w:vertAlign w:val="superscript"/>');
@@ -624,9 +642,7 @@
   const body = parts.map((p, k) => (k ? '<w:tab/>' : '') + (p ? `<${tag} xml:space="preserve">${e(p)}</${tag}>` : '')).join('');
   let xml = `<w:r>${rpr.length ? '<w:rPr>' + rpr.join('') + '</w:rPr>' : ''}${body}</w:r>`;
   if (r.cm) xml = `<w:commentRangeStart w:id="${e(r.cm)}"/>${xml}<w:commentRangeEnd w:id="${e(r.cm)}"/>`;
-  if (r.ins) xml = `<w:ins w:id="${st.imgId++}" w:author="${e(r.ins.author || '사용자')}" w:date="${e(r.ins.date || '')}">${xml}</w:ins>`;
-  if (r.del) xml = `<w:del w:id="${st.imgId++}" w:author="${e(r.del.author || '사용자')}" w:date="${e(r.del.date || '')}">${xml}</w:del>`;
-  return xml;
+  return revision(xml, r, st);
  }
 
  function imageXml(img, st, widthPt) {
@@ -647,9 +663,9 @@
   if (img.wrap && img.wrap !== 'inline') {
    const behind = img.wrap === 'behind' ? '1' : '0';
    const wrapEl = img.wrap === 'top-bottom' ? '<wp:wrapTopAndBottom/>' : img.wrap === 'behind' ? '<wp:wrapNone/>' : `<wp:wrapSquare wrapText="${img.wrap === 'left' ? 'right' : 'left'}"/>`;
-   return `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="251658240" behindDoc="${behind}" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:align>${img.wrap === 'right' ? 'right' : 'left'}</wp:align></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/>${wrapEl}<wp:docPr id="${pid}" name="그림 ${pid}" descr="${e(img.alt || '')}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>${graphic}</wp:anchor></w:drawing></w:r>`;
+   return `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="251658240" behindDoc="${behind}" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:align>${img.wrap === 'right' ? 'right' : 'left'}</wp:align></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/>${wrapEl}<wp:docPr id="${pid}" name="그림 ${pid}" descr="${e(img.alt || '')}"${img.data ? ` title="${e('ws-' + img.data)}"` : ''}/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>${graphic}</wp:anchor></w:drawing></w:r>`;
   }
-  return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${pid}" name="그림 ${pid}" descr="${e(img.alt || '')}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>${graphic}</wp:inline></w:drawing></w:r>`;
+  return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${pid}" name="그림 ${pid}" descr="${e(img.alt || '')}"${img.data ? ` title="${e('ws-' + img.data)}"` : ''}/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>${graphic}</wp:inline></w:drawing></w:r>`;
  }
 
  function sideBorderXml(tag, b) {
@@ -708,7 +724,7 @@
    const safe = /<w:p[ >\/]/.test(content.slice(-400)) || content.endsWith('</w:p>') ? content : content + '<w:p/>';
    return `<w:tc><w:tcPr>${pr.join('')}</w:tcPr>${safe}</w:tc>`;
   }).join('') + '</w:tr>').join('');
-  return `<w:tbl><w:tblPr><w:tblStyle w:val="${t.bordered === false ? 'TableNormal' : 'TableGrid'}"/><w:tblW w:w="0" w:type="auto"/>${borders}<w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl><w:p/>`;
+  return `<w:tbl><w:tblPr><w:tblStyle w:val="${t.bordered === false ? 'TableNormal' : 'TableGrid'}"/><w:tblW w:w="0" w:type="auto"/>${borders}<w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>`;
  }
 
  root.WDocx = { read, write };

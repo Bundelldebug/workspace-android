@@ -32,9 +32,9 @@
    if (this.ctx.host.platform === 'windows' || this.ctx.host.platform === 'android') {
     const b64 = root.WZip.b64encode(this.model.bytes);
     let pw = '', info = null;
-    for (let tries = 0; tries < 5; tries++) {
+    for (let tries = 0; tries < 6; tries++) {
      try {
-      info = await this.ctx.host.call('pdfOpen', { data: b64, password: pw });
+      info = await this.openPdf(b64, pw);
       break;
      } catch (e) {
       const msg = String(e && e.message || e);
@@ -50,7 +50,7 @@
      }
     }
     if (info) {
-     this.pdfIds.push(info.id);
+     this.pdfIds.push(info.id); this.pdfPw = pw;
      return this.mountPdfStudio(wrap, info);
     }
    }
@@ -61,15 +61,23 @@
    this.focusEl = frame;
   }
 
+  // Android cannot take a password at all and Windows does not know AES-256 (it says the password is wrong), so there the file is unlocked here and handed over as a plain copy
+  async openPdf(b64, pw) {
+   const host = this.ctx.host; try { return await host.call('pdfOpen', { data: b64, password: pw }); } catch (e) { if (!/암호가 걸린|WRONG_PASSWORD/.test(String(e && e.message || e))) throw e; }
+   let pdf; try { pdf = await root.WPdfDoc.open(root.WPdf.b64ToBytes(b64), pw); } catch (e) { throw e.locked ? new Error(pw ? 'WRONG_PASSWORD' : 'PASSWORD_REQUIRED') : e; }
+   const out = new root.WPdfDoc.Out(); for (const p of pdf.pages) await out.same(pdf, p, 0); return host.call('pdfOpen', { data: root.WZip.b64encode(await out.bytes(pdf)), password: '' });
+  }
   annKey() {
    const doc = this.ctx.doc || {};
    return 'ws.pdfann.' + (doc.fileName || doc.name || 'doc') + '.' + (this.model.bytes ? this.model.bytes.length : 0);
   }
   loadAnn() {
-   try { return JSON.parse(localStorage.getItem(this.annKey()) || '{}') || {}; } catch (_) { return {}; }
+   // keys used to begin with a number that was new every time the file was opened, so marks never came back
+   try { const a = JSON.parse(localStorage.getItem(this.annKey()) || '{}') || {}, out = {}; for (const k in a) { const n = '0:' + k.split(':').pop(); if (k.startsWith('0:')) out[k] = a[k]; else if (!a[n]) out[n] = a[k]; } return out; } catch (_) { return {}; }
   }
   saveAnn() {
-   try { localStorage.setItem(this.annKey(), JSON.stringify(this.ann)); } catch (_) { /* ignore quota */ }
+   if (this.trackPdf) this.trackPdf();
+   try { localStorage.setItem(this.annKey(), JSON.stringify(Object.fromEntries(Object.entries(this.ann).filter(([k]) => k.startsWith('0:'))))); } catch (_) { /* ignore quota */ }
   }
 
   mountPdfStudio(wrap, info) {
@@ -81,11 +89,10 @@
    const pagesList = [];
    for (let i = 0; i < (info.pages || 0); i++) {
     const sz = info.sizes && info.sizes[i] ? info.sizes[i] : [595.28, 841.89];
-    pagesList.push({ pid: info.id, idx: i, key: info.id + ':' + i, w: sz[0] || 595.28, h: sz[1] || 841.89, rot: 0 });
+    pagesList.push({ pid: info.id, idx: i, key: '0:' + i, w: sz[0] || 595.28, h: sz[1] || 841.89, rot: 0 });
    }
-   this.pdfPagesList = pagesList;
+   this.pdfPagesList = pagesList; const fileBytes = new Map([[info.id, this.model.bytes]]), fileLocks = new Map([[info.id, this.pdfPw || '']]);
    let zoom = 1, activeTool = null, drawColor = '#F9AB00', curPage = 0, sigData = null;
-   let textCache = null, searchHits = [], searchIdx = -1;
 
    const label = h('span.t-label-l.vw-cnt', { text: '1 / ' + pagesList.length });
    const thumbs = h('nav.vw-thumbs', { hidden: true, 'aria-label': '페이지 미리보기' });
@@ -97,7 +104,7 @@
    const setTool = t => {
     activeTool = activeTool === t ? null : t;
     Object.keys(toolBtns).forEach(k => toolBtns[k].classList.toggle('on', k === activeTool));
-    pagesEl.classList.toggle('annotating', activeTool === 'pen' || activeTool === 'hl' || activeTool === 'note' || activeTool === 'sig' || activeTool === 'text');
+    pagesEl.classList.toggle('annotating', activeTool === 'erase' || activeTool === 'pen' || activeTool === 'hl' || activeTool === 'note' || activeTool === 'sig' || activeTool === 'text');
    };
 
    const targetW = () => Math.max(240, Math.min((pagesEl.clientWidth || 800) - 48, 960) * zoom);
@@ -106,65 +113,38 @@
     renderPages();
    };
 
-   const ensureText = async () => {
-    if (textCache) return textCache;
-    textCache = root.WPdf ? await root.WPdf.extractPagesText(this.model.bytes) : [];
-    return textCache;
+   // every change to marks and pages can be taken back; typing in one box of a form counts as one change
+   const past = []; let here = -1, stamp = 0, field = null;
+   const syncBack = () => { undoBtn.disabled = here < 1; redoBtn.disabled = here >= past.length - 1; };
+   const track = () => {
+    const s = { a: JSON.stringify(this.ann), p: pagesList.slice(), r: pagesList.map(p => p.rot) }, z = past[here], f = document.activeElement && document.activeElement.classList.contains('vw-field') ? document.activeElement : null; if (z && z.a === s.a && z.r.join() === s.r.join() && z.p.length === s.p.length && z.p.every((p, i) => p === s.p[i])) return;
+    past.length = here + 1; const now = Date.now(); if (here > 0 && f && f === field && now - stamp < 1500) past[here] = s; else { past.push(s); here++; if (past.length > 80) { past.shift(); here--; } } field = f; stamp = now; syncBack();
    };
-
-   const openSearchPanel = () => {
-    side.hidden = false; side.innerHTML = '';
-    const q = h('input', { placeholder: 'PDF 내 텍스트 검색', 'aria-label': '검색어' });
-    const status = h('div.t-body-s.muted');
-    const results = h('div.stack', { style: { gap: '6px' } });
-    const runSearch = async () => {
-     const needle = q.value.trim().toLowerCase();
-     results.innerHTML = ''; searchHits = []; searchIdx = -1;
-     if (!needle) { status.textContent = ''; return; }
-     const texts = await ensureText();
-     if (!texts.length) { status.textContent = '추출할 수 있는 텍스트 스트림이 없습니다 (이미지 스캔 PDF).'; return; }
-     texts.forEach((txt, pi) => {
-      const pos = txt.toLowerCase().indexOf(needle);
-      if (pos >= 0) {
-       searchHits.push(pi);
-       const snippet = txt.slice(Math.max(0, pos - 20), Math.min(txt.length, pos + needle.length + 40));
-       const card = h('button.vw-hit.sl', { type: 'button' }, h('b', { text: (pi + 1) + '쪽' }), h('div.t-body-s', { text: '…' + snippet + '…' }));
-       card.onclick = () => jumpToPage(pi);
-       results.append(card);
-      }
-     });
-     status.textContent = searchHits.length ? (searchHits.length + '개 영역에서 발견') : '일치하는 텍스트가 없습니다.';
-    };
-    const copyAll = async () => {
-     const texts = await ensureText();
-     if (!texts.length) return snackbar('추출할 텍스트가 없습니다.');
-     try { await navigator.clipboard.writeText(texts.join('\n\n')); snackbar('추출한 텍스트를 복사했습니다.'); }
-     catch (_) { snackbar('복사에 실패했습니다.'); }
-    };
-    q.addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
-    side.append(
-     h('header', null, h('h3', { text: '텍스트 검색·복사' }), iconButton('close', '닫기', () => { side.hidden = true; })),
-     h('div.scroll', null, h('div.stack', { style: { gap: '10px' } },
-      h('div.row', { style: { gap: '6px' } }, h('div.field.compact', { style: { flex: 1 } }, q), button('찾기', { kind: 'filled xs', onclick: runSearch })),
-      status,
-      button('전체 텍스트 복사', { kind: 'tonal xs', icon: 'copy', onclick: copyAll }),
-      results)));
-    setTimeout(() => q.focus(), 30);
-   };
+   const turnBack = d => { const s = past[here + d]; if (!s) return; here += d; field = null; const y = pagesEl.scrollTop; this.ann = JSON.parse(s.a); pagesList.splice(0, pagesList.length, ...s.p); s.p.forEach((p, i) => { p.rot = s.r[i]; }); this.saveAnn(); renderPages(); pagesEl.scrollTop = y; if (redrawList && !side.hidden) redrawList(); syncBack(); };
+   const undoBtn = iconButton('undo', '실행 취소 (Ctrl+Z)', () => turnBack(-1)), redoBtn = iconButton('redo', '다시 실행 (Ctrl+Y)', () => turnBack(1)); let redrawList = null; syncBack();
+   const openSearchPanel = () => tools.search(side, jumpToPage);
 
    const openOrganizerPanel = () => {
-    side.hidden = false; side.innerHTML = '';
+    side.hidden = false; side.innerHTML = ''; let dragFrom = null;
     const list = h('div.stack', { style: { gap: '6px' } });
+    // a change to the pages that can be taken back
+    const alter = (f, text) => { const was = pagesList.map(p => [p, p.rot]); f(); renderPages(); drawList(); if (text) snackbar(text, { action: '실행 취소', onAction: () => { pagesList.splice(0, pagesList.length, ...was.map(([p, r]) => { p.rot = r; return p; })); renderPages(); drawList(); } }); };
+    const range = h('input', { placeholder: '여러 쪽: 2-5, 8 · 홀수 · 짝수', 'aria-label': '여러 쪽 고르기' }), picked = () => { const t = range.value.trim(), n = pagesList.length, l = t === '홀수' || t === '짝수' ? pagesList.map((_, i) => i).filter(i => i % 2 === (t === '짝수' ? 1 : 0)) : t ? Array.from(new Set(root.WPdf.parseRange(t, n))) : []; if (!l.length) snackbar('쪽 번호를 2-5, 8처럼 적어 주세요.'); return l.length ? new Set(l) : null; };
+    const cut = keep => { const s = picked(); if (!s) return; const left = pagesList.filter((_, i) => s.has(i) === keep), gone = pagesList.length - left.length; if (!left.length) return snackbar('최소 1페이지는 남겨야 합니다.'); if (!gone) return snackbar('뺄 쪽이 없습니다.'); range.value = ''; alter(() => pagesList.splice(0, pagesList.length, ...left), gone + '쪽을 뺐습니다.'); };
+    const many = h('div.vw-org-many', null, range, h('div.row', { style: { gap: '6px' } }, button('빼기', { kind: 'tonal xs', icon: 'delete', onclick: () => cut(false) }), button('이것만 남기기', { kind: 'tonal xs', onclick: () => cut(true) }), button('돌리기', { kind: 'tonal xs', icon: 'rotate', onclick: () => { const s = picked(); if (s) alter(() => s.forEach(i => { pagesList[i].rot = (pagesList[i].rot + 90) % 360; }), s.size + '쪽을 오른쪽으로 돌렸습니다.'); } })));
     const drawList = () => {
      list.innerHTML = '';
      pagesList.forEach((p, i) => {
-      const row = h('div.vw-org-row', { class: i === curPage ? 'on' : '' },
+      const row = h('div.vw-org-row', { class: i === curPage ? 'on' : '', draggable: 'true' },
        h('span.vw-org-num', { text: (i + 1) + '쪽' + (p.rot ? ' · ' + p.rot + '°' : '') }),
        h('span', { style: { flex: 1 } }),
        iconButton('chevron_up', '위로', () => { if (i > 0) { const [x] = pagesList.splice(i, 1); pagesList.splice(i - 1, 0, x); renderPages(); drawList(); } }, 'sm'),
        iconButton('chevron_down', '아래로', () => { if (i < pagesList.length - 1) { const [x] = pagesList.splice(i, 1); pagesList.splice(i + 1, 0, x); renderPages(); drawList(); } }, 'sm'),
        iconButton('rotate', '90° 회전', () => { p.rot = (p.rot + 90) % 360; renderPages(); drawList(); }, 'sm'),
-       iconButton('delete', '페이지 삭제', () => { if (pagesList.length <= 1) return snackbar('최소 1페이지는 남겨야 합니다.'); pagesList.splice(i, 1); renderPages(); drawList(); }, 'sm'));
+       iconButton('delete', '페이지 삭제', () => { if (pagesList.length <= 1) return snackbar('최소 1페이지는 남겨야 합니다.'); alter(() => pagesList.splice(i, 1), (i + 1) + '쪽을 뺐습니다.'); }, 'sm'));
+      row.addEventListener('dragstart', e => { dragFrom = i; e.dataTransfer.effectAllowed = 'move'; row.classList.add('drag'); }); row.addEventListener('dragend', () => { dragFrom = null; row.classList.remove('drag'); });
+      row.addEventListener('dragover', e => { if (dragFrom == null) return; e.preventDefault(); const r = row.getBoundingClientRect(), low = e.clientY > r.top + r.height / 2; row.classList.toggle('after', low); row.classList.toggle('before', !low); }); row.addEventListener('dragleave', () => row.classList.remove('before', 'after'));
+      row.addEventListener('drop', e => { e.preventDefault(); if (dragFrom == null) return; const from = dragFrom, to = i + (row.classList.contains('after') ? 1 : 0); dragFrom = null; if (to === from || to === from + 1) { drawList(); return; } alter(() => { const [x] = pagesList.splice(from, 1); pagesList.splice(to > from ? to - 1 : to, 0, x); }); });
       list.append(row);
      });
     };
@@ -172,8 +152,8 @@
      try {
       const f = await this.ctx.host.call('pickPdf', {});
       if (!f || !f.data) return;
-      const mInfo = await this.ctx.host.call('pdfOpen', { data: f.data, password: '' });
-      this.pdfIds.push(mInfo.id);
+      let mInfo = null, pw = ''; while (!mInfo) try { mInfo = await this.openPdf(f.data, pw); } catch (e) { if (!/PASSWORD_REQUIRED|WRONG_PASSWORD/.test(String(e && e.message || e))) throw e; pw = await root.WApp.askPassword(f.name, !!pw); if (!pw) return; }
+      this.pdfIds.push(mInfo.id); fileLocks.set(mInfo.id, pw); fileBytes.set(mInfo.id, root.WPdf.b64ToBytes(f.data));
       for (let i = 0; i < (mInfo.pages || 0); i++) {
        const sz = mInfo.sizes && mInfo.sizes[i] ? mInfo.sizes[i] : [595.28, 841.89];
        pagesList.push({ pid: mInfo.id, idx: i, key: mInfo.id + ':' + i, w: sz[0] || 595.28, h: sz[1] || 841.89, rot: 0 });
@@ -187,16 +167,16 @@
      if (!spec) return;
      const idxs = root.WPdf.parseRange(spec, pagesList.length);
      if (!idxs.length) return snackbar('유효한 페이지 범위를 입력하세요.');
-     await saveComposedPdf(idxs.map(i => pagesList[i]), (this.ctx.doc && this.ctx.doc.name || 'document') + '_split.pdf');
+     await tools.savePdf(idxs.map(i => pagesList[i]), (this.ctx.doc && this.ctx.doc.name || 'document') + '_split.pdf');
     };
-    drawList();
+    drawList(); redrawList = () => { if (list.isConnected) drawList(); };
     side.append(
      h('header', null, h('h3', { text: '페이지 구성' }), iconButton('close', '닫기', () => { side.hidden = true; })),
      h('div.scroll', null, h('div.stack', { style: { gap: '10px' } },
       h('div.row', { style: { gap: '6px' } },
        button('PDF 병합', { kind: 'tonal xs', icon: 'merge_pdf', onclick: mergePdf }),
        button('범위 분할 저장', { kind: 'tonal xs', icon: 'split_pdf', onclick: splitPdf })),
-      list)));
+      many, list)));
    };
 
    const openSignaturePad = () => {
@@ -233,8 +213,11 @@
     g.translate(cw / 2, ch / 2); g.rotate(rot * Math.PI / 180);
     g.drawImage(im, -im.naturalWidth / 2, -im.naturalHeight / 2);
     g.restore();
-    const pa = this.ann[p.key];
-    if (pa) {
+    await tools.paintForm(g, cw, ch, p, true); if (this.ann[p.key]) await paintAnn(g, cw, ch, this.ann[p.key]);
+    return cv;
+   };
+   const paintAnn = async (g, cw, ch, pa) => {
+     root.WPdfNums.draw(g, cw, ch, pa.num);
      (pa.stamps || []).forEach(stm => {
       g.save();
       g.translate(cw / 2, ch / 2); g.rotate(-28 * Math.PI / 180);
@@ -272,41 +255,12 @@
       g.fillStyle = '#1F1F1F'; g.font = '18px "Malgun Gothic", sans-serif';
       g.fillText(String(nt.text || '').slice(0, 18), nx + 8, ny + 28);
      });
-    }
-    return cv;
    };
 
-   const saveComposedPdf = async (subset, outName) => {
-    if (!root.WPdf) return snackbar('PDF 저장 모듈을 불러오지 못했습니다.');
-    snackbar('PDF를 생성하는 중입니다…');
-    try {
-     const built = [];
-     for (const p of subset) {
-      const cv = await renderPageToCanvas(p, 1240);
-      const dataUrl = cv.toDataURL('image/jpeg', 0.88);
-      const rot = p.rot || 0;
-      const pw = rot % 180 ? p.h : p.w, ph = rot % 180 ? p.w : p.h;
-      built.push({ jpeg: root.WPdf.b64ToBytes(dataUrl), w: cv.width, h: cv.height, pw, ph });
-     }
-     const bytes = root.WPdf.buildPdfFromPages(built);
-     const res = await this.ctx.host.call('saveFile', {
-      path: '', name: outName || ((this.ctx.doc && this.ctx.doc.name || '문서') + '_studio.pdf'),
-      ext: 'pdf', kind: 'pdf', saveAs: true, data: root.WZip.b64encode(bytes), formats: ['pdf']
-     });
-     if (res) snackbar('PDF를 저장했습니다.');
-    } catch (e) { snackbar('PDF 저장 실패: ' + (e && e.message || e)); }
-   };
+   const tools = root.WPdfTools.studio({ viewer: this, ctx: this.ctx, pages: pagesList, bytes: fileBytes, locks: fileLocks, render: renderPageToCanvas, paint: paintAnn }); this.pdfTools = tools;
 
-   const exportPagePng = async () => {
-    const p = pagesList[curPage]; if (!p) return;
-    try {
-     const cv = await renderPageToCanvas(p, 1440);
-     const url = cv.toDataURL('image/png');
-     const b64 = url.slice(url.indexOf(',') + 1);
-     await this.ctx.host.call('saveFile', { path: '', name: ((this.ctx.doc && this.ctx.doc.name) || 'page') + '_' + (curPage + 1) + '.png', ext: 'png', kind: 'image', saveAs: true, data: b64, formats: ['png'] });
-     snackbar((curPage + 1) + '쪽을 PNG로 저장했습니다.');
-    } catch (e) { snackbar('PNG 저장 실패: ' + (e && e.message || e)); }
-   };
+   const pics = { viewer: this, ctx: this.ctx, pages: pagesList, render: renderPageToCanvas, redraw: () => { renderPages(); } };
+   this.pdfPics = pics;
 
    const openStampDialog = async () => {
     const presetSel = h('select', null, [['대외비', '대외비'], ['사본', '사본'], ['승인', '승인'], ['검토 완료', '검토 완료'], ['초안', '초안'], ['custom', '직접 입력']].map(([v, l]) => h('option', { value: v, text: l })));
@@ -368,7 +322,7 @@
    const drawOverlay = (cv, key) => {
     const g = cv.getContext('2d');
     g.clearRect(0, 0, cv.width, cv.height);
-    const pa = this.ann[key]; if (!pa) return;
+    const pa = this.ann[key]; if (!pa) return; root.WPdfNums.draw(g, cv.width, cv.height, pa.num);
     (pa.stamps || []).forEach(stm => {
      g.save();
      g.translate(cv.width / 2, cv.height / 2); g.rotate(-28 * Math.PI / 180);
@@ -420,14 +374,28 @@
     });
    };
 
+   // takes away the strokes and signatures the pointer touches, as one change
+   const rub = (e, ov, p) => {
+    const pa = this.ann[p.key]; if (!pa) return; e.preventDefault(); ov.setPointerCapture(e.pointerId); let hit = false, last = null;
+    const near = (a, b, c) => { const dx = c[0] - b[0], dy = c[1] - b[1], q = dx * dx + dy * dy, t = q ? Math.max(0, Math.min(1, ((a[0] - b[0]) * dx + (a[1] - b[1]) * dy) / q)) : 0; return Math.hypot(a[0] - b[0] - t * dx, a[1] - b[1] - t * dy); };
+    const wipe = ev => {
+     const r = ov.getBoundingClientRect(), to = [ev.clientX - r.left, ev.clientY - r.top], from = last || to, n = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 5)); last = to; let gone = false;
+     for (let i = 1; i <= n; i++) { const at = [from[0] + (to[0] - from[0]) * i / n, from[1] + (to[1] - from[1]) * i / n], px = q => [q[0] * r.width, q[1] * r.height];
+      for (const k of ['strokes', 'sigs']) { const keep = (pa[k] || []).filter(x => k === 'sigs' ? !(at[0] > x.x * r.width && at[0] < (x.x + x.w) * r.width && at[1] > x.y * r.height && at[1] < (x.y + x.h) * r.height) : !x.pts.some((q, j) => near(at, px(x.pts[Math.max(0, j - 1)]), px(q)) < 6 + (x.kind === 'hl' ? .014 : .002) * r.width)); if (keep.length !== (pa[k] || []).length) { pa[k] = keep; gone = true; } } }
+     if (gone) { hit = true; drawOverlay(ov, p.key); }
+    };
+    wipe(e); const up = () => { ov.removeEventListener('pointermove', wipe); ov.removeEventListener('pointerup', up); ov.removeEventListener('pointercancel', up); if (hit) this.saveAnn(); }; ov.addEventListener('pointermove', wipe); ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up);
+   };
+
    let io = null;
    const jumpToPage = i => {
     const el = pagesEl.querySelector('[data-vi="' + i + '"]');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
    };
    const renderPages = () => {
+    queueMicrotask(() => { if (this.trackPdf) this.trackPdf(); });
     if (io) io.disconnect();
-    pagesEl.innerHTML = '';
+    pagesEl.innerHTML = ''; root.WPdfNums.renumber(this.ann, pagesList);
     const wPx = targetW();
     label.textContent = (Math.min(curPage, pagesList.length - 1) + 1) + ' / ' + pagesList.length;
     io = new IntersectionObserver(async ents => {
@@ -442,7 +410,7 @@
         const r = await this.ctx.host.call('pdfPage', { id: p.pid, index: p.idx, width: Math.round(Math.max(480, wPx * (devicePixelRatio || 1))) });
         const img = h('img', { src: 'data:' + (r.type || 'image/jpeg') + ';base64,' + r.data, alt: (vi + 1) + '쪽', draggable: 'false' });
         if (p.rot) img.style.transform = 'rotate(' + p.rot + 'deg)';
-        card.prepend(img);
+        card.prepend(img); tools.textLayer(card, p).catch(() => {});
        } catch (_) { card.dataset.loaded = ''; }
       }
       if (en.isIntersecting && en.intersectionRatio > 0.35) { curPage = vi; label.textContent = (vi + 1) + ' / ' + pagesList.length; }
@@ -461,6 +429,7 @@
      ov.addEventListener('pointerdown', async e => {
       if (!activeTool) return;
       const r = ov.getBoundingClientRect();
+      if (activeTool === 'erase') { rub(e, ov, p); return; }
       const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
       this.ann[p.key] = this.ann[p.key] || { strokes: [], notes: [], sigs: [], texts: [] };
       const pa = this.ann[p.key];
@@ -494,33 +463,45 @@
       }
      });
      card.append(ov, nLayer);
-     pagesEl.append(card);
+     pagesEl.append(card); tools.mark(card, vi); tools.formLayer(card, p).catch(() => {});
      io.observe(card);
     });
    };
 
    toolBtns.hl = iconButton('highlight', '형광펜', () => setTool('hl'));
    toolBtns.pen = iconButton('edit', '펜', () => { drawColor = '#D93025'; setTool('pen'); });
+   toolBtns.erase = iconButton('clear', '지우개 (필기·서명)', () => setTool('erase'));
    toolBtns.text = iconButton('textbox_pdf', '텍스트 상자', () => setTool('text'));
    toolBtns.note = iconButton('comment', '스티커 메모', () => setTool('note'));
    toolBtns.sig = iconButton('signature', '서명', () => openSignaturePad());
+   const compare = () => root.WPdfDiff.run(pics, tools, side, jumpToPage).catch(e => snackbar('비교하지 못했습니다: ' + (e && e.message || e)));
+   const convertBtn = button('바꾸기', { kind: 'text xs', icon: 'dropdown', onclick: () => menu(convertBtn, [
+    { label: '문서로 바꾸기…', icon: 'doc', run: () => tools.toDoc() },
+    { label: '표를 그래프즈로…', icon: 'sheet', run: () => tools.toSheets() },
+    { label: '그림으로 저장…', icon: 'image', run: () => root.WPdfNums.savePictures(pics, curPage) },
+    { label: '여백 자르기…', icon: 'crop', run: () => root.WPdfCrop.open(pics, tools) },
+    { label: '모아찍기 · 소책자…', icon: 'grid_view', run: () => tools.nup() }]) });
    this.toolbar.append(
     iconButton('sorter', '페이지 미리보기', toggleThumbs),
     label, h('span.vsep'),
     iconButton('zoom_out', '축소', () => setZoom(zoom / 1.25)),
     iconButton('zoom_in', '확대', () => setZoom(zoom * 1.25)),
     h('span.vsep'),
-    iconButton('search', '텍스트 검색·복사', openSearchPanel),
+    undoBtn, redoBtn, h('span.vsep'),
+    iconButton('search', '글자 찾기·복사 (Ctrl+F)', openSearchPanel),
     iconButton('view_sidebar', '페이지 구성·병합·분할', openOrganizerPanel),
     h('span.vsep'),
-    toolBtns.hl, toolBtns.pen, toolBtns.text, toolBtns.note, toolBtns.sig,
-    iconButton('stamp', '워터마크 스탬프', openStampDialog),
+    toolBtns.hl, toolBtns.pen, toolBtns.erase, toolBtns.text, toolBtns.note, toolBtns.sig,
+    iconButton('stamp', '워터마크 스탬프', openStampDialog), iconButton('list_number', '쪽 번호 넣기', () => root.WPdfNums.open(pics)), tools.formTool(),
     h('span.vsep'),
-    button('PNG', { kind: 'text xs', icon: 'image', onclick: exportPagePng }),
-    button('PDF 저장', { kind: 'tonal xs', icon: 'save', onclick: () => saveComposedPdf(pagesList) })
+    button('비교', { kind: 'text xs', icon: 'compare', onclick: compare }),
+    convertBtn,
+    iconButton('lock', '암호 걸어 저장', () => tools.lock()),
+    button('PDF 저장', { kind: 'tonal xs', icon: 'save', onclick: () => tools.savePdf(pagesList) })
    );
-   renderPages();
+   renderPages(); this.trackPdf = track; track();
    this.focusEl = pagesEl;
+   this.keys = e => { const c = e.ctrlKey || e.metaKey, f = document.activeElement; if (c && !e.altKey && /^Key[ZY]$/.test(e.code) && !document.querySelector('.dialog') && !(f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) { e.preventDefault(); e.stopPropagation(); turnBack(e.code === 'KeyY' || e.shiftKey ? 1 : -1); return; } if ((e.ctrlKey || e.metaKey) && e.code === 'KeyF' && !document.querySelector('.dialog')) { e.preventDefault(); e.stopPropagation(); openSearchPanel(); } }; document.addEventListener('keydown', this.keys, true);
   }
 
   // ---------- image ----------
@@ -704,6 +685,8 @@
   }
   back() { if (this.editing) { this.editing.finish(false); return true; } return false; }
   destroy() {
+   this.trackPdf = null;
+   if (this.keys) document.removeEventListener('keydown', this.keys, true);
    if (this.ro) this.ro.disconnect();
    if (this.io) this.io.disconnect();
    if (this.media) { this.media.pause(); this.media.removeAttribute('src'); this.media.load(); }

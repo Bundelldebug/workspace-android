@@ -130,7 +130,7 @@
     if (ext === 'docx') bytes = await root.WDocx.write(model);
     else if (ext === 'odt') bytes = await root.WOdf.writeText(model);
     else if (ext === 'hwpx') bytes = await root.WHwpx.write(model);
-    else if (ext === 'rtf') bytes = root.WText.writeRtf(model);
+    else if (ext === 'rtf') bytes = await root.WText.writeRtf(model);
     else if (ext === 'html' || ext === 'htm') bytes = root.WText.writeHtml(model);
     else if (ext === 'md') bytes = root.WText.writeMarkdown(model);
     else if (ext === 'txt') bytes = root.WText.writePlain(model);

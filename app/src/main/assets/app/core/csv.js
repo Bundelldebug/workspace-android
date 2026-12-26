@@ -36,12 +36,15 @@
   }));
   return { kind: 'sheets', active: 0, sheets: [{ name: '시트1', cells }], delim };
  }
+ // a date is a day count inside; other programs need to see the date itself
+ const isDay = c => typeof c.v === 'number' && !!(c.s && c.s.fmt) && /[ymdhs]/i.test(String(c.s.fmt).replace(/"[^"]*"|\\.|\[[^\]]*\]/g, '').replace(/general/i, ''));
  function write(model, delim, values) {
   const sh = model.sheets[model.active || 0] || model.sheets[0];
   const book = values || (root.WFormula ? new root.WFormula.Book(model.sheets) : null);
   let maxR = 0, maxC = 0;
   const pos = {};
   for (const a in sh.cells) { const m = /^([A-Z]+)(\d+)$/.exec(a); if (!m) continue; const c = root.WFormula ? root.WFormula.colIndex(m[1]) : 0; const r = +m[2] - 1; pos[a] = [r, c]; maxR = Math.max(maxR, r); maxC = Math.max(maxC, c); }
+  const si = model.sheets.indexOf(sh); if (book && book.spilled) { book.spilled(si, 'A1'); for (const k of book.spills.keys()) { const m = k.startsWith(si + '!') && /^([A-Z]+)(\d+)$/.exec(k.slice(String(si).length + 1)); if (m) { maxR = Math.max(maxR, m[2] - 1); maxC = Math.max(maxC, root.WFormula.colIndex(m[1])); } } } // what arrays put into empty cells
   const lines = [];
   for (let r = 0; r <= maxR; r++) {
    const cols = [];
@@ -49,7 +52,7 @@
     const a = colName(c) + (r + 1);
     const cell = sh.cells[a];
     let v = '';
-    if (cell) v = book && typeof cell.v === 'string' && cell.v[0] === '=' ? book.display(model.sheets.indexOf(sh), a) : cell.v;
+    if ((!cell || cell.v == null || cell.v === '') && book && book.spilled && book.spilled(si, a)) v = book.display(si, a); else if (cell) v = book && (typeof cell.v === 'string' && cell.v[0] === '=' || isDay(cell)) ? book.display(model.sheets.indexOf(sh), a) : cell.v;
     v = v == null ? '' : String(v);
     if (v.includes(delim) || /["\r\n]/.test(v) || /^\s|\s$/.test(v)) v = '"' + v.replace(/"/g, '""') + '"';
     cols.push(v);

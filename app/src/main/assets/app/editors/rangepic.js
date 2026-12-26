@@ -1,0 +1,26 @@
+// A picture of the selected cells, to save as PNG or paste into a chat or a document.
+(function (root) {
+ 'use strict';
+ const { h, dialog, snackbar } = root.WUI, FM = root.WFormula, A = FM.addr, MAX = 200;
+ const area = ed => { const s = ed.sel, one = s.r0 === s.r1 && s.c0 === s.c1; return one ? { r0: 0, c0: 0, r1: ed.used.r, c1: ed.used.c } : { r0: s.r0, c0: s.c0, r1: Math.min(s.r1, Math.max(s.r0, ed.used.r)), c1: Math.min(s.c1, Math.max(s.c0, ed.used.c)) }; };
+ // the printed table already knows formats, colours, merges and hidden rows
+ function table(ed, g) { const old = ed.sh.print; let html; ed.sh.print = { area: A(g.r0, g.c0) + ':' + A(g.r1, g.c1) }; try { html = ed.printHtml(); } finally { if (old) ed.sh.print = old; else delete ed.sh.print; } const d = document.createElement('div'); d.innerHTML = html; return d.querySelector('table'); }
+ async function draw(ed, g, o) {
+  const t = table(ed, g), pad = o.pad ? 24 : 0, box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-99999px;top:0;width:max-content;background:#fff;color:#1f1f1f;padding:' + pad + 'px;box-sizing:border-box'; t.className = ''; t.style.cssText = 'border-collapse:collapse;table-layout:fixed;font:10pt Arial,"Malgun Gothic",sans-serif;color:#1f1f1f;margin:0;width:' + Array.from(t.querySelectorAll('col')).reduce((n, c) => n + (parseFloat(c.style.width) || 0), 0) + 'px';
+  for (const td of t.querySelectorAll('td')) { const own = td.getAttribute('style') || ''; td.setAttribute('style', 'padding:2px 4px;overflow:hidden;height:20px;box-sizing:border-box;' + own); for (const s of ['top', 'right', 'bottom', 'left']) { const w = td.style.getPropertyValue('border-' + s + '-style'); if (!w || w === 'none' || !/border-/.test(own)) td.style.setProperty('border-' + s, o.lines ? '1px solid #dadce0' : '0', 'important'); } }
+  if (o.title) { const p = document.createElement('div'); p.textContent = o.title; p.style.cssText = 'font:bold 13pt "Malgun Gothic",sans-serif;margin:0 0 10px'; box.append(p); }
+  box.append(t); document.body.append(box); const W = Math.ceil(box.offsetWidth), H = Math.ceil(box.offsetHeight), k = Math.min(2, 8000 / W, 8000 / H); box.remove(); box.style.position = 'static'; box.style.left = ''; box.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W * k + '" height="' + H * k + '" viewBox="0 0 ' + W + ' ' + H + '"><foreignObject x="0" y="0" width="' + W + '" height="' + H + '">' + new XMLSerializer().serializeToString(box) + '</foreignObject></svg>', im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('표를 그림으로 만들지 못했습니다.')); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }), cv = document.createElement('canvas'); cv.width = Math.round(W * k); cv.height = Math.round(H * k); const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height); return cv;
+ }
+ async function open(ed) {
+  if (ed.editing) ed.commit(); if (!Object.keys(ed.sh.cells).length) { snackbar('그림으로 만들 내용이 없습니다.'); return; } const g = area(ed); if (g.r1 - g.r0 >= MAX || g.c1 - g.c0 >= 50) { snackbar('한 번에 ' + MAX + '행 50열까지 됩니다. 범위를 줄여 주세요.'); return; }
+  const tick = (t, on) => { const i = h('input', { type: 'checkbox' }); i.checked = on; i.addEventListener('change', paint); return { i, el: h('label', null, i, h('span', { text: t })) }; }, view = h('div.rp-view'), title = h('input', { placeholder: '비워 두면 제목 없이' }), lines = tick('칸 사이 선', true), pad = tick('둘레에 여백', true); let cv = null, turn = 0, wait = 0;
+  async function paint() { const me = ++turn; try { const c = await draw(ed, g, { lines: lines.i.checked, pad: pad.i.checked, title: title.value.trim() }); if (me !== turn) return; cv = c; view.replaceChildren(c); } catch (e) { view.textContent = e.message; } }
+  title.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(paint, 150); }); await paint();
+  const pick = await dialog({ title: '선택한 범위를 그림으로', body: h('div.stack', null, h('p.t-body-s.muted', { text: A(g.r0, g.c0) + ':' + A(g.r1, g.c1) + ' 범위입니다. 차트는 들어가지 않습니다.', style: { margin: 0 } }), view, h('div.field', null, h('label', { text: '제목' }), title), h('div.sh-checks', null, lines.el, pad.el)), actions: [{ label: '취소', value: '' }, { label: '복사', value: 'copy' }, { label: 'PNG로 저장', value: 'save', default: true }] });
+  if (!pick) return; clearTimeout(wait); await paint(); if (!cv) return; const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  if (pick === 'copy') { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); snackbar('그림을 복사했습니다. 붙여넣을 곳에서 Ctrl+V를 누르세요.'); } catch (_) { snackbar('이 기기에서는 그림을 복사할 수 없습니다. PNG로 저장해 주세요.'); } return; }
+  const url = cv.toDataURL('image/png'), got = await ed.ctx.host.call('saveFile', { path: '', name: ((ed.ctx.doc && ed.ctx.doc.name) || '시트') + '_' + ed.sh.name.replace(/[\\/:*?"<>|]/g, ' ') + '.png', ext: 'png', kind: 'image', saveAs: true, data: url.slice(url.indexOf(',') + 1), formats: ['png'] }).catch(e => { ed.ctx.app.errorDialog('PNG로 저장하지 못했습니다', e); }); if (got) snackbar('그림으로 저장했습니다.');
+ }
+ root.WRangePic = { open, draw, area };
+})(window);

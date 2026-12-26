@@ -177,9 +177,15 @@
   function entries() {
    let list = Store.recent();
    if (state.filter !== 'all') list = list.filter(r => r.kind === state.filter);
-   if (state.q) list = list.filter(r => (r.name + '.' + (r.ext || '') + ' ' + (r.path || '')).toLowerCase().includes(state.q));
+   if (state.q) list = list.filter(r => root.WSearch.score(r.name + '.' + (r.ext || '') + ' ' + (r.path || ''), state.q) || contentOf(r).includes(state.q));
    const cmp = { time: (a, b) => b.time - a.time, name: (a, b) => a.name.localeCompare(b.name, 'ko'), kind: (a, b) => (a.kind || '').localeCompare(b.kind || '') || b.time - a.time }[state.sort];
    return list.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || cmp(a, b));
+  }
+  // the beginning of each document is kept with its thumbnail, so the search can look inside too
+  function contentOf(r) {
+   const t = r.thumb; if (!t) return '';
+   const strip = s => String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ');
+   return (t.html ? strip(t.html) : t.cells ? t.cells.flat().join(' ') : (t.items || []).map(i => strip(i.html)).join(' ')).toLowerCase();
   }
   function itemMenu(btn, r) {
    menu(btn, [
@@ -272,7 +278,8 @@
    h('div.row', null, h('span', null, h('div.t-title-s', { text: '단축키 프리셋' }), h('div.t-body-s.muted', { text: '한컴오피스 모드: Alt+L 글자 모양, Alt+T 문단 모양' })), keymapGroup),
    sw('ruler', '문서 눈금자 표시'),
    sw('autosave', '파일에 자동 저장', '저장한 적 있는 파일은 고칠 때마다 같은 형식으로 다시 씁니다. 끄면 변경 사항은 저장할 때까지 이 기기에 임시 보관됩니다.'),
-   sw('spell', '맞춤법 검사 표시'));
+   sw('history', '버전 기록 보관', '열거나 저장한 내용을 이 기기에 60일까지 보관해 되돌릴 수 있게 합니다. 암호를 건 문서는 보관하지 않습니다.'),
+   sw('spell', '브라우저 맞춤법 표시'));
   const body = h('div.settings-body', null, prefList);
   if (App.platform !== 'web') {
    const status = h('span.t-body-s.muted', { role: 'status', text: App.updateStatus || '' });

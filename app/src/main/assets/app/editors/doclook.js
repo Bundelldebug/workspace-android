@@ -4,11 +4,11 @@
  const { h, dialog, snackbar } = root.WUI;
  // heads: [size, bold, colour is the accent?] for title, subtitle, h1 … h4
  const LOOKS = [
-  { id: 'plain', label: '기본', font: '맑은 고딕', size: 11, line: 1.5, color: '1F1F1F', heads: [[26, 0, 0], [15, 0, 0], [20, 0, 0], [16, 0, 0], [14, 0, 0], [12, 0, 0]] },
-  { id: 'report', label: '보고서', font: '맑은 고딕', size: 11, line: 1.6, color: '1F4E79', heads: [[24, 1, 1], [14, 0, 0], [17, 1, 1], [14, 1, 1], [12, 1, 0], [11, 1, 0]] },
-  { id: 'office', label: '공문', font: '바탕', size: 12, line: 1.6, color: '000000', heads: [[20, 1, 0], [14, 0, 0], [16, 1, 0], [14, 1, 0], [13, 1, 0], [12, 1, 0]] },
-  { id: 'essay', label: '논문', font: '바탕', size: 10, line: 1.8, color: '000000', heads: [[18, 1, 0], [12, 0, 0], [14, 1, 0], [12, 1, 0], [11, 1, 0], [10, 1, 0]] },
-  { id: 'notice', label: '안내문', font: '돋움', size: 12, line: 1.7, color: '146C43', heads: [[28, 1, 1], [16, 0, 0], [20, 1, 1], [16, 1, 1], [14, 1, 0], [12, 1, 0]] }
+  { id: 'plain', label: WT('기본'), font: '맑은 고딕', size: 11, line: 1.5, color: '1F1F1F', heads: [[26, 0, 0], [15, 0, 0], [20, 0, 0], [16, 0, 0], [14, 0, 0], [12, 0, 0]] },
+  { id: 'report', label: WT('보고서'), font: '맑은 고딕', size: 11, line: 1.6, color: '1F4E79', heads: [[24, 1, 1], [14, 0, 0], [17, 1, 1], [14, 1, 1], [12, 1, 0], [11, 1, 0]] },
+  { id: 'office', label: WT('공문'), font: '바탕', size: 12, line: 1.6, color: '000000', heads: [[20, 1, 0], [14, 0, 0], [16, 1, 0], [14, 1, 0], [13, 1, 0], [12, 1, 0]] },
+  { id: 'essay', label: WT('논문'), font: '바탕', size: 10, line: 1.8, color: '000000', heads: [[18, 1, 0], [12, 0, 0], [14, 1, 0], [12, 1, 0], [11, 1, 0], [10, 1, 0]] },
+  { id: 'notice', label: WT('안내문'), font: '돋움', size: 12, line: 1.7, color: '146C43', heads: [[28, 1, 1], [16, 0, 0], [20, 1, 1], [16, 1, 1], [14, 1, 0], [12, 1, 0]] }
  ];
  const COLORS = ['1F1F1F', '1F4E79', '146C43', '7B2D26', '5B3E96', '8A5A00'], FONTS = ['맑은 고딕', '나눔고딕', '바탕', '돋움', '굴림'];
  const BLOCKS = 'p, h1, h2, h3, h4, h5, h6, li', INNER = 'p, h1, h2, h3, h4, h5, h6, ul, ol, table, div, blockquote, nav, pre, hr';
@@ -52,25 +52,25 @@
  }
  const tint = c => '#' + [0, 2, 4].map(i => Math.round(255 - (255 - parseInt(c.substr(i, 2), 16)) * .14).toString(16).padStart(2, '0')).join('');
  async function open(ed) {
-  if (!targets(ed.ed).length) { snackbar('글을 먼저 쓴 다음 문서 모양을 골라 주세요.'); return; }
+  if (!targets(ed.ed).length) { snackbar(WT('글을 먼저 쓴 다음 문서 모양을 골라 주세요.')); return; }
   let look = LOOKS[1], color = look.color;
   const font = h('select', null, FONTS.map(f => h('option', { value: f, text: f }))), size = h('select', null, [9, 10, 11, 12, 13, 14].map(n => h('option', { value: String(n), text: n + 'pt' }))), tables = h('input', { type: 'checkbox', checked: true });
-  const page = h('div.dc-edit'), box = h('div.lk-view', { 'aria-label': '미리보기' }, page), first = Array.from(ed.stripped().children).filter(x => !x.matches('nav, hr') && x.textContent.trim());
+  const page = h('div.dc-edit'), box = h('div.lk-view', { 'aria-label': WT('미리보기') }, page), first = Array.from(ed.stripped().children).filter(x => !x.matches('nav, hr') && x.textContent.trim());
   // the preview shows a stretch that has a heading, some text and a table if there is one
   const some = first.slice(0, 9), tb = first.find(x => x.matches('table')); if (tb && !some.includes(tb)) some.push(tb);
   const opts = () => ({ font: font.value, size: +size.value, base: look.size, line: look.line, color, heads: look.heads, tables: tables.checked, tint: tint(color) });
   const sets = LOOKS.map(l => h('button.lk-set', { type: 'button', text: l.label, onclick: () => { look = l; color = l.color; font.value = l.font; size.value = String(l.size); draw(); } }));
-  const dots = COLORS.map(c => h('button.lk-dot', { type: 'button', 'aria-label': '강조 색 #' + c, style: { background: '#' + c }, onclick: () => { color = c; draw(); } }));
+  const dots = COLORS.map(c => h('button.lk-dot', { type: 'button', 'aria-label': WT('강조 색 #{0}', c), style: { background: '#' + c }, onclick: () => { color = c; draw(); } }));
   const draw = () => {
    sets.forEach((b, i) => b.setAttribute('aria-pressed', String(LOOKS[i] === look))); dots.forEach((b, i) => b.setAttribute('aria-pressed', String(COLORS[i] === color || COLORS[i] === '1F1F1F' && color === '000000')));
    page.replaceChildren(...some.map(x => x.cloneNode(true))); apply(page, opts());
   };
   [font, size, tables].forEach(x => x.addEventListener('change', draw)); font.value = look.font; size.value = String(look.size); draw();
-  const ok = await dialog({ title: '문서 모양', size: 'wide', body: h('div.lk-body', null, h('div.stack', null, h('div.lk-sets', null, sets), h('div.field', null, h('label', { text: '글꼴' }), font), h('div.field', null, h('label', { text: '본문 크기' }), size), h('div', null, h('div.t-label-l', { text: '제목과 표 색', style: { marginBottom: '8px' } }), h('div.lk-dots', null, dots)), h('div.sh-checks', null, h('label', null, tables, h('span', { text: '표 첫 줄 강조하기' })))), box),
-   actions: [{ label: '취소', value: false }, { label: '적용', value: true, default: true }] });
+  const ok = await dialog({ title: WT('문서 모양'), size: 'wide', body: h('div.lk-body', null, h('div.stack', null, h('div.lk-sets', null, sets), h('div.field', null, h('label', { text: WT('글꼴') }), font), h('div.field', null, h('label', { text: WT('본문 크기') }), size), h('div', null, h('div.t-label-l', { text: WT('제목과 표 색'), style: { marginBottom: '8px' } }), h('div.lk-dots', null, dots)), h('div.sh-checks', null, h('label', null, tables, h('span', { text: WT('표 첫 줄 강조하기') })))), box),
+   actions: [{ label: WT('취소'), value: false }, { label: WT('적용'), value: true, default: true }] });
   if (!ok) return;
   const sel = ed.saveSel(); apply(ed.ed, opts()); ed.loadSel(sel); ed.dirty(); ed.snapshot(); ed.paginate(); ed.syncToolbar();
-  snackbar('문서 모양을 바꿨습니다.');
+  snackbar(WT('문서 모양을 바꿨습니다.'));
  }
  root.WDocLook = { open, apply, LOOKS, tint };
 })(window);

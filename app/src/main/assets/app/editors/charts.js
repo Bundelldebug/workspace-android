@@ -22,10 +22,10 @@
 
  function renderSvg(chart, book, activeSi, dark) {
   const W = Math.max(220, chart.w || 420), H = Math.max(160, chart.h || 260);
-  const fg = dark ? '#E3E3E3' : '#1F1F1F';
-  const sub = dark ? '#9AA0A6' : '#5F6368';
-  const grid = dark ? '#3C4043' : '#E0E2E5';
-  const bg = dark ? '#1E1F22' : '#FFFFFF';
+  const fg = dark ? '#E3E3E3' : root.WPaper.INK.text;
+  const sub = dark ? root.WPaper.INK.axis : root.WPaper.INK.sub;
+  const grid = dark ? '#3C4043' : root.WPaper.INK.grid;
+  const bg = dark ? '#1E1F22' : root.WPaper.INK.white;
   const data = extractData(chart, book, activeSi);
   const type = chart.type || 'col';
   const titleH = chart.title ? 28 : 8;
@@ -35,7 +35,7 @@
   if (chart.title) body += `<text x="${W / 2}" y="20" text-anchor="middle" font-size="13" font-weight="600" fill="${fg}">${esc(chart.title)}</text>`;
 
   if (!data.series.length || !data.labels.length) {
-   body += `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="12" fill="${sub}">표시할 데이터가 없습니다 (${esc(chart.range || '')})</text>`;
+   body += WT('<text x="{0}" y="{1}" text-anchor="middle" font-size="12" fill="{2}">표시할 데이터가 없습니다 ({3})</text>', W / 2, H / 2, sub, esc(chart.range || ''));
    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${body}</svg>`;
   }
 
@@ -71,7 +71,7 @@
      let d = `M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`;
      body += `<path d="${d}" fill="${col}" stroke="${bg}" stroke-width="1.5"/>`;
     }
-    if (slice > .17) { const m = ang + slice / 2, q = ri ? (r + ri) / 2 : r * .68; tags += tag(cx + q * Math.cos(m), cy + q * Math.sin(m) + 3, Math.round(v / sum * 100) + '%', 'middle', '#FFFFFF'); }
+    if (slice > .17) { const m = ang + slice / 2, q = ri ? (r + ri) / 2 : r * .68; tags += tag(cx + q * Math.cos(m), cy + q * Math.sin(m) + 3, Math.round(v / sum * 100) + '%', 'middle', root.WPaper.INK.white); }
     ang += slice;
    });
    if (ri > 0) body += `<circle cx="${cx}" cy="${cy}" r="${ri.toFixed(1)}" fill="${bg}"/>`;
@@ -102,7 +102,7 @@
      const q = stack ? at[si][i] : [0, v], bx = Math.min(xOf(q[0]), xOf(q[1])), bw = Math.max(1, Math.abs(xOf(q[1]) - xOf(q[0])));
      const by = y0 + groupH * 0.14 + (stack ? 0 : si) * barH;
      body += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${(barH - 1).toFixed(1)}" rx="${stack ? 0 : 3}" fill="${PALETTE[si % PALETTE.length]}"/>`;
-     if (v) body += stack ? bw > 22 ? tag(bx + bw / 2, by + barH / 2 + 3, say(q[1] - q[0]), 'middle', '#FFFFFF') : '' : barH > 8 ? xOf(v) > W - 34 && v > 0 ? tag(xOf(v) - 4, by + barH / 2 + 3, say(v), 'end', '#FFFFFF') : tag(xOf(v) + (v < 0 ? -4 : 4), by + barH / 2 + 3, say(v), v < 0 ? 'end' : 'start') : '';
+     if (v) body += stack ? bw > 22 ? tag(bx + bw / 2, by + barH / 2 + 3, say(q[1] - q[0]), 'middle', root.WPaper.INK.white) : '' : barH > 8 ? xOf(v) > W - 34 && v > 0 ? tag(xOf(v) - 4, by + barH / 2 + 3, say(v), 'end', root.WPaper.INK.white) : tag(xOf(v) + (v < 0 ? -4 : 4), by + barH / 2 + 3, say(v), v < 0 ? 'end' : 'start') : '';
     });
    });
   } else {
@@ -130,7 +130,7 @@
       const bx = padL + i * xStep + xStep * 0.16 + (stack ? 0 : si) * bw, q = stack ? at[si][i] : [0, v];
       const y = yOf(q[1]), base = stack ? yOf(q[0]) : yZero, h = Math.abs(base - y);
       body += `<rect x="${bx.toFixed(1)}" y="${Math.min(y, base).toFixed(1)}" width="${Math.max(2, bw - 1).toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" rx="${stack ? 0 : 3}" fill="${col}"/>`;
-      if (v) body += stack ? h > 12 && bw > 20 ? tag(bx + bw / 2, (y + base) / 2 + 3, say(q[1] - q[0]), 'middle', '#FFFFFF') : '' : bw > 9 ? tag(bx + bw / 2, v < 0 ? y + 11 : y - 4, say(v)) : '';
+      if (v) body += stack ? h > 12 && bw > 20 ? tag(bx + bw / 2, (y + base) / 2 + 3, say(q[1] - q[0]), 'middle', root.WPaper.INK.white) : '' : bw > 9 ? tag(bx + bw / 2, v < 0 ? y + 11 : y - 4, say(v)) : '';
      });
     });
    } else if (type === 'line' || type === 'area') {
@@ -168,10 +168,10 @@
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${body}</svg>`;
  }
 
- const TYPES = [['col', '세로 막대'], ['bar', '가로 막대'], ['line', '꺾은선'], ['area', '영역'], ['pie', '원형'], ['doughnut', '도넛'], ['scatter', '분산형']];
+ const TYPES = [['col', WT('세로 막대')], ['bar', WT('가로 막대')], ['line', WT('꺾은선')], ['area', WT('영역')], ['pie', WT('원형')], ['doughnut', WT('도넛')], ['scatter', WT('분산형')]];
  // the choices shared by every chart dialog: stacking, values on the chart, trend line
  function options(ch, type) {
-  const { h } = root.WUI, stack = h('select', null, [['', '나란히'], ['sum', '쌓아서'], ['pct', '쌓아서 100%로']].map(([v, t]) => h('option', { value: v, text: t, selected: (ch.stack || '') === v || null }))), box = (on, t) => { const x = h('input', { type: 'checkbox' }); x.checked = !!on; return [x, h('label', null, x, h('span', { text: t }))]; }, [labels, l1] = box(ch.labels, '값 표시'), [trend, l2] = box(ch.trend, '추세선 넣기'), field = h('div.field', null, h('label', { text: '여러 항목을 그리는 방법' }), stack);
+  const { h } = root.WUI, stack = h('select', null, [['', WT('나란히')], ['sum', WT('쌓아서')], ['pct', WT('쌓아서 100%로')]].map(([v, t]) => h('option', { value: v, text: t, selected: (ch.stack || '') === v || null }))), box = (on, t) => { const x = h('input', { type: 'checkbox' }); x.checked = !!on; return [x, h('label', null, x, h('span', { text: t }))]; }, [labels, l1] = box(ch.labels, WT('값 표시')), [trend, l2] = box(ch.trend, WT('추세선 넣기')), field = h('div.field', null, h('label', { text: WT('여러 항목을 그리는 방법') }), stack);
   const sync = () => { field.style.display = STACK.has(type.value) ? '' : 'none'; l2.style.display = TREND.has(type.value) && !(STACK.has(type.value) && stack.value) ? '' : 'none'; }; type.addEventListener('change', sync); stack.addEventListener('change', sync); sync();
   return { field, checks: [l1, l2], inputs: [stack, labels, trend], write(c) { for (const [k, v] of [['stack', STACK.has(type.value) && stack.value], ['labels', labels.checked], ['trend', trend.checked && l2.style.display !== 'none']]) if (v) c[k] = v; else delete c[k]; return c; } };
  }

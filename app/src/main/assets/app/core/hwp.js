@@ -11,15 +11,14 @@
   try { return await root.WZip.inflateRaw(data); }
   catch (_) {
    // trailing bytes after the deflate stream make the platform decoder throw — retry with a streaming reader
-   try {
-    const ds = new DecompressionStream('deflate-raw');
-    const writer = ds.writable.getWriter();
-    writer.write(data).catch(() => {}); writer.close().catch(() => {});
-    const reader = ds.readable.getReader(); const parts = []; let total = 0;
-    while (true) { let r; try { r = await reader.read(); } catch (e) { break; } if (r.done) break; parts.push(r.value); total += r.value.length; }
-    const out = new Uint8Array(total); let p = 0; for (const x of parts) { out.set(x, p); p += x.length; }
-    return out;
-   } catch (e) { return data; }
+   const ds = new DecompressionStream('deflate-raw');
+   const writer = ds.writable.getWriter();
+   writer.write(data).catch(() => {}); writer.close().catch(() => {}); // the reader below meets the same error
+   const reader = ds.readable.getReader(); const parts = []; let total = 0;
+   while (true) { let r; try { r = await reader.read(); } catch (e) { break; } if (r.done) break; parts.push(r.value); total += r.value.length; }
+   if (!total && data.length) throw new Error(WT('문서의 압축된 부분을 풀지 못했습니다. 파일이 손상된 것 같습니다.'));
+   const out = new Uint8Array(total); let p = 0; for (const x of parts) { out.set(x, p); p += x.length; }
+   return out;
   }
  }
 
@@ -282,24 +281,26 @@
   const d = root.WZip.toU8(bytes);
   const cf = root.WCfb.open(d);
   const fh = cf.read('FileHeader');
-  if (!fh || fh.length < 40) throw new Error('HWP 헤더를 읽을 수 없습니다.');
+  if (!fh || fh.length < 40) throw new Error(WT('HWP 헤더를 읽을 수 없습니다.'));
   const sig = String.fromCharCode.apply(null, fh.subarray(0, 17));
-  if (!/HWP Document File/.test(sig)) throw new Error('HWP 5.0 문서가 아닙니다. (HWP 3.x 이전 형식은 지원하지 않습니다)');
+  if (!/HWP Document File/.test(sig)) throw new Error(WT('HWP 5.0 문서가 아닙니다. (HWP 3.x 이전 형식은 지원하지 않습니다)'));
   const flags = u32(fh, 36);
   const compressed = !!(flags & 1);
-  if (flags & 2) throw new Error('암호가 설정된 HWP 문서는 열 수 없습니다.');
+  if (flags & 2) throw new Error(WT('암호가 설정된 HWP 문서는 열 수 없습니다.'));
   const distribution = !!(flags & 4);
   const di = cf.read('DocInfo');
-  const info = docInfo(di ? records(compressed ? await inflateSafe(di) : di) : []);
+  // what could not be read is told to the user (notice), never passed over
+  let broken = null; const lostPics = new Set(), part = async (raw, zipped) => { try { return zipped ? await inflateSafe(raw) : raw; } catch (e) { broken = e; return null; } };
+  const head = di && await part(di, compressed), info = docInfo(head ? records(head) : []);
   info.images = {}; info.used = new Set();
   let budget = 48 * 1024 * 1024;
   const loadImg = async (id, name) => {
    if (info.images[id]) return;
    let raw = cf.read(name);
    if (!raw || !raw.length) return;
-   if (!mime(raw) && compressed) raw = await inflateSafe(raw);
+   if (!mime(raw) && compressed) raw = await inflateSafe(raw).catch(() => raw);
    const m = mime(raw);
-   if (!m || raw.length > budget) return;
+   if (!m || raw.length > budget) { lostPics.add(id); return; }
    budget -= raw.length;
    info.images[id] = 'data:' + m + ';base64,' + root.WZip.b64encode(raw);
   };
@@ -310,16 +311,19 @@
    const raw = cf.read((distribution ? 'ViewText/Section' : 'BodyText/Section') + s);
    if (!raw) break;
    if (s > 0 && blocks.length) blocks.push({ type: 'pagebreak' });
-   const sec = distribution ? await decryptViewText(raw, compressed) : (compressed ? await inflateSafe(raw) : raw);
+   const sec = distribution ? await decryptViewText(raw, compressed) : await part(raw, compressed);
    if (sec && sec.length) renderRange(records(sec), 0, Infinity, 0, info, blocks);
   }
   const hasText = F().blocksToText(blocks).trim().length > 0;
+  let previewOnly = false;
   if (!hasText && !blocks.some(b => b.type === 'table')) {
    const prv = cf.read('PrvText');
-   if (prv && prv.length >= 2) new TextDecoder('utf-16le').decode(prv).split(/\r?\n/).forEach(l => blocks.push({ type: 'p', ps: {}, runs: [{ text: l }] }));
+   if (prv && prv.length >= 2) { const lines = new TextDecoder('utf-16le').decode(prv).split(/\r?\n/); previewOnly = lines.some(l => l.trim()); lines.forEach(l => blocks.push({ type: 'p', ps: {}, runs: [{ text: l }] })); }
+   if (broken && !previewOnly) throw broken;
   }
   for (const id in info.images) if (!info.used.has(+id)) blocks.push({ type: 'p', ps: { align: 'center' }, runs: [{ image: { src: info.images[id] } }] });
-  return { kind: 'docs', html: F().blocksToHtml(blocks), readOnlyHint: distribution ? '배포용 문서' : '' };
+  const notice = [previewOnly ? WT('본문을 읽지 못해 파일에 든 미리 보기 글자만 열었습니다.') : broken ? WT('파일의 일부가 손상되어 읽을 수 있는 부분만 열었습니다.') : '', lostPics.size ? WT('그림이나 개체 {0}개를 가져오지 못했습니다.', lostPics.size) : ''].filter(Boolean).join(' ');
+  return Object.assign({ kind: 'docs', html: F().blocksToHtml(blocks), readOnlyHint: distribution ? WT('배포용 문서') : '' }, notice ? { notice } : null);
  }
 
  root.WHwp = { read, cfb: b => root.WCfb.open(b), records };

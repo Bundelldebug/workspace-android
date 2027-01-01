@@ -5,10 +5,10 @@
  const FONTS = ['맑은 고딕', '나눔고딕', '바탕', '돋움', '굴림', '궁서', 'Arial', 'Calibri', 'Cambria', 'Georgia', 'Times New Roman', 'Verdana', 'Consolas', 'Courier New'];
  const SIZES = [8, 9, 10, 11, 12, 14, 18, 24, 30, 36, 48, 60, 72, 96];
  const STYLES = [
-  { tag: 'p', label: '본문', cls: '' }, { tag: 'p', cls: 'title', label: '제목', css: 'font-size:26pt' }, { tag: 'p', cls: 'subtitle', label: '부제목', css: 'font-size:15pt;color:#5f6368' },
-  { tag: 'h1', label: '제목 1', css: 'font-size:20pt' }, { tag: 'h2', label: '제목 2', css: 'font-size:16pt' }, { tag: 'h3', label: '제목 3', css: 'font-size:14pt;color:#434343' },
-  { tag: 'h4', label: '제목 4', css: 'font-size:12pt;color:#666' }, { tag: 'blockquote', label: '인용' }, { tag: 'pre', label: '코드', css: 'font-family:Consolas' }];
- const PAGE_SIZES = { A4: [794, 1123], A5: [559, 794], B5: [665, 945], Letter: [816, 1056], Legal: [816, 1344] };
+  { tag: 'p', label: WT('본문'), cls: '' }, { tag: 'p', cls: 'title', label: WT('제목'), css: 'font-size:26pt' }, { tag: 'p', cls: 'subtitle', label: WT('부제목'), css: 'font-size:15pt;color:' + root.WPaper.INK.sub + '' },
+  { tag: 'h1', label: WT('제목 1'), css: 'font-size:20pt' }, { tag: 'h2', label: WT('제목 2'), css: 'font-size:16pt' }, { tag: 'h3', label: WT('제목 3'), css: 'font-size:14pt;color:#434343' },
+  { tag: 'h4', label: WT('제목 4'), css: 'font-size:12pt;color:#666' }, { tag: 'blockquote', label: WT('인용') }, { tag: 'pre', label: WT('코드'), css: 'font-family:Consolas' }];
+ const PAGE_SIZES = Object.fromEntries(['A4', 'A5', 'B5', 'Letter', 'Legal'].map(k => [k, [root.WPaper.PX[k].w, root.WPaper.PX[k].h]]));
  const GAP = 16;
  const SPECIAL = '※★☆○●◎◇◆□■△▲▽▼→←↑↓↔〓◁◀▷▶♤♠♡♥♧♣⊙◈▣·‥…§¶†‡°±×÷≠≤≥∞∴♂♀∠⊥⌒∂∇≡≒≪≫√∽∝∵∫∬∈∋⊆⊇⊂⊃∪∩∧∨￢⇒⇔∀∃㉠㉡㉢㉣①②③④⑤⑥⑦⑧⑨⑩ⅰⅱⅲⅳⅴⅠⅡⅢⅣⅤ¹²³ⁿ₁₂₃€£¥₩¢';
 
@@ -18,7 +18,7 @@
    // the model keeps the page in points; the editor lays out in CSS px
    const mp = model.page || {}, mm = mp.margin || {};
    const px = (v, d) => Math.round((v != null ? +v : d) * 4 / 3);
-   this.page = { w: px(mp.w, 595.3), h: px(mp.h, 841.9), margin: { top: px(mm.t, 72), bottom: px(mm.b, 72), left: px(mm.l, 72), right: px(mm.r, 72) }, header: mp.header || '', footer: mp.footer || '', headerFirst: mp.headerFirst || '', footerFirst: mp.footerFirst || '', diffFirst: !!mp.diffFirst, cols: mp.cols || 1, watermark: mp.watermark ? Object.assign({}, mp.watermark) : null };
+   this.page = { w: px(mp.w, root.WPaper.PT.A4.w), h: px(mp.h, root.WPaper.PT.A4.h), margin: { top: px(mm.t, root.WPaper.MARGIN), bottom: px(mm.b, root.WPaper.MARGIN), left: px(mm.l, root.WPaper.MARGIN), right: px(mm.r, root.WPaper.MARGIN) }, header: mp.header || '', footer: mp.footer || '', headerFirst: mp.headerFirst || '', footerFirst: mp.footerFirst || '', diffFirst: !!mp.diffFirst, cols: mp.cols || 1, watermark: mp.watermark ? Object.assign({}, mp.watermark) : null };
    this.footnotes = Array.isArray(model.footnotes) ? model.footnotes.map(f => Object.assign({}, f)) : [];
    this.comments = Array.isArray(model.comments) ? model.comments.map(c => Object.assign({}, c)) : [];
    this.trackChanges = false;
@@ -39,7 +39,7 @@
    this.canvas = h('div.dc-canvas');
    this.ruler = h('div.dc-ruler', { hidden: !this.showRuler });
    this.pagesLayer = h('div.dc-pages');
-   this.ed = h('div.dc-edit', { contenteditable: 'true', spellcheck: String(root.WStore.settings.spell !== false), role: 'textbox', 'aria-multiline': 'true', 'aria-label': '문서 본문' });
+   this.ed = h('div.dc-edit', { contenteditable: 'true', spellcheck: String(root.WStore.settings.spell !== false), role: 'textbox', 'aria-multiline': 'true', 'aria-label': WT('문서 본문') });
    this.ed.innerHTML = this.clean(this.html);
    if (!this.ed.firstElementChild) this.ed.innerHTML = '<p><br></p>';
    if (this.showMarks) this.ed.classList.add('show-marks');
@@ -85,45 +85,45 @@
   buildToolbar(t) {
    const sep = () => h('span.vsep');
    const x = this.tbEls = {};
-   x.undo = this.tb('undo', '실행 취소', () => this.undo(), { key: 'Ctrl+Z' });
-   x.redo = this.tb('redo', '다시 실행', () => this.redo(), { key: 'Ctrl+Y' });
-   x.print = this.tb('print', '인쇄', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true })), { key: 'Ctrl+P' });
-   x.paint = this.tb('paint', '서식 복사', () => this.paintFormat());
-   x.zoom = this.sel('100%', 64, b => menu(b, ['fit', 50, 75, 90, 100, 125, 150, 200].map(z => ({ label: z === 'fit' ? '너비에 맞춤' : z + '%', check: this.zoom === z, value: z }))).then(v => { if (v != null) { this.zoom = v; this.applyZoom(); } }));
+   x.undo = this.tb('undo', WT('실행 취소'), () => this.undo(), { key: 'Ctrl+Z' });
+   x.redo = this.tb('redo', WT('다시 실행'), () => this.redo(), { key: 'Ctrl+Y' });
+   x.print = this.tb('print', WT('인쇄'), () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true })), { key: 'Ctrl+P' });
+   x.paint = this.tb('paint', WT('서식 복사'), () => this.paintFormat());
+   x.zoom = this.sel('100%', 64, b => menu(b, ['fit', 50, 75, 90, 100, 125, 150, 200].map(z => ({ label: z === 'fit' ? WT('너비에 맞춤') : z + '%', check: this.zoom === z, value: z }))).then(v => { if (v != null) { this.zoom = v; this.applyZoom(); } }));
    x.zoom.classList.add('tb-zoom');
-   x.style = this.sel('본문', 92, b => menu(b, STYLES.map(s => ({ label: s.label, style: s.css, check: this.curStyle === s.label, value: s }))).then(s => s && this.setBlock(s)));
+   x.style = this.sel(WT('본문'), 92, b => menu(b, STYLES.map(s => ({ label: s.label, style: s.css, check: this.curStyle === s.label, value: s }))).then(s => s && this.setBlock(s)));
    x.font = this.sel('맑은 고딕', 108, b => menu(b, FONTS.map(f => ({ label: f, style: 'font-family:"' + f + '"', check: this.curFont === f, value: f }))).then(f => f && this.exec('fontName', f)));
-   const minus = this.tb('remove', '글꼴 크기 줄이기', () => this.bumpSize(-1));
-   const plus = this.tb('add', '글꼴 크기 늘리기', () => this.bumpSize(1));
+   const minus = this.tb('remove', WT('글꼴 크기 줄이기'), () => this.bumpSize(-1));
+   const plus = this.tb('add', WT('글꼴 크기 늘리기'), () => this.bumpSize(1));
    minus.classList.add('sm'); plus.classList.add('sm');
-   x.size = h('input', { 'aria-label': '글꼴 크기', value: '11', inputmode: 'numeric' });
+   x.size = h('input', { 'aria-label': WT('글꼴 크기'), value: '11', inputmode: 'numeric' });
    x.size.addEventListener('mousedown', () => { this.savedRange = this.range(); });
    x.size.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this.restoreRange(); this.setSize(+x.size.value); this.ed.focus(); } });
    x.size.addEventListener('focus', () => { this.savedRange = this.range() || this.savedRange; menu(x.size, SIZES.map(s => ({ label: String(s), value: s })), { focus: false }).then(v => { if (v) { this.restoreRange(); this.setSize(v); } }); });
    const sizebox = h('span.sizebox', null, minus, x.size, plus);
-   x.bold = this.tb('bold', '굵게', () => this.exec('bold'), { key: 'Ctrl+B' });
-   x.italic = this.tb('italic', '기울임꼴', () => this.exec('italic'), { key: 'Ctrl+I' });
-   x.underline = this.tb('underline', '밑줄', () => this.exec('underline'), { key: 'Ctrl+U' });
-   x.color = this.tb('text_color', '글자 색', (e, b) => { const r = this.range(); colorPicker(b, this.curColor).then(c => { if (c == null) return; this.restoreRange(r); this.exec('foreColor', c || '#000000'); }); });
+   x.bold = this.tb('bold', WT('굵게'), () => this.exec('bold'), { key: 'Ctrl+B' });
+   x.italic = this.tb('italic', WT('기울임꼴'), () => this.exec('italic'), { key: 'Ctrl+I' });
+   x.underline = this.tb('underline', WT('밑줄'), () => this.exec('underline'), { key: 'Ctrl+U' });
+   x.color = this.tb('text_color', WT('글자 색'), (e, b) => { const r = this.range(); colorPicker(b, this.curColor).then(c => { if (c == null) return; this.restoreRange(r); this.exec('foreColor', c || root.WPaper.INK.black); }); });
    x.color.classList.add('swatch-ic');
-   x.hilite = this.tb('highlight', '강조 색', (e, b) => { const r = this.range(); colorPicker(b, '', { none: '없음' }).then(c => { if (c == null) return; this.restoreRange(r); this.exec('hiliteColor', c || 'transparent'); }); });
+   x.hilite = this.tb('highlight', WT('강조 색'), (e, b) => { const r = this.range(); colorPicker(b, '', { none: WT('없음') }).then(c => { if (c == null) return; this.restoreRange(r); this.exec('hiliteColor', c || 'transparent'); }); });
    x.hilite.classList.add('swatch-ic');
-   x.link = this.tb('link', '링크 삽입', () => this.insertLink(), { key: 'Ctrl+K' });
-   x.image = this.tb('image', '이미지 삽입', () => this.insertImage());
-   x.table = this.tb('table', '표 삽입', (e, b) => this.tablePicker(b));
-   x.align = this.tb('align_left', '정렬', (e, b) => menu(b, [['justifyLeft', '왼쪽 정렬', 'align_left', 'Ctrl+Shift+L'], ['justifyCenter', '가운데 정렬', 'align_center', 'Ctrl+Shift+E'], ['justifyRight', '오른쪽 정렬', 'align_right', 'Ctrl+Shift+R'], ['justifyFull', '양쪽 정렬', 'align_justify', 'Ctrl+Shift+J']].map(([c, l, i, k]) => ({ label: l, icon: i, key: k, on: this.curAlign === c, value: c }))).then(c => c && this.exec(c)));
-   x.spacing = this.tb('line_spacing', '줄 및 단락 간격', (e, b) => this.spacingMenu(b));
-   x.check = this.tb('checklist', '체크리스트', () => this.toggleChecklist());
-   x.bullet = this.tb('list_bullet', '글머리 기호', () => this.list(false));
-   x.number = this.tb('list_number', '번호 매기기', () => this.list(true));
-   x.outdent = this.tb('indent_less', '내어쓰기', () => this.exec('outdent'));
-   x.indent = this.tb('indent_more', '들여쓰기', () => this.exec('indent'));
-   x.clear = this.tb('format_clear', '서식 지우기', () => this.clearFormat(), { key: 'Ctrl+\\' });
-   x.marks = this.tb('pilcrow', '조판 부호 표시', () => this.toggleMarks(), { key: 'Ctrl+Shift+8' });
+   x.link = this.tb('link', WT('링크 삽입'), () => this.insertLink(), { key: 'Ctrl+K' });
+   x.image = this.tb('image', WT('이미지 삽입'), () => this.insertImage());
+   x.table = this.tb('table', WT('표 삽입'), (e, b) => this.tablePicker(b));
+   x.align = this.tb('align_left', WT('정렬'), (e, b) => menu(b, [['justifyLeft', WT('왼쪽 정렬'), 'align_left', 'Ctrl+Shift+L'], ['justifyCenter', WT('가운데 정렬'), 'align_center', 'Ctrl+Shift+E'], ['justifyRight', WT('오른쪽 정렬'), 'align_right', 'Ctrl+Shift+R'], ['justifyFull', WT('양쪽 정렬'), 'align_justify', 'Ctrl+Shift+J']].map(([c, l, i, k]) => ({ label: l, icon: i, key: k, on: this.curAlign === c, value: c }))).then(c => c && this.exec(c)));
+   x.spacing = this.tb('line_spacing', WT('줄 및 단락 간격'), (e, b) => this.spacingMenu(b));
+   x.check = this.tb('checklist', WT('체크리스트'), () => this.toggleChecklist());
+   x.bullet = this.tb('list_bullet', WT('글머리 기호'), () => this.list(false));
+   x.number = this.tb('list_number', WT('번호 매기기'), () => this.list(true));
+   x.outdent = this.tb('indent_less', WT('내어쓰기'), () => this.exec('outdent'));
+   x.indent = this.tb('indent_more', WT('들여쓰기'), () => this.exec('indent'));
+   x.clear = this.tb('format_clear', WT('서식 지우기'), () => this.clearFormat(), { key: 'Ctrl+\\' });
+   x.marks = this.tb('pilcrow', WT('조판 부호 표시'), () => this.toggleMarks(), { key: 'Ctrl+Shift+8' });
    x.marks.setAttribute('aria-pressed', String(this.showMarks));
-   x.fn = this.tb('footnote', '각주 삽입', () => this.insertFootnote(), { key: 'Ctrl+Alt+F' });
-   x.comment = this.tb('comment', '메모 삽입', () => this.insertComment(), { key: 'Ctrl+Alt+M' });
-   x.track = this.tb('track_changes', '변경 내용 추적', () => this.toggleTrackChanges());
+   x.fn = this.tb('footnote', WT('각주 삽입'), () => this.insertFootnote(), { key: 'Ctrl+Alt+F' });
+   x.comment = this.tb('comment', WT('메모 삽입'), () => this.insertComment(), { key: 'Ctrl+Alt+M' });
+   x.track = this.tb('track_changes', WT('변경 내용 추적'), () => this.toggleTrackChanges());
    x.track.setAttribute('aria-pressed', String(this.trackChanges));
    t.append(x.undo, x.redo, x.print, x.paint, sep(), x.zoom, sep(), x.style, sep(), x.font, sep(), sizebox, sep(), x.bold, x.italic, x.underline, x.color, x.hilite, sep(), x.link, x.image, x.table, sep(), x.align, x.spacing, x.check, x.bullet, x.number, x.outdent, x.indent, x.clear, sep(), x.marks, x.fn, x.comment, x.track);
   }
@@ -140,14 +140,14 @@
      const now = new Date().toISOString();
      if (e.inputType === 'insertText' && e.data) {
       e.preventDefault();
-      document.execCommand('insertHTML', false, '<ins class="ws-ins" data-author="사용자" data-date="' + now + '">' + root.WXml.escHtml(e.data) + '</ins>');
+      document.execCommand('insertHTML', false, WT('<ins class="ws-ins" data-author="사용자" data-date="{0}">{1}</ins>', now, root.WXml.escHtml(e.data)));
       this.dirty();
      } else if (/^delete/.test(e.inputType)) {
       const s = getSelection();
       if (s && s.rangeCount && !s.isCollapsed && this.ed.contains(s.anchorNode)) {
        e.preventDefault();
        const txt = s.toString();
-       document.execCommand('insertHTML', false, '<del class="ws-del" data-author="사용자" data-date="' + now + '">' + root.WXml.escHtml(txt) + '</del>');
+       document.execCommand('insertHTML', false, WT('<del class="ws-del" data-author="사용자" data-date="{0}">{1}</del>', now, root.WXml.escHtml(txt)));
        this.dirty();
       }
      }
@@ -319,12 +319,12 @@
   }
   spacingMenu(b) {
    const blk = this.closest('p, h1, h2, h3, h4, h5, h6, li, blockquote');
-   const cur = blk ? blk.style.lineHeight : '';
-   menu(b, [{ header: '줄 간격' }].concat(['1', '1.15', '1.5', '2'].map(v => ({ label: { 1: '1줄', 1.15: '1.15줄', 1.5: '1.5줄', 2: '2줄' }[v], check: cur === v, value: 'lh:' + v })),
-    ['-', { label: '단락 앞에 공백 추가', value: 'before' }, { label: '단락 뒤에 공백 추가', value: 'after' }, { label: '단락 앞뒤 공백 없애기', value: 'none' }])).then(v => {
+   const LINE = root.WPaper.LINE, cur = blk ? parseFloat(blk.style.lineHeight) / LINE : 0; // lines, as in other office programs
+   menu(b, [{ header: WT('줄 간격') }].concat(['1', '1.15', '1.5', '2'].map(v => ({ label: { 1: WT('1줄'), 1.15: WT('1.15줄'), 1.5: WT('1.5줄'), 2: WT('2줄') }[v], check: Math.abs(cur - v) < 0.02, value: 'lh:' + v })),
+    ['-', { label: WT('단락 앞에 공백 추가'), value: 'before' }, { label: WT('단락 뒤에 공백 추가'), value: 'after' }, { label: WT('단락 앞뒤 공백 없애기'), value: 'none' }])).then(v => {
     if (!v) return;
     for (const el of this.blocksInSelection()) {
-     if (v.startsWith('lh:')) el.style.lineHeight = v.slice(3);
+     if (v.startsWith('lh:')) el.style.lineHeight = String(Math.round(v.slice(3) * LINE * 100) / 100);
      else if (v === 'before') el.style.marginTop = '12pt';
      else if (v === 'after') el.style.marginBottom = '12pt';
      else { el.style.marginTop = '0'; el.style.marginBottom = '0'; }
@@ -411,13 +411,15 @@
    const ed = this.ed;
    if (this.composing) return;
    const INLINE = /^(SPAN|B|I|U|S|A|FONT|BR|STRONG|EM|SUB|SUP|CODE|INS|DEL|MARK|IMG)$/, bare = n => n.nodeType === 3 ? !!n.data.trim() : n.nodeType === 1 && INLINE.test(n.tagName);
-   const NEST = ':is(p, h1, h2, h3, h4, h5, h6) > :is(ul, ol, p, table, hr)', LISTS = 'ul > :not(li), ol > :not(li), li > li', SPAN = '[style*="letter-spacing: 0.1px"]';
+   const QUOTES = 'blockquote:not([style]) + blockquote:not([style])', NEST = ':is(p, h1, h2, h3, h4, h5, h6) > :is(ul, ol, p, table, hr)', LISTS = 'ul > :not(li), ol > :not(li), li > li', SPAN = '[style*="letter-spacing"]';
+   const tinyLs = el => { const v = el.style && el.style.letterSpacing; if (!v) return false; const pt = root.WXml.toPt(v); return v === 'normal' || (pt != null && Math.abs(pt) < 0.15); };
    const loose = Array.from(ed.querySelectorAll('ul, ol')).flatMap(l => Array.from(l.childNodes).filter(n => n.nodeType === 3 && n.data.trim()));
-   if (!loose.length && !ed.querySelector(NEST + ', ' + LISTS + ', ' + SPAN) && !Array.from(ed.childNodes).some(n => bare(n) || n.nodeName === 'LI')) return;
+   const badSpans = Array.from(ed.querySelectorAll(SPAN)).filter(tinyLs);
+   if (!loose.length && !badSpans.length && !ed.querySelector(NEST + ', ' + LISTS + ', ' + QUOTES) && !Array.from(ed.childNodes).some(n => bare(n) || n.nodeName === 'LI')) return;
    const s = getSelection(), keep = s.rangeCount && ed.contains(s.anchorNode) ? [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset] : null;
    // words left between list items go back into the item before them
    for (const n of loose) { let li = n.previousElementSibling; if (!li || li.tagName !== 'LI') { li = document.createElement('li'); n.before(li); } const sub = Array.from(li.children).find(c => /^(UL|OL)$/.test(c.tagName)); if (sub) sub.before(n); else li.append(n); }
-   ed.querySelectorAll(SPAN).forEach(el => {
+   badSpans.forEach(el => {
     el.style.removeProperty('letter-spacing');
     if (el.style.fontSize && el.parentElement && getComputedStyle(el).fontSize === getComputedStyle(el.parentElement).fontSize) el.style.removeProperty('font-size');
     if (!el.getAttribute('style')) { el.removeAttribute('style'); if (el.tagName === 'SPAN' && !el.attributes.length) el.replaceWith(...el.childNodes); }
@@ -430,6 +432,8 @@
     const li = document.createElement('li'); if (/^(UL|OL)$/.test(x.tagName)) li.style.listStyle = 'none';
     x.replaceWith(li); li.append(x);
    }
+   // quotes in a row are one quote in every file format
+   for (let q; (q = ed.querySelector(QUOTES));) { const first = q.previousElementSibling; for (const x of [first, q]) if (Array.from(x.childNodes).some(bare)) { const w = document.createElement('p'); w.append(...x.childNodes); x.append(w); } first.append(...q.childNodes); q.remove(); }
    let p = null;
    for (const n of Array.from(ed.childNodes)) {
     if (n.nodeName === 'LI') { const ul = document.createElement('ul'); n.replaceWith(ul); ul.append(n); p = null; continue; }
@@ -569,7 +573,7 @@
    let z = this.zoom;
    if (z === 'fit') z = Math.min(200, Math.max(25, Math.floor((this.canvas.clientWidth - 32) / this.page.w * 100)));
    this.sheet.style.zoom = z / 100;
-   this.tbEls.zoom.set(this.zoom === 'fit' ? '맞춤' : z + '%');
+   this.tbEls.zoom.set(this.zoom === 'fit' ? WT('맞춤') : z + '%');
    this.renderRuler();
   }
 
@@ -578,10 +582,10 @@
   async insertLink() {
    const r = this.range(); if (!r) return;
    const a = this.closest('a');
-   const text = h('input', { value: a ? a.textContent : r.toString(), placeholder: '표시할 텍스트' });
+   const text = h('input', { value: a ? a.textContent : r.toString(), placeholder: WT('표시할 텍스트') });
    const url = h('input', { value: a ? a.getAttribute('href') : '', placeholder: 'https://' });
-   const body = h('div.stack', null, h('div.field', null, h('label', { text: '텍스트' }), text), h('div.field', null, h('label', { text: '링크' }), url));
-   const v = await dialog({ title: a ? '링크 수정' : '링크 삽입', size: 'narrow', body, actions: a ? [{ label: '링크 삭제', value: 'remove', kind: 'text danger' }, { label: '취소', value: null }, { label: '적용', value: 'ok', default: true }] : [{ label: '취소', value: null }, { label: '적용', value: 'ok', default: true }] });
+   const body = h('div.stack', null, h('div.field', null, h('label', { text: WT('텍스트') }), text), h('div.field', null, h('label', { text: WT('링크') }), url));
+   const v = await dialog({ title: a ? WT('링크 수정') : WT('링크 삽입'), size: 'narrow', body, actions: a ? [{ label: WT('링크 삭제'), value: 'remove', kind: 'text danger' }, { label: WT('취소'), value: null }, { label: WT('적용'), value: 'ok', default: true }] : [{ label: WT('취소'), value: null }, { label: WT('적용'), value: 'ok', default: true }] });
    this.restoreRange(r);
    if (v === 'remove' && a) { a.replaceWith(...a.childNodes); this.dirty(); return; }
    if (v !== 'ok' || !url.value.trim()) return;
@@ -592,9 +596,9 @@
   }
   async insertImage() {
    const r = this.range();
-   const img = await this.ctx.host.call('pickImage', {}).catch(e => { this.ctx.app.errorDialog('이미지를 넣지 못했습니다', e); return null; });
+   const img = await this.ctx.host.call('pickImage', {}).catch(e => { this.ctx.app.errorDialog(WT('이미지를 넣지 못했습니다'), e); return null; });
    if (!img || !img.data) return;
-   const mime = /\.png$/i.test(img.name) ? 'image/png' : /\.gif$/i.test(img.name) ? 'image/gif' : /\.webp$/i.test(img.name) ? 'image/webp' : /\.svg$/i.test(img.name) ? 'image/svg+xml' : 'image/jpeg';
+   const mime = root.WFormats.mimeOf(root.WFormats.extOf(img.name));
    this.restoreRange(r);
    this.insertImageSrc('data:' + mime + ';base64,' + img.data);
   }
@@ -605,13 +609,13 @@
     const w = Math.min(maxW, probe.naturalWidth), hgt = Math.round(probe.naturalHeight * w / probe.naturalWidth);
     this.insertHtml('<img src="' + src + '" width="' + w + '" height="' + hgt + '" alt="">');
    };
-   probe.onerror = () => snackbar('이미지를 읽지 못했습니다.');
+   probe.onerror = () => snackbar(WT('이미지를 읽지 못했습니다.'));
    probe.src = src;
   }
   tablePicker(anchor) {
    const r = this.range();
    const grid = h('div.dc-tgrid');
-   const label = h('div.t-label-m.muted', { text: '표 삽입', style: { padding: '4px 8px' } });
+   const label = h('div.t-label-m.muted', { text: WT('표 삽입'), style: { padding: '4px 8px' } });
    for (let y = 1; y <= 8; y++) for (let x = 1; x <= 10; x++) {
     const c = h('button', { type: 'button', 'data-x': x, 'data-y': y });
     c.addEventListener('pointerenter', () => { grid.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.x <= x && +b.dataset.y <= y)); label.textContent = x + ' × ' + y; });
@@ -650,7 +654,7 @@
    const r = this.range();
    const grid = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(12, 32px)', gap: '2px', padding: '8px' } });
    for (const ch of SPECIAL) { const b = h('button.ib.sm.sl', { type: 'button', text: ch, style: { fontSize: '16px', width: '32px', height: '32px' } }); b.addEventListener('click', () => { this.restoreRange(r); this.insertHtml(root.WXml.escHtml(ch)); }); grid.append(b); }
-   dialog({ title: '특수 문자', body: grid, actions: [{ label: '닫기', value: true, default: true }] });
+   dialog({ title: WT('특수 문자'), body: grid, actions: [{ label: WT('닫기'), value: true, default: true }] });
   }
   insertDate() { const d = new Date(); this.insertHtml(d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.'); }
   async cropImage(img) {
@@ -662,22 +666,22 @@
   // what the table of contents shows; every heading gets an id of its own (a copied heading brings its old one along)
   tocHtml() {
    const seen = new Set(), stamp = Date.now().toString(36);
-   return '<div class="toc-head"><span>목차</span><button type="button" class="toc-refresh">목차 업데이트</button></div>' + Array.from(this.ed.querySelectorAll('h1, h2, h3, h4')).filter(x => x.textContent.trim()).map((x, i) => {
+   return WT('<div class="toc-head"><span>목차</span><button type="button" class="toc-refresh">목차 업데이트</button></div>{0}', Array.from(this.ed.querySelectorAll('h1, h2, h3, h4')).filter(x => x.textContent.trim()).map((x, i) => {
     if (!/^h-\w+$/.test(x.id) || seen.has(x.id)) x.id = 'h-' + stamp + i;
     seen.add(x.id);
     return '<a href="#' + x.id + '" style="margin-left:' + (+x.tagName[1] - 1) * 16 + 'pt">' + root.WXml.escHtml(x.textContent.trim()) + '</a>';
-   }).join('');
+   }).join(''));
   }
   insertToc() {
    if (this.ed.querySelector('nav.ws-toc:not(.ws-lof)')) { this.updateToc(); return; }
    const html = this.tocHtml();
-   if (!html.includes('<a ')) { snackbar('목차를 만들려면 제목 1~4 스타일을 쓴 단락이 필요합니다.'); return; }
+   if (!html.includes('<a ')) { snackbar(WT('목차를 만들려면 제목 1~4 스타일을 쓴 단락이 필요합니다.')); return; }
    this.insertHtml('<nav class="ws-toc" contenteditable="false">' + html + '</nav><p><br></p>');
   }
   updateToc() {
    const old = this.ed.querySelector('nav.ws-toc:not(.ws-lof)');
    if (!old) return this.insertToc();
-   old.innerHTML = this.tocHtml(); this.dirty(); this.snapshot(); snackbar('목차를 업데이트했습니다.');
+   old.innerHTML = this.tocHtml(); this.dirty(); this.snapshot(); snackbar(WT('목차를 업데이트했습니다.'));
   }
   renderWatermark() {
    if (!this.wmLayer) return;
@@ -686,38 +690,38 @@
    this.wmLayer.hidden = false;
    this.wmLayer.className = 'dc-watermark' + (wm.angle === 'horiz' ? ' horiz' : '');
    this.wmLayer.innerHTML = '';
-   const col = wm.color ? '#' + String(wm.color).replace(/^#/, '') : '#6B7280';
+   const col = wm.color ? '#' + String(wm.color).replace(/^#/, '') : root.WPaper.INK.slate;
    const sp = h('span', { text: wm.text, style: { opacity: String(wm.opacity != null ? wm.opacity : 0.14), color: col } });
    this.wmLayer.append(sp);
   }
   async watermarkDialog() {
    const cur = this.page.watermark || { text: '', opacity: 0.14, angle: 'diag' };
-   const txt = h('input', { value: cur.text || '', placeholder: '비우면 워터마크 제거 (예: 대외비)' });
-   const presets = h('div.dc-hf-chips', null, ['대외비', '사본', '초안', '기밀', ''].map(p => button(p || '없음', { kind: 'tonal xs', onclick: () => { txt.value = p; } })));
+   const txt = h('input', { value: cur.text || '', placeholder: WT('비우면 워터마크 제거 (예: 대외비)') });
+   const presets = h('div.dc-hf-chips', null, [WT('대외비'), WT('사본'), WT('초안'), WT('기밀'), ''].map(p => button(p || WT('없음'), { kind: 'tonal xs', onclick: () => { txt.value = p; } })));
    const op = h('input', { type: 'range', min: '5', max: '40', value: String(Math.round((cur.opacity != null ? cur.opacity : 0.14) * 100)) });
-   const ang = h('select', null, h('option', { value: 'diag', text: '대각선', selected: (cur.angle || 'diag') === 'diag' || null }), h('option', { value: 'horiz', text: '가로', selected: cur.angle === 'horiz' || null }));
+   const ang = h('select', null, h('option', { value: 'diag', text: WT('대각선'), selected: (cur.angle || 'diag') === 'diag' || null }), h('option', { value: 'horiz', text: WT('가로'), selected: cur.angle === 'horiz' || null }));
    const ok = await dialog({
-    title: '워터마크 설정', size: 'narrow',
-    body: h('div.stack', null, presets, h('div.field', null, h('label', { text: '문구' }), txt), h('div.field', null, h('label', { text: '투명도' }), op), h('div.field', null, h('label', { text: '방향' }), ang)),
-    actions: [{ label: '취소', value: false }, { label: '적용', value: true, default: true }]
+    title: WT('워터마크 설정'), size: 'narrow',
+    body: h('div.stack', null, presets, h('div.field', null, h('label', { text: WT('문구') }), txt), h('div.field', null, h('label', { text: WT('투명도') }), op), h('div.field', null, h('label', { text: WT('방향') }), ang)),
+    actions: [{ label: WT('취소'), value: false }, { label: WT('적용'), value: true, default: true }]
    });
    if (!ok) return;
    const val = txt.value.trim();
-   this.page.watermark = val ? { text: val, opacity: +op.value / 100, angle: ang.value, color: '#6B7280' } : null;
+   this.page.watermark = val ? { text: val, opacity: +op.value / 100, angle: ang.value, color: root.WPaper.INK.slate } : null;
    this.renderWatermark(); this.ctx.changed(); this.snapshot();
   }
   async equationDialog(existingEl) {
    const r = this.range() || this.savedRange;
-   const inp = h('input', { value: existingEl ? (existingEl.dataset.eq || '') : '', placeholder: '예: x = {-b pm sqrt{b^2 - 4ac}} over {2a}' });
+   const inp = h('input', { value: existingEl ? (existingEl.dataset.eq || '') : '', placeholder: WT('예: x = {-b pm sqrt{b^2 - 4ac}} over {2a}') });
    const prev = h('div.dc-eq-prev');
-   const refresh = () => { prev.textContent = root.WFlow.formatHwpEq(inp.value) || '수식 미리보기'; };
+   const refresh = () => { prev.textContent = root.WFlow.formatHwpEq(inp.value) || WT('수식 미리보기'); };
    inp.addEventListener('input', refresh); refresh();
-   const snippets = [['분수', 'a over b'], ['루트', 'sqrt{x}'], ['합계', 'sum_{i=1}^{n}'], ['적분', 'int_{a}^{b}'], ['제곱', 'x^2'], ['α', 'alpha'], ['β', 'beta'], ['θ', 'theta'], ['π', 'pi'], ['Σ', 'sum'], ['Δ', 'delta'], ['±', 'pm'], ['≠', 'ne'], ['≤', 'le'], ['≥', 'ge']];
+   const snippets = [[WT('분수'), 'a over b'], [WT('루트'), 'sqrt{x}'], [WT('합계'), 'sum_{i=1}^{n}'], [WT('적분'), 'int_{a}^{b}'], [WT('제곱'), 'x^2'], ['α', 'alpha'], ['β', 'beta'], ['θ', 'theta'], ['π', 'pi'], ['Σ', 'sum'], ['Δ', 'delta'], ['±', 'pm'], ['≠', 'ne'], ['≤', 'le'], ['≥', 'ge']];
    const btns = h('div.dc-eq-btns', null, snippets.map(([l, code]) => { const b = h('button', { type: 'button', text: l }); b.onclick = () => { inp.value += (inp.value ? ' ' : '') + code; inp.focus(); refresh(); }; return b; }));
    const ok = await dialog({
-    title: '수식 편집기', size: 'narrow',
-    body: h('div.stack', { style: { gap: '10px' } }, btns, h('div.field', null, h('label', { text: '수식 문법 (한글/텍스트)' }), inp), prev),
-    actions: [{ label: '취소', value: false }, { label: '삽입', value: true, default: true }]
+    title: WT('수식 편집기'), size: 'narrow',
+    body: h('div.stack', { style: { gap: '10px' } }, btns, h('div.field', null, h('label', { text: WT('수식 문법 (한글/텍스트)') }), inp), prev),
+    actions: [{ label: WT('취소'), value: false }, { label: WT('삽입'), value: true, default: true }]
    });
    if (!ok || !inp.value.trim()) return;
    const eq = inp.value.trim();
@@ -727,17 +731,17 @@
   }
   async insertBookmark() {
    const r = this.range() || this.savedRange;
-   const name = await prompt('책갈피 삽입', '', { label: '책갈피 이름 (공백 없이)' });
+   const name = await prompt(WT('책갈피 삽입'), '', { label: WT('책갈피 이름 (공백 없이)') });
    if (!name || !name.trim()) return;
    const id = name.trim().replace(/[^\wㄱ-힝-]/g, '_');
    this.restoreRange(r);
-   this.insertHtml('<a class="ws-bm" id="bm-' + root.WXml.escHtml(id) + '" data-bm="' + root.WXml.escHtml(id) + '" title="책갈피: ' + root.WXml.escHtml(id) + '"></a>');
+   this.insertHtml(WT('<a class="ws-bm" id="bm-{0}" data-bm="{1}" title="책갈피: {2}"></a>', root.WXml.escHtml(id), root.WXml.escHtml(id), root.WXml.escHtml(id)));
    if (!this.outline.hidden) this.renderOutline();
-   snackbar('책갈피 ‘' + id + '’를 넣었습니다.');
+   snackbar(WT('책갈피 ‘{0}’를 넣었습니다.', id));
   }
   transformText(mode) {
    const r = this.range();
-   if (!r || r.collapsed) return snackbar('변환할 글자를 먼저 선택하세요.');
+   if (!r || r.collapsed) return snackbar(WT('변환할 글자를 먼저 선택하세요.'));
    const src = r.toString();
    let out = src;
    if (mode === 'upper') out = src.toUpperCase();
@@ -751,7 +755,7 @@
   toggleFocusMode() {
    this.focusMode = !this.focusMode;
    document.documentElement.classList.toggle('focus-mode', this.focusMode);
-   snackbar(this.focusMode ? '집중 모드 (Esc 또는 F11로 종료)' : '집중 모드를 종료했습니다.');
+   snackbar(this.focusMode ? WT('집중 모드 (Esc 또는 F11로 종료)') : WT('집중 모드를 종료했습니다.'));
   }
   tableStylePreset(preset) {
    const cell = this.cellAt(); if (!cell) return;
@@ -768,7 +772,7 @@
    Array.from(tbl.rows).forEach((tr, ri) => {
     Array.from(tr.cells).forEach(td => {
      if (ri === 0) { td.style.backgroundColor = P.hdr; td.style.color = P.hdrFg; td.style.fontWeight = '700'; }
-     else { td.style.backgroundColor = ri % 2 === 0 ? P.alt : '#FFFFFF'; td.style.color = '#1F1F1F'; td.style.fontWeight = ''; }
+     else { td.style.backgroundColor = ri % 2 === 0 ? P.alt : root.WPaper.INK.white; td.style.color = root.WPaper.INK.text; td.style.fontWeight = ''; }
      if (P.sideOnly) { td.style.borderLeft = 'none'; td.style.borderRight = 'none'; td.style.borderTop = ri === 0 ? '2px solid #111827' : P.bd; td.style.borderBottom = ri === 0 ? '1.5px solid #111827' : P.bd; }
      else { td.style.borderTop = td.style.borderRight = td.style.borderBottom = td.style.borderLeft = P.bd; }
     });
@@ -777,7 +781,7 @@
   }
   sortTable(desc) {
    const cell = this.cellAt(); if (!cell) return;
-   const tbl = cell.closest('table'); if (!tbl || tbl.rows.length < 3) return snackbar('정렬할 데이터 행이 2줄 이상 필요합니다.');
+   const tbl = cell.closest('table'); if (!tbl || tbl.rows.length < 3) return snackbar(WT('정렬할 데이터 행이 2줄 이상 필요합니다.'));
    const ci = cell.cellIndex;
    const tbody = tbl.tBodies[0] || tbl;
    const rows = Array.from(tbody.rows).slice(1); // preserve header row 0
@@ -795,24 +799,24 @@
   async headerFooter() {
    const p = this.page;
    const txt = v => String(v || '').replace(/<[^>]+>/g, '');
-   const head = h('input', { value: txt(p.header), placeholder: '비워 두면 표시하지 않습니다' });
-   const foot = h('input', { value: txt(p.footer), placeholder: '예: {page} / {pages}' });
-   const head1 = h('input', { value: txt(p.headerFirst), placeholder: '첫 페이지 머리글' });
-   const foot1 = h('input', { value: txt(p.footerFirst), placeholder: '첫 페이지 바닥글' });
-   const diffSw = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(!!p.diffFirst), 'aria-label': '첫 페이지 다르게' });
-   const firstRow = h('div.stack', { hidden: !p.diffFirst }, h('div.field', null, h('label', { text: '첫 페이지 머리글' }), head1), h('div.field', null, h('label', { text: '첫 페이지 바닥글' }), foot1));
+   const head = h('input', { value: txt(p.header), placeholder: WT('비워 두면 표시하지 않습니다') });
+   const foot = h('input', { value: txt(p.footer), placeholder: WT('예: {page} / {pages}') });
+   const head1 = h('input', { value: txt(p.headerFirst), placeholder: WT('첫 페이지 머리글') });
+   const foot1 = h('input', { value: txt(p.footerFirst), placeholder: WT('첫 페이지 바닥글') });
+   const diffSw = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(!!p.diffFirst), 'aria-label': WT('첫 페이지 다르게') });
+   const firstRow = h('div.stack', { hidden: !p.diffFirst }, h('div.field', null, h('label', { text: WT('첫 페이지 머리글') }), head1), h('div.field', null, h('label', { text: WT('첫 페이지 바닥글') }), foot1));
    diffSw.onclick = () => { const on = diffSw.getAttribute('aria-checked') !== 'true'; diffSw.setAttribute('aria-checked', String(on)); firstRow.hidden = !on; };
    let activeInput = foot;
    [head, foot, head1, foot1].forEach(el => el.addEventListener('focus', () => { activeInput = el; }));
-   const chips = h('div.dc-hf-chips', null, [['{page}', '쪽 번호'], ['{pages}', '전체 쪽'], ['{date}', '날짜'], ['{title}', '문서 제목']].map(([tok, lbl]) => button(lbl, { kind: 'tonal xs', onclick: () => { activeInput.value += (activeInput.value ? ' ' : '') + tok; activeInput.focus(); } })));
+   const chips = h('div.dc-hf-chips', null, [['{page}', WT('쪽 번호')], ['{pages}', WT('전체 쪽')], ['{date}', WT('날짜')], ['{title}', WT('문서 제목')]].map(([tok, lbl]) => button(lbl, { kind: 'tonal xs', onclick: () => { activeInput.value += (activeInput.value ? ' ' : '') + tok; activeInput.focus(); } })));
    const body = h('div.stack', null,
-    h('div.field', null, h('label', { text: '머리글' }), head),
-    h('div.field', null, h('label', { text: '바닥글' }), foot),
-    h('div.row', null, h('span', { text: '첫 페이지 다르게' }), diffSw),
+    h('div.field', null, h('label', { text: WT('머리글') }), head),
+    h('div.field', null, h('label', { text: WT('바닥글') }), foot),
+    h('div.row', null, h('span', { text: WT('첫 페이지 다르게') }), diffSw),
     firstRow,
     chips,
-    h('span.t-body-s.muted', { text: '{page}, {pages}, {date}, {title} 표시자는 자동으로 바뀝니다.' }));
-   const ok = await dialog({ title: '머리글과 바닥글', body, actions: [{ label: '취소', value: false }, { label: '적용', value: true, default: true }] });
+    h('span.t-body-s.muted', { text: WT('{page}, {pages}, {date}, {title} 표시자는 자동으로 바뀝니다.') }));
+   const ok = await dialog({ title: WT('머리글과 바닥글'), body, actions: [{ label: WT('취소'), value: false }, { label: WT('적용'), value: true, default: true }] });
    if (!ok) return;
    const wrap = v => v.trim() ? '<p style="text-align:center">' + root.WXml.escHtml(v.trim()) + '</p>' : '';
    p.header = wrap(head.value); p.footer = wrap(foot.value);
@@ -820,21 +824,21 @@
    p.headerFirst = wrap(head1.value); p.footerFirst = wrap(foot1.value);
    this.drawPages(this.pageCount || 1); this.ctx.changed(); this.snapshot();
   }
-  pageNumbers() { this.page.footer = '<p style="text-align:center">{page}</p>'; this.drawPages(this.pageCount || 1); this.ctx.changed(); this.snapshot(); snackbar('쪽 번호를 바닥글에 넣었습니다.'); }
+  pageNumbers() { this.page.footer = '<p style="text-align:center">{page}</p>'; this.drawPages(this.pageCount || 1); this.ctx.changed(); this.snapshot(); snackbar(WT('쪽 번호를 바닥글에 넣었습니다.')); }
   async pageSetup() {
    const p = this.page;
    const cur = Object.keys(PAGE_SIZES).find(k => { const [w, hh] = PAGE_SIZES[k]; return (w === p.w && hh === p.h) || (w === p.h && hh === p.w); }) || 'A4';
    const size = h('select', null, Object.keys(PAGE_SIZES).map(k => h('option', { value: k, text: k, selected: k === cur || null })));
-   const orient = h('select', null, h('option', { value: 'p', text: '세로', selected: p.w <= p.h || null }), h('option', { value: 'l', text: '가로', selected: p.w > p.h || null }));
-   const colsSel = h('select', null, [1, 2, 3].map(n => h('option', { value: String(n), text: n + '단', selected: (p.cols || 1) === n || null })));
+   const orient = h('select', null, h('option', { value: 'p', text: WT('세로'), selected: p.w <= p.h || null }), h('option', { value: 'l', text: WT('가로'), selected: p.w > p.h || null }));
+   const colsSel = h('select', null, [1, 2, 3].map(n => h('option', { value: String(n), text: WT('{0}단', n), selected: (p.cols || 1) === n || null })));
    const mm = px => Math.round(px / 96 * 25.4 * 10) / 10;
    const num = v => h('input', { type: 'number', min: '0', step: '1', value: mm(v) });
    const mt = num(p.margin.top), mb = num(p.margin.bottom), ml = num(p.margin.left), mr = num(p.margin.right);
    const f = (l, el) => h('div.field', null, h('label', { text: l }), el);
-   const body = h('div.stack', null, h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' } }, f('용지 크기', size), f('방향', orient), f('다단', colsSel)),
-    h('div.t-label-l', { text: '여백 (mm)', style: { color: 'var(--on-surface)' } }), h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' } }, f('위', mt), f('아래', mb), f('왼쪽', ml), f('오른쪽', mr)),
-    h('div.row', null, h('span', { text: '페이지로 나누어 보기' }), (() => { const s = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(this.paged) }); s.onclick = () => s.setAttribute('aria-checked', String(s.getAttribute('aria-checked') !== 'true')); this._pgSwitch = s; return s; })()));
-   const ok = await dialog({ title: '페이지 설정', body, actions: [{ label: '취소', value: false }, { label: '확인', value: true, default: true }] });
+   const body = h('div.stack', null, h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' } }, f(WT('용지 크기'), size), f(WT('방향'), orient), f(WT('다단'), colsSel)),
+    h('div.t-label-l', { text: WT('여백 (mm)'), style: { color: 'var(--on-surface)' } }), h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' } }, f(WT('위'), mt), f(WT('아래'), mb), f(WT('왼쪽'), ml), f(WT('오른쪽'), mr)),
+    h('div.row', null, h('span', { text: WT('페이지로 나누어 보기') }), (() => { const s = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(this.paged) }); s.onclick = () => s.setAttribute('aria-checked', String(s.getAttribute('aria-checked') !== 'true')); this._pgSwitch = s; return s; })()));
+   const ok = await dialog({ title: WT('페이지 설정'), body, actions: [{ label: WT('취소'), value: false }, { label: WT('확인'), value: true, default: true }] });
    if (!ok) return;
    let [w, hh] = PAGE_SIZES[size.value];
    if (orient.value === 'l') [w, hh] = [hh, w];
@@ -877,12 +881,12 @@
     if (i < totalCm && x + cmPx / 2 < w) this.ruler.append(h('span.rl-half', { style: { left: (x + cmPx / 2) + 'px' } }));
    }
    this.tabStops.forEach((pos, idx) => {
-    const st = h('span.rl-tab', { style: { left: (pos * z) + 'px' }, title: '탭 정지점 (클릭하여 제거)' });
+    const st = h('span.rl-tab', { style: { left: (pos * z) + 'px' }, title: WT('탭 정지점 (클릭하여 제거)') });
     st.addEventListener('click', e => { e.stopPropagation(); this.tabStops.splice(idx, 1); this.renderRuler(); });
     this.ruler.append(st);
    });
    const mkHandle = (cls, leftPx, side) => {
-    const hd = h('span.rl-handle.' + cls, { style: { left: leftPx + 'px' }, title: side === 'l' ? '왼쪽 여백' : '오른쪽 여백' });
+    const hd = h('span.rl-handle.' + cls, { style: { left: leftPx + 'px' }, title: side === 'l' ? WT('왼쪽 여백') : WT('오른쪽 여백') });
     hd.addEventListener('pointerdown', e => {
      e.preventDefault(); e.stopPropagation(); hd.setPointerCapture(e.pointerId);
      const sx = e.clientX, orig = side === 'l' ? this.page.margin.left : this.page.margin.right;
@@ -913,12 +917,12 @@
    const ls = h('input', { type: 'number', step: '0.5', min: '-5', max: '20', value: '0' });
    const sx = h('input', { type: 'number', step: '5', min: '50', max: '200', value: '100' });
    const body = h('div.stack', null,
-    h('div.field', null, h('label', { text: '자간 (pt, 음수=좁게 / 양수=넓게)' }), ls),
-    h('div.field', null, h('label', { text: '장평 (%, 50~200)' }), sx));
-   const ok = await dialog({ title: '글자 간격 · 장평', size: 'narrow', body, actions: [{ label: '취소', value: false }, { label: '적용', value: true, default: true }] });
+    h('div.field', null, h('label', { text: WT('자간 (pt, 음수=좁게 / 양수=넓게)') }), ls),
+    h('div.field', null, h('label', { text: WT('장평 (%, 50~200)') }), sx));
+   const ok = await dialog({ title: WT('글자 간격 · 장평'), size: 'narrow', body, actions: [{ label: WT('취소'), value: false }, { label: WT('적용'), value: true, default: true }] });
    if (!ok) return;
    this.restoreRange(r);
-   const rr = this.range(); if (!rr || rr.collapsed) { snackbar('적용할 글자를 먼저 선택해 주세요.'); return; }
+   const rr = this.range(); if (!rr || rr.collapsed) { snackbar(WT('적용할 글자를 먼저 선택해 주세요.')); return; }
    const lsV = parseFloat(ls.value) || 0, sxV = Math.max(50, Math.min(200, parseFloat(sx.value) || 100));
    const sp = document.createElement('span');
    if (lsV) sp.style.letterSpacing = lsV + 'pt';
@@ -929,15 +933,15 @@
   async setColumns(n) {
    this.page.cols = Math.max(1, Math.min(3, n));
    this.applyPage(); this.paginate(); this.ctx.changed(); this.snapshot();
-   snackbar(this.page.cols + '단으로 설정했습니다.');
+   snackbar(WT('{0}단으로 설정했습니다.', this.page.cols));
   }
   async insertFootnote() {
    const r = this.range() || this.savedRange;
    const id = String(1 + this.footnotes.reduce((n, f) => Math.max(n, +f.id || 0), 0));
-   const ta = h('textarea', { rows: '3', placeholder: '각주 내용을 입력하세요' });
-   const ok = await dialog({ title: '각주 삽입', size: 'narrow', body: h('div.field', null, h('label', { text: '각주 내용' }), ta), actions: [{ label: '취소', value: false }, { label: '삽입', value: true, default: true }] });
+   const ta = h('textarea', { rows: '3', placeholder: WT('각주 내용을 입력하세요') });
+   const ok = await dialog({ title: WT('각주 삽입'), size: 'narrow', body: h('div.field', null, h('label', { text: WT('각주 내용') }), ta), actions: [{ label: WT('취소'), value: false }, { label: WT('삽입'), value: true, default: true }] });
    if (!ok) return;
-   this.footnotes.push({ id, html: '<p>' + root.WXml.escHtml(ta.value.trim() || '각주 내용') + '</p>' });
+   this.footnotes.push({ id, html: '<p>' + root.WXml.escHtml(ta.value.trim() || WT('각주 내용')) + '</p>' });
    this.restoreRange(r);
    this.insertHtml('<sup class="ws-fn" data-fn="' + id + '" contenteditable="false">' + id + '</sup>');
    this.numberFootnotes(); this.renderFootnotes(); this.snapshot();
@@ -959,11 +963,11 @@
    this.fnBox.innerHTML = '';
    const p = this.page;
    this.fnBox.style.padding = '12px ' + p.margin.right + 'px 16px ' + p.margin.left + 'px';
-   this.fnBox.append(h('div.fn-head', { text: '각주' }));
+   this.fnBox.append(h('div.fn-head', { text: WT('각주') }));
    this.footnotes.forEach((fn, idx) => {
-    const inp = h('input.fn-inp', { value: String(fn.html || '').replace(/<[^>]+>/g, ''), 'aria-label': '각주 ' + fn.id });
+    const inp = h('input.fn-inp', { value: String(fn.html || '').replace(/<[^>]+>/g, ''), 'aria-label': WT('각주 {0}', fn.id) });
     inp.addEventListener('input', () => { fn.html = '<p>' + root.WXml.escHtml(inp.value) + '</p>'; this.ctx.changed(); });
-    const del = iconButton('close', '각주 삭제', () => {
+    const del = iconButton('close', WT('각주 삭제'), () => {
      this.footnotes.splice(idx, 1);
      this.ed.querySelectorAll('sup.ws-fn[data-fn="' + fn.id + '"]').forEach(el => el.remove());
      this.numberFootnotes(); this.renderFootnotes(); this.dirty(); this.snapshot();
@@ -973,11 +977,11 @@
   }
   async insertComment() {
    const r = this.range() || this.savedRange;
-   const ta = h('textarea', { rows: '3', placeholder: '메모를 입력하세요' });
-   const ok = await dialog({ title: '메모 삽입', size: 'narrow', body: h('div.field', null, h('label', { text: '메모 내용' }), ta), actions: [{ label: '취소', value: false }, { label: '삽입', value: true, default: true }] });
+   const ta = h('textarea', { rows: '3', placeholder: WT('메모를 입력하세요') });
+   const ok = await dialog({ title: WT('메모 삽입'), size: 'narrow', body: h('div.field', null, h('label', { text: WT('메모 내용') }), ta), actions: [{ label: WT('취소'), value: false }, { label: WT('삽입'), value: true, default: true }] });
    if (!ok || !ta.value.trim()) return;
    const id = 'c' + Date.now().toString(36);
-   this.comments.push({ id, author: '사용자', date: new Date().toISOString(), text: ta.value.trim(), resolved: false });
+   this.comments.push({ id, author: WT('사용자'), date: new Date().toISOString(), text: ta.value.trim(), resolved: false });
    if (r && !r.collapsed) {
     this.restoreRange(r);
     const rr = this.range();
@@ -993,7 +997,7 @@
   toggleTrackChanges() {
    this.trackChanges = !this.trackChanges;
    if (this.tbEls && this.tbEls.track) this.tbEls.track.setAttribute('aria-pressed', String(this.trackChanges));
-   snackbar(this.trackChanges ? '변경 내용 추적을 켰습니다.' : '변경 내용 추적을 껐습니다.');
+   snackbar(this.trackChanges ? WT('변경 내용 추적을 켰습니다.') : WT('변경 내용 추적을 껐습니다.'));
    if (this.trackChanges) this.openReviewPanel();
   }
   openReviewPanel() {
@@ -1002,37 +1006,37 @@
    const close = () => { panel.hidden = true; if (this.zoom === 'fit') this.applyZoom(); };
    const wrap = h('div.stack.dc-review', { style: { display: 'grid', gap: '10px' } });
    const revs = Array.from(this.ed.querySelectorAll('ins.ws-ins, del.ws-del'));
-   const sw = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(this.trackChanges), 'aria-label': '변경 내용 추적' });
+   const sw = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(this.trackChanges), 'aria-label': WT('변경 내용 추적') });
    sw.onclick = () => { this.toggleTrackChanges(); sw.setAttribute('aria-checked', String(this.trackChanges)); };
-   wrap.append(h('div.row', null, h('span', { text: '변경 내용 추적' }), sw));
+   wrap.append(h('div.row', null, h('span', { text: WT('변경 내용 추적') }), sw));
    if (revs.length) {
     wrap.append(h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-     button('모두 수락', { kind: 'tonal xs', onclick: () => { this.acceptAllRevs(true); this.openReviewPanel(); } }),
-     button('모두 거절', { kind: 'text xs danger', onclick: () => { this.acceptAllRevs(false); this.openReviewPanel(); } })));
+     button(WT('모두 수락'), { kind: 'tonal xs', onclick: () => { this.acceptAllRevs(true); this.openReviewPanel(); } }),
+     button(WT('모두 거절'), { kind: 'text xs danger', onclick: () => { this.acceptAllRevs(false); this.openReviewPanel(); } })));
     revs.forEach(el => {
      const isIns = el.tagName === 'INS';
      const card = h('div.rv-card', null,
-      h('div.rv-head', null, h('span.rv-kind.' + (isIns ? 'ins' : 'del'), { text: isIns ? '삽입' : '삭제' }), h('span.muted', { text: el.dataset.author || '사용자' })),
+      h('div.rv-head', null, h('span.rv-kind.' + (isIns ? 'ins' : 'del'), { text: isIns ? WT('삽입') : WT('삭제') }), h('span.muted', { text: el.dataset.author || WT('사용자') })),
       h('div.rv-text', { text: el.textContent.slice(0, 80) }),
       h('div.rv-acts', null,
-       button('수락', { kind: 'tonal xs', onclick: () => { root.WDocCompare.settle(this.ed, el, true); this.dirty(); this.openReviewPanel(); } }),
-       button('거절', { kind: 'text xs danger', onclick: () => { root.WDocCompare.settle(this.ed, el, false); this.dirty(); this.openReviewPanel(); } })));
+       button(WT('수락'), { kind: 'tonal xs', onclick: () => { root.WDocCompare.settle(this.ed, el, true); this.dirty(); this.openReviewPanel(); } }),
+       button(WT('거절'), { kind: 'text xs danger', onclick: () => { root.WDocCompare.settle(this.ed, el, false); this.dirty(); this.openReviewPanel(); } })));
      wrap.append(card);
     });
    }
-   wrap.append(h('div.t-label-l', { text: '메모 (' + this.comments.length + ')', style: { marginTop: '6px' } }),
-    button('메모 추가', { kind: 'tonal xs', icon: 'comment', onclick: () => this.insertComment() }));
-   if (!this.comments.length) wrap.append(h('p.t-body-s.muted', { text: '등록된 메모가 없습니다.' }));
+   wrap.append(h('div.t-label-l', { text: WT('메모 ({0})', this.comments.length), style: { marginTop: '6px' } }),
+    button(WT('메모 추가'), { kind: 'tonal xs', icon: 'comment', onclick: () => this.insertComment() }));
+   if (!this.comments.length) wrap.append(h('p.t-body-s.muted', { text: WT('등록된 메모가 없습니다.') }));
    this.comments.forEach((cm, idx) => {
     const card = h('div.rv-card' + (cm.resolved ? '.resolved' : ''), null,
-     h('div.rv-head', null, h('b', { text: cm.author || '사용자' }), h('span.muted', { text: cm.resolved ? '해결됨' : '' })),
+     h('div.rv-head', null, h('b', { text: cm.author || WT('사용자') }), h('span.muted', { text: cm.resolved ? WT('해결됨') : '' })),
      h('div.rv-text', { text: cm.text }),
      h('div.rv-acts', null,
-      button(cm.resolved ? '다시 열기' : '해결', { kind: 'text xs', onclick: () => { cm.resolved = !cm.resolved; this.ctx.changed(); this.openReviewPanel(); } }),
-      button('삭제', { kind: 'text xs danger', onclick: () => { this.comments.splice(idx, 1); this.ed.querySelectorAll('.ws-cm[data-cm="' + cm.id + '"]').forEach(el => el.replaceWith(...el.childNodes)); this.dirty(); this.openReviewPanel(); } })));
+      button(cm.resolved ? WT('다시 열기') : WT('해결'), { kind: 'text xs', onclick: () => { cm.resolved = !cm.resolved; this.ctx.changed(); this.openReviewPanel(); } }),
+      button(WT('삭제'), { kind: 'text xs danger', onclick: () => { this.comments.splice(idx, 1); this.ed.querySelectorAll('.ws-cm[data-cm="' + cm.id + '"]').forEach(el => el.replaceWith(...el.childNodes)); this.dirty(); this.openReviewPanel(); } })));
     wrap.append(card);
    });
-   panel.append(h('header', null, h('h3', { text: '검토 · 메모' }), iconButton('close', '닫기', close)), h('div.scroll', null, wrap));
+   panel.append(h('header', null, h('h3', { text: WT('검토 · 메모') }), iconButton('close', WT('닫기'), close)), h('div.scroll', null, wrap));
    root.WMotion.animate(panel, [{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], 'default-spatial');
   }
   acceptAllRevs(accept) {
@@ -1092,7 +1096,7 @@
    // Split normal cell into inner table columns/rows
    const colsInp = h('input', { type: 'number', min: '1', max: '6', value: '2' });
    const rowsInp = h('input', { type: 'number', min: '1', max: '6', value: '1' });
-   const ok = await dialog({ title: '셀 나누기', size: 'narrow', body: h('div.stack', null, h('div.field', null, h('label', { text: '줄(행) 수' }), rowsInp), h('div.field', null, h('label', { text: '칸(열) 수' }), colsInp)), actions: [{ label: '취소', value: false }, { label: '나누기', value: true, default: true }] });
+   const ok = await dialog({ title: WT('셀 나누기'), size: 'narrow', body: h('div.stack', null, h('div.field', null, h('label', { text: WT('줄(행) 수') }), rowsInp), h('div.field', null, h('label', { text: WT('칸(열) 수') }), colsInp)), actions: [{ label: WT('취소'), value: false }, { label: WT('나누기'), value: true, default: true }] });
    if (!ok) return;
    const rn = Math.max(1, Math.min(6, +rowsInp.value || 1)), cn = Math.max(1, Math.min(6, +colsInp.value || 2));
    const txt = cell.innerHTML;
@@ -1101,12 +1105,12 @@
   }
   async cellBorderDialog(anchor) {
    const cell = this.cellAt(); if (!cell) return;
-   const sidesSel = h('select', null, [['all', '모든 테두리'], ['top', '위쪽'], ['bottom', '아래쪽'], ['left', '왼쪽'], ['right', '오른쪽'], ['none', '테두리 없음']].map(([v, l]) => h('option', { value: v, text: l })));
-   const styleSel = h('select', null, [['solid', '실선'], ['double', '이중선'], ['dashed', '파선'], ['dotted', '점선']].map(([v, l]) => h('option', { value: v, text: l })));
-   const wSel = h('select', null, [['0.75', '얇게 (0.75pt)'], ['1.5', '보통 (1.5pt)'], ['2.25', '굵게 (2.25pt)'], ['3', '매우 굵게 (3pt)']].map(([v, l]) => h('option', { value: v, text: l })));
-   const colInp = h('input', { type: 'color', value: '#1f1f1f' });
-   const body = h('div.stack', null, h('div.field', null, h('label', { text: '적용 위치' }), sidesSel), h('div.field', null, h('label', { text: '선 종류' }), styleSel), h('div.field', null, h('label', { text: '굵기' }), wSel), h('div.field', null, h('label', { text: '색상' }), colInp));
-   const ok = await dialog({ title: '셀 테두리 설정', size: 'narrow', body, actions: [{ label: '취소', value: false }, { label: '적용', value: true, default: true }] });
+   const sidesSel = h('select', null, [['all', WT('모든 테두리')], ['top', WT('위쪽')], ['bottom', WT('아래쪽')], ['left', WT('왼쪽')], ['right', WT('오른쪽')], ['none', WT('테두리 없음')]].map(([v, l]) => h('option', { value: v, text: l })));
+   const styleSel = h('select', null, [['solid', WT('실선')], ['double', WT('이중선')], ['dashed', WT('파선')], ['dotted', WT('점선')]].map(([v, l]) => h('option', { value: v, text: l })));
+   const wSel = h('select', null, [['0.75', WT('얇게 (0.75pt)')], ['1.5', WT('보통 (1.5pt)')], ['2.25', WT('굵게 (2.25pt)')], ['3', WT('매우 굵게 (3pt)')]].map(([v, l]) => h('option', { value: v, text: l })));
+   const colInp = h('input', { type: 'color', value: root.WPaper.INK.text });
+   const body = h('div.stack', null, h('div.field', null, h('label', { text: WT('적용 위치') }), sidesSel), h('div.field', null, h('label', { text: WT('선 종류') }), styleSel), h('div.field', null, h('label', { text: WT('굵기') }), wSel), h('div.field', null, h('label', { text: WT('색상') }), colInp));
+   const ok = await dialog({ title: WT('셀 테두리 설정'), size: 'narrow', body, actions: [{ label: WT('취소'), value: false }, { label: WT('적용'), value: true, default: true }] });
    if (!ok) return;
    const s = sidesSel.value;
    const css = s === 'none' ? 'none' : ((styleSel.value === 'double' ? Math.max(2.25, +wSel.value) : +wSel.value) + 'pt ' + styleSel.value + ' ' + colInp.value);
@@ -1130,7 +1134,7 @@
    } else {
     for (let c = col - 1; c >= 0; c--) { const td = tr.children[c]; if (!td) continue; const n = parseN(td); if (n != null) nums.push(n); else if (nums.length) break; }
    }
-   if (!nums.length) { snackbar('계산할 숫자 셀을 찾지 못했습니다.'); return; }
+   if (!nums.length) { snackbar(WT('계산할 숫자 셀을 찾지 못했습니다.')); return; }
    let res;
    if (mode.endsWith('Sum')) res = nums.reduce((a, b) => a + b, 0);
    else if (mode.endsWith('Avg')) res = nums.reduce((a, b) => a + b, 0) / nums.length;
@@ -1168,42 +1172,42 @@
    };
    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
   }
-  async cellColor(anchor) { const cell = this.cellAt(); if (!cell) return; const c = await colorPicker(anchor, '', { none: '없음' }); if (c == null) return; cell.style.backgroundColor = c || ''; this.dirty(); }
+  async cellColor(anchor) { const cell = this.cellAt(); if (!cell) return; const c = await colorPicker(anchor, '', { none: WT('없음') }); if (c == null) return; cell.style.backgroundColor = c || ''; this.dirty(); }
   tableItems(anchor) {
    const inT = !!this.cellAt();
    return [
-    { label: '위에 행 삽입', icon: 'move_up', disabled: !inT, run: () => this.tableOp('rowAbove') },
-    { label: '아래에 행 삽입', icon: 'move_down', disabled: !inT, run: () => this.tableOp('rowBelow') },
-    { label: '왼쪽에 열 삽입', icon: 'chevron_left', disabled: !inT, run: () => this.tableOp('colLeft') },
-    { label: '오른쪽에 열 삽입', icon: 'chevron_right', disabled: !inT, run: () => this.tableOp('colRight') },
+    { label: WT('위에 행 삽입'), icon: 'move_up', disabled: !inT, run: () => this.tableOp('rowAbove') },
+    { label: WT('아래에 행 삽입'), icon: 'move_down', disabled: !inT, run: () => this.tableOp('rowBelow') },
+    { label: WT('왼쪽에 열 삽입'), icon: 'chevron_left', disabled: !inT, run: () => this.tableOp('colLeft') },
+    { label: WT('오른쪽에 열 삽입'), icon: 'chevron_right', disabled: !inT, run: () => this.tableOp('colRight') },
     '-',
-    { label: '오른쪽 셀과 병합', icon: 'merge', disabled: !inT, run: () => this.tableOp('mergeRight') },
-    { label: '아래 셀과 병합', icon: 'merge', disabled: !inT, run: () => this.tableOp('mergeDown') },
-    { label: '셀 나누기…', icon: 'table', disabled: !inT, run: () => this.splitCell() },
+    { label: WT('오른쪽 셀과 병합'), icon: 'merge', disabled: !inT, run: () => this.tableOp('mergeRight') },
+    { label: WT('아래 셀과 병합'), icon: 'merge', disabled: !inT, run: () => this.tableOp('mergeDown') },
+    { label: WT('셀 나누기…'), icon: 'table', disabled: !inT, run: () => this.splitCell() },
     '-',
-    { label: '글을 표로 바꾸기…', icon: 'table', disabled: inT, run: () => root.WDocJoin.toTable(this) },
-    { label: '표를 글로 바꾸기…', icon: 'text_size', disabled: !inT, run: () => root.WDocJoin.toText(this) },
+    { label: WT('글을 표로 바꾸기…'), icon: 'table', disabled: inT, run: () => root.WDocJoin.toTable(this) },
+    { label: WT('표를 글로 바꾸기…'), icon: 'text_size', disabled: !inT, run: () => root.WDocJoin.toText(this) },
     '-',
-    { label: '블록 계산식', icon: 'sum', disabled: !inT, sub: () => [
-     { label: '위 셀 합계', run: () => this.tableCalc('upSum') },
-     { label: '위 셀 평균', run: () => this.tableCalc('upAvg') },
-     { label: '위 숫자 개수', run: () => this.tableCalc('upCount') },
+    { label: WT('블록 계산식'), icon: 'sum', disabled: !inT, sub: () => [
+     { label: WT('위 셀 합계'), run: () => this.tableCalc('upSum') },
+     { label: WT('위 셀 평균'), run: () => this.tableCalc('upAvg') },
+     { label: WT('위 숫자 개수'), run: () => this.tableCalc('upCount') },
      '-',
-     { label: '왼쪽 셀 합계', run: () => this.tableCalc('leftSum') },
-     { label: '왼쪽 셀 평균', run: () => this.tableCalc('leftAvg') }] },
+     { label: WT('왼쪽 셀 합계'), run: () => this.tableCalc('leftSum') },
+     { label: WT('왼쪽 셀 평균'), run: () => this.tableCalc('leftAvg') }] },
     '-',
     root.WDocSplit.items(this, !inT),
-    { label: '표 자동 서식', icon: 'palette', disabled: !inT, sub: () => [['default', '기본'], ['navy', '네이비 헤더'], ['stripe', '줄무늬 회색'], ['green', '그린 비즈니스'], ['minimal', '미니멀 가로선']].map(([k, l]) => ({ label: l, run: () => this.tableStylePreset(k) })) },
-    { label: '열 기준 오름차순 정렬', icon: 'sort', disabled: !inT, run: () => this.sortTable(false) },
-    { label: '열 기준 내림차순 정렬', icon: 'sort', disabled: !inT, run: () => this.sortTable(true) },
+    { label: WT('표 자동 서식'), icon: 'palette', disabled: !inT, sub: () => [['default', WT('기본')], ['navy', WT('네이비 헤더')], ['stripe', WT('줄무늬 회색')], ['green', WT('그린 비즈니스')], ['minimal', WT('미니멀 가로선')]].map(([k, l]) => ({ label: l, run: () => this.tableStylePreset(k) })) },
+    { label: WT('열 기준 오름차순 정렬'), icon: 'sort', disabled: !inT, run: () => this.sortTable(false) },
+    { label: WT('열 기준 내림차순 정렬'), icon: 'sort', disabled: !inT, run: () => this.sortTable(true) },
     '-',
-    { label: '행 삭제', icon: 'delete', disabled: !inT, run: () => this.tableOp('delRow') },
-    { label: '열 삭제', icon: 'delete', disabled: !inT, run: () => this.tableOp('delCol') },
-    { label: '표 삭제', icon: 'delete', disabled: !inT, danger: true, run: () => this.tableOp('delTable') },
+    { label: WT('행 삭제'), icon: 'delete', disabled: !inT, run: () => this.tableOp('delRow') },
+    { label: WT('열 삭제'), icon: 'delete', disabled: !inT, run: () => this.tableOp('delCol') },
+    { label: WT('표 삭제'), icon: 'delete', disabled: !inT, danger: true, run: () => this.tableOp('delTable') },
     '-',
-    { label: '셀 배경색…', icon: 'fill', disabled: !inT, run: () => this.cellColor(anchor || this.tbEls.table) },
-    { label: '셀 테두리 설정…', icon: 'borders', disabled: !inT, run: () => this.cellBorderDialog(anchor || this.tbEls.table) },
-    { label: '테두리 표시', icon: 'borders', disabled: !inT, check: inT && !this.cellAt().closest('table').classList.contains('borderless'), run: () => this.tableOp('borders') }
+    { label: WT('셀 배경색…'), icon: 'fill', disabled: !inT, run: () => this.cellColor(anchor || this.tbEls.table) },
+    { label: WT('셀 테두리 설정…'), icon: 'borders', disabled: !inT, run: () => this.cellBorderDialog(anchor || this.tbEls.table) },
+    { label: WT('테두리 표시'), icon: 'borders', disabled: !inT, check: inT && !this.cellAt().closest('table').classList.contains('borderless'), run: () => this.tableOp('borders') }
    ];
   }
 
@@ -1232,15 +1236,15 @@
     this.dirty(); place();
    };
    const bar = h('div.dc-imgbar', null,
-    button('글자처럼', { kind: 'text xs', onclick: () => setWrap('inline') }),
-    button('왼쪽 어울림', { kind: 'text xs', onclick: () => setWrap('left') }),
-    button('오른쪽 어울림', { kind: 'text xs', onclick: () => setWrap('right') }),
-    button('자리 차지', { kind: 'text xs', onclick: () => setWrap('top-bottom') }),
-    button('글 뒤로', { kind: 'text xs', onclick: () => setWrap('behind') }),
-    img.dataset.chart ? button('차트 고치기', { kind: 'text xs', onclick: () => root.WChartBox.docs(this, img) }) : img.dataset.qr ? button('QR 내용', { kind: 'text xs', onclick: () => root.WQrCode.docs(this, img) }) : button('자르기', { kind: 'text xs', onclick: () => this.cropImage(img) }),
-    button('캡션', { kind: 'text xs', onclick: () => root.WCaptions.insert(this) }),
-    button('원래 크기', { kind: 'text xs', onclick: () => { img.removeAttribute('width'); img.removeAttribute('height'); img.style.width = ''; img.style.height = ''; this.dirty(); place(); } }),
-    iconButton('delete', '이미지 삭제', () => { img.remove(); this.hideImageTools(); this.dirty(); }, 'sm'));
+    button(WT('글자처럼'), { kind: 'text xs', onclick: () => setWrap('inline') }),
+    button(WT('왼쪽 어울림'), { kind: 'text xs', onclick: () => setWrap('left') }),
+    button(WT('오른쪽 어울림'), { kind: 'text xs', onclick: () => setWrap('right') }),
+    button(WT('자리 차지'), { kind: 'text xs', onclick: () => setWrap('top-bottom') }),
+    button(WT('글 뒤로'), { kind: 'text xs', onclick: () => setWrap('behind') }),
+    img.dataset.chart ? button(WT('차트 고치기'), { kind: 'text xs', onclick: () => root.WChartBox.docs(this, img) }) : img.dataset.qr ? button(WT('QR 내용'), { kind: 'text xs', onclick: () => root.WQrCode.docs(this, img) }) : button(WT('자르기'), { kind: 'text xs', onclick: () => this.cropImage(img) }),
+    button(WT('캡션'), { kind: 'text xs', onclick: () => root.WCaptions.insert(this) }),
+    button(WT('원래 크기'), { kind: 'text xs', onclick: () => { img.removeAttribute('width'); img.removeAttribute('height'); img.style.width = ''; img.style.height = ''; this.dirty(); place(); } }),
+    iconButton('delete', WT('이미지 삭제'), () => { img.remove(); this.hideImageTools(); this.dirty(); }, 'sm'));
    box.append(bar);
    this.canvas.append(box);
    this.imgBox = box;
@@ -1275,7 +1279,7 @@
   }
   async pastePlain() {
    try { const t = await navigator.clipboard.readText(); this.ed.focus(); document.execCommand('insertText', false, t); this.dirty(); }
-   catch (_) { snackbar('Ctrl+Shift+V로 서식 없이 붙여넣을 수 있습니다.'); }
+   catch (_) { snackbar(WT('Ctrl+Shift+V로 서식 없이 붙여넣을 수 있습니다.')); }
   }
   dropFiles(e) {
    const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter(f => /^image\//.test(f.type));
@@ -1291,14 +1295,14 @@
    const r = this.range();
    const inT = !!this.cellAt(), a = this.closest('a');
    const items = [
-    { label: '잘라내기', icon: 'cut', key: 'Ctrl+X', disabled: !r || r.collapsed, run: () => { this.restoreRange(r); document.execCommand('cut'); this.dirty(); } },
-    { label: '복사', icon: 'copy', key: 'Ctrl+C', disabled: !r || r.collapsed, run: () => { this.restoreRange(r); document.execCommand('copy'); } },
-    { label: '서식 없이 붙여넣기', icon: 'paste', key: 'Ctrl+Shift+V', run: () => { this.restoreRange(r); this.pastePlain(); } },
+    { label: WT('잘라내기'), icon: 'cut', key: 'Ctrl+X', disabled: !r || r.collapsed, run: () => { this.restoreRange(r); document.execCommand('cut'); this.dirty(); } },
+    { label: WT('복사'), icon: 'copy', key: 'Ctrl+C', disabled: !r || r.collapsed, run: () => { this.restoreRange(r); document.execCommand('copy'); } },
+    { label: WT('서식 없이 붙여넣기'), icon: 'paste', key: 'Ctrl+Shift+V', run: () => { this.restoreRange(r); this.pastePlain(); } },
     '-',
-    { label: a ? '링크 수정' : '링크 삽입', icon: 'link', run: () => { this.restoreRange(r); this.insertLink(); } },
-    inT ? { label: '표', icon: 'table', sub: () => this.tableItems() } : null,
+    { label: a ? WT('링크 수정') : WT('링크 삽입'), icon: 'link', run: () => { this.restoreRange(r); this.insertLink(); } },
+    inT ? { label: WT('표'), icon: 'table', sub: () => this.tableItems() } : null,
     '-',
-    { label: '서식 지우기', icon: 'format_clear', run: () => { this.restoreRange(r); this.clearFormat(); } }
+    { label: WT('서식 지우기'), icon: 'format_clear', run: () => { this.restoreRange(r); this.clearFormat(); } }
    ].filter(Boolean);
    menu({ x: e.clientX, y: e.clientY }, items);
   }
@@ -1307,15 +1311,15 @@
   openFind(replace) {
    const panel = this.rightPanel;
    panel.hidden = false; panel.innerHTML = '';
-   const q = h('input', { placeholder: '찾을 내용', 'aria-label': '찾을 내용' });
-   const rep = h('input', { placeholder: '바꿀 내용', 'aria-label': '바꿀 내용' });
+   const q = h('input', { placeholder: WT('찾을 내용'), 'aria-label': WT('찾을 내용') });
+   const rep = h('input', { placeholder: WT('바꿀 내용'), 'aria-label': WT('바꿀 내용') });
    const count = h('span.t-body-s.muted', { text: '' });
-   const caseSw = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': '대소문자 구분' });
-   const wordSw = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': '단어 전체 일치' });
+   const caseSw = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': WT('대소문자 구분') });
+   const wordSw = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': WT('단어 전체 일치') });
    let hits = [], cur = -1;
    const run = () => {
     hits = this.search(q.value, caseSw.getAttribute('aria-checked') === 'true', wordSw.getAttribute('aria-checked') === 'true');
-    count.textContent = q.value ? (hits.length ? (cur + 1 > 0 ? cur + 1 : 0) + ' / ' + hits.length : '결과 없음') : '';
+    count.textContent = q.value ? (hits.length ? (cur + 1 > 0 ? cur + 1 : 0) + ' / ' + hits.length : WT('결과 없음')) : '';
     if (root.CSS && CSS.highlights) { CSS.highlights.set('ws-find', new Highlight(...hits)); }
    };
    const go = d => { if (!hits.length) return; cur = (cur + d + hits.length) % hits.length; const r = hits[cur]; const s = getSelection(); s.removeAllRanges(); s.addRange(r); const rect = r.getBoundingClientRect(); const c = this.canvas.getBoundingClientRect(); if (rect.top < c.top + 40 || rect.bottom > c.bottom - 40) this.canvas.scrollBy({ top: rect.top - c.top - c.height / 3, behavior: 'smooth' }); count.textContent = (cur + 1) + ' / ' + hits.length; };
@@ -1324,15 +1328,15 @@
    caseSw.addEventListener('click', () => { caseSw.setAttribute('aria-checked', String(caseSw.getAttribute('aria-checked') !== 'true')); cur = -1; run(); });
    wordSw.addEventListener('click', () => { wordSw.setAttribute('aria-checked', String(wordSw.getAttribute('aria-checked') !== 'true')); cur = -1; run(); });
    const replaceOne = () => { if (cur < 0) { go(1); return; } const r = hits[cur]; if (!r) return; const s = getSelection(); s.removeAllRanges(); s.addRange(r); this.ed.focus({ preventScroll: true }); document.execCommand('insertText', false, rep.value); this.dirty(); run(); if (hits.length) { cur = Math.min(cur, hits.length - 1) - 1; go(1); } };
-   const replaceAll = () => { const n = hits.length; if (!n) return; for (let i = hits.length - 1; i >= 0; i--) root.WSearch.replaceRange(hits[i], rep.value); this.ed.normalize(); this.dirty(); this.snapshot(); run(); snackbar(n + '개를 바꿨습니다.'); };
+   const replaceAll = () => { const n = hits.length; if (!n) return; for (let i = hits.length - 1; i >= 0; i--) root.WSearch.replaceRange(hits[i], rep.value); this.ed.normalize(); this.dirty(); this.snapshot(); run(); snackbar(WT('{0}개를 바꿨습니다.', n)); };
    const close = () => { panel.hidden = true; if (root.CSS && CSS.highlights) CSS.highlights.delete('ws-find'); this.ed.focus(); };
-   panel.append(h('header', null, h('h3', { text: '찾기 및 바꾸기' }), iconButton('close', '닫기', close)),
+   panel.append(h('header', null, h('h3', { text: WT('찾기 및 바꾸기') }), iconButton('close', WT('닫기'), close)),
     h('div.scroll', null, h('div.stack', { style: { display: 'grid', gap: '12px' } },
-     h('div.field.compact', null, q), h('div', { style: { display: 'flex', alignItems: 'center', gap: '4px' } }, count, h('span', { style: { flex: 1 } }), iconButton('chevron_up', '이전', () => go(-1), 'sm'), iconButton('chevron_down', '다음', () => go(1), 'sm')),
-     h('div.row', null, h('span', { text: '대소문자 구분' }), caseSw),
-     h('div.row', null, h('span', { text: '단어 전체 일치' }), wordSw),
+     h('div.field.compact', null, q), h('div', { style: { display: 'flex', alignItems: 'center', gap: '4px' } }, count, h('span', { style: { flex: 1 } }), iconButton('chevron_up', WT('이전'), () => go(-1), 'sm'), iconButton('chevron_down', WT('다음'), () => go(1), 'sm')),
+     h('div.row', null, h('span', { text: WT('대소문자 구분') }), caseSw),
+     h('div.row', null, h('span', { text: WT('단어 전체 일치') }), wordSw),
      replace !== false ? h('div.field.compact', null, rep) : null,
-     h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, button('바꾸기', { kind: 'tonal xs', onclick: replaceOne }), button('모두 바꾸기', { kind: 'filled xs', onclick: replaceAll })))));
+     h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, button(WT('바꾸기'), { kind: 'tonal xs', onclick: replaceOne }), button(WT('모두 바꾸기'), { kind: 'filled xs', onclick: replaceAll })))));
    root.WMotion.animate(panel, [{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], 'default-spatial');
    const sel = getSelection().toString();
    if (sel && sel.length < 80) q.value = sel;
@@ -1350,128 +1354,128 @@
    if (this.outline.hidden) return;
    const hs = Array.from(this.ed.querySelectorAll('h1, h2, h3, h4, p.title'));
    const list = h('div.dc-ol');
-   if (!hs.length) list.append(h('p.t-body-m.muted', { text: '제목 스타일을 쓴 단락이 여기에 표시됩니다.', style: { margin: '4px 8px' } }));
-   hs.forEach(x => { const lvl = x.matches('p.title') ? 0 : +x.tagName[1] - 1; const b = h('button.mi.sl', { type: 'button', text: x.textContent.trim() || '(빈 제목)', style: { paddingLeft: 12 + lvl * 14 + 'px' } }); b.addEventListener('click', () => x.scrollIntoView({ behavior: 'smooth', block: 'start' })); list.append(b); });
+   if (!hs.length) list.append(h('p.t-body-m.muted', { text: WT('제목 스타일을 쓴 단락이 여기에 표시됩니다.'), style: { margin: '4px 8px' } }));
+   hs.forEach(x => { const lvl = x.matches('p.title') ? 0 : +x.tagName[1] - 1; const b = h('button.mi.sl', { type: 'button', text: x.textContent.trim() || WT('(빈 제목)'), style: { paddingLeft: 12 + lvl * 14 + 'px' } }); b.addEventListener('click', () => x.scrollIntoView({ behavior: 'smooth', block: 'start' })); list.append(b); });
    const bms = Array.from(this.ed.querySelectorAll('a.ws-bm:not([data-bm^="cap_"]):not([data-bm^="ref_"])'));
    if (bms.length) {
-    list.append(h('div.t-label-m.muted', { text: '책갈피', style: { margin: '12px 8px 4px' } }));
+    list.append(h('div.t-label-m.muted', { text: WT('책갈피'), style: { margin: '12px 8px 4px' } }));
     bms.forEach(bm => { const b = h('button.mi.sl', { type: 'button', text: '🔖 ' + (bm.dataset.bm || bm.id) }); b.addEventListener('click', () => bm.scrollIntoView({ behavior: 'smooth', block: 'center' })); list.append(b); });
    }
    this.outline.innerHTML = '';
-   this.outline.append(h('header', null, h('h3', { text: '문서 개요' }), iconButton('move_down', '제목 순서 바꾸기', () => root.WReorder.open(this)), iconButton('close', '닫기', () => this.toggleOutline(false))), h('div.scroll.menu-like', null, list));
+   this.outline.append(h('header', null, h('h3', { text: WT('문서 개요') }), iconButton('move_down', WT('제목 순서 바꾸기'), () => root.WReorder.open(this)), iconButton('close', WT('닫기'), () => this.toggleOutline(false))), h('div.scroll.menu-like', null, list));
   }
 
   // ---------- word count ----------
   wordCount() {
    const st = this.counts(), rg = this.range() || this.savedRange, part = rg && !rg.collapsed && this.ed.contains(rg.commonAncestorContainer) ? rg.toString() : '', bare = part.replace(/\s/g, '').length;
    const body = h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto', gap: '10px 24px', color: 'var(--on-surface)' } },
-    [['쪽', st.pages], ['단어', st.words], ['글자 (공백 포함)', st.chars], ['글자 (공백 제외)', st.charsNoSpace], ['원고지 (200자)', Math.ceil(st.charsNoSpace / 200)]].map(([k, v]) => [h('span', { text: k }), h('b.tabular', { text: v.toLocaleString() })]));
-   if (bare) body.append(h('span', { text: '고른 부분' }), h('b.tabular', { text: part.replace(/\n/g, '').length.toLocaleString() + '자 (공백 제외 ' + bare.toLocaleString() + '자)' }));
-   dialog({ title: '글자 수', body, size: 'narrow', actions: [{ label: '닫기', value: true, default: true }] });
+    [[WT('쪽'), st.pages], [WT('단어'), st.words], [WT('글자 (공백 포함)'), st.chars], [WT('글자 (공백 제외)'), st.charsNoSpace], [WT('원고지 (200자)'), Math.ceil(st.charsNoSpace / 200)]].map(([k, v]) => [h('span', { text: k }), h('b.tabular', { text: v.toLocaleString() })]));
+   if (bare) body.append(h('span', { text: WT('고른 부분') }), h('b.tabular', { text: WT('{0}자 (공백 제외 {1}자)', part.replace(/\n/g, '').length.toLocaleString(), bare.toLocaleString()) }));
+   dialog({ title: WT('글자 수'), body, size: 'narrow', actions: [{ label: WT('닫기'), value: true, default: true }] });
   }
   counts() {
    const text = this.ed.innerText || '';
    return { pages: this.pageCount || 1, words: (text.match(/[^\s]+/g) || []).length, chars: text.replace(/\n/g, '').length, charsNoSpace: text.replace(/\s/g, '').length };
   }
-  stats() { const c = this.counts(); return [['쪽 수', String(c.pages)], ['글자 수', c.chars.toLocaleString() + '자'], ['원고지 (200자)', Math.ceil(c.chars / 200).toLocaleString() + '매']]; }
+  stats() { const c = this.counts(); return [[WT('쪽 수'), String(c.pages)], [WT('글자 수'), WT('{0}자', c.chars.toLocaleString())], [WT('원고지 (200자)'), WT('{0}매', Math.ceil(c.chars / 200).toLocaleString())]]; }
 
   // ---------- menus ----------
   menus() {
-   const zoomItems = () => ['fit', 50, 75, 90, 100, 125, 150, 200].map(z => ({ label: z === 'fit' ? '너비에 맞춤' : z + '%', check: this.zoom === z, run: () => { this.zoom = z; this.applyZoom(); } }));
+   const zoomItems = () => ['fit', 50, 75, 90, 100, 125, 150, 200].map(z => ({ label: z === 'fit' ? WT('너비에 맞춤') : z + '%', check: this.zoom === z, run: () => { this.zoom = z; this.applyZoom(); } }));
    return [
-    { label: '수정', items: () => [
-     { label: '실행 취소', icon: 'undo', key: 'Ctrl+Z', disabled: this.undoStack.length < 2, run: () => this.undo() },
-     { label: '다시 실행', icon: 'redo', key: 'Ctrl+Y', disabled: !this.redoStack.length, run: () => this.redo() },
+    { label: WT('수정'), items: () => [
+     { label: WT('실행 취소'), icon: 'undo', key: 'Ctrl+Z', disabled: this.undoStack.length < 2, run: () => this.undo() },
+     { label: WT('다시 실행'), icon: 'redo', key: 'Ctrl+Y', disabled: !this.redoStack.length, run: () => this.redo() },
      '-',
-     { label: '잘라내기', icon: 'cut', key: 'Ctrl+X', run: () => { this.ed.focus(); document.execCommand('cut'); this.dirty(); } },
-     { label: '복사', icon: 'copy', key: 'Ctrl+C', run: () => { this.ed.focus(); document.execCommand('copy'); } },
-     { label: '서식 없이 붙여넣기', icon: 'paste', key: 'Ctrl+Shift+V', run: () => this.pastePlain() },
+     { label: WT('잘라내기'), icon: 'cut', key: 'Ctrl+X', run: () => { this.ed.focus(); document.execCommand('cut'); this.dirty(); } },
+     { label: WT('복사'), icon: 'copy', key: 'Ctrl+C', run: () => { this.ed.focus(); document.execCommand('copy'); } },
+     { label: WT('서식 없이 붙여넣기'), icon: 'paste', key: 'Ctrl+Shift+V', run: () => this.pastePlain() },
      '-',
-     { label: '모두 선택', key: 'Ctrl+A', run: () => { this.ed.focus(); document.execCommand('selectAll'); } },
+     { label: WT('모두 선택'), key: 'Ctrl+A', run: () => { this.ed.focus(); document.execCommand('selectAll'); } },
      '-',
-     { label: '찾기', icon: 'search', key: 'Ctrl+F', run: () => this.openFind(false) },
-     { label: '찾기 및 바꾸기', icon: 'find_replace', key: 'Ctrl+H', run: () => this.openFind(true) },
-     { label: '표기 통일…', icon: 'find_replace', run: () => root.WUnify.open(this) },
-     { label: '여러 낱말 한꺼번에 바꾸기…', icon: 'find_replace', run: () => root.WSwapWords.open(this) }] },
-    { label: '보기', items: () => [
-     { label: '문서 개요', icon: 'outline', on: !this.outline.hidden, run: () => this.toggleOutline() },
-     { label: '눈금자', icon: 'ruler', check: this.showRuler, run: () => this.toggleRuler() },
-     { label: '조판 부호 표시', icon: 'pilcrow', key: 'Ctrl+Shift+8', check: this.showMarks, run: () => this.toggleMarks() },
-     { label: '검토 · 메모 패널', icon: 'comment', on: !this.rightPanel.hidden && !!this.rightPanel.querySelector('.dc-review'), run: () => this.openReviewPanel() },
-     { label: '페이지로 나누어 보기', check: this.paged, run: () => { this.paged = !this.paged; this.applyPage(); this.paginate(); } },
-     { label: '확대/축소', icon: 'zoom_in', sub: zoomItems },
+     { label: WT('찾기'), icon: 'search', key: 'Ctrl+F', run: () => this.openFind(false) },
+     { label: WT('찾기 및 바꾸기'), icon: 'find_replace', key: 'Ctrl+H', run: () => this.openFind(true) },
+     { label: WT('표기 통일…'), icon: 'find_replace', run: () => root.WUnify.open(this) },
+     { label: WT('여러 낱말 한꺼번에 바꾸기…'), icon: 'find_replace', run: () => root.WSwapWords.open(this) }] },
+    { label: WT('보기'), items: () => [
+     { label: WT('문서 개요'), icon: 'outline', on: !this.outline.hidden, run: () => this.toggleOutline() },
+     { label: WT('눈금자'), icon: 'ruler', check: this.showRuler, run: () => this.toggleRuler() },
+     { label: WT('조판 부호 표시'), icon: 'pilcrow', key: 'Ctrl+Shift+8', check: this.showMarks, run: () => this.toggleMarks() },
+     { label: WT('검토 · 메모 패널'), icon: 'comment', on: !this.rightPanel.hidden && !!this.rightPanel.querySelector('.dc-review'), run: () => this.openReviewPanel() },
+     { label: WT('페이지로 나누어 보기'), check: this.paged, run: () => { this.paged = !this.paged; this.applyPage(); this.paginate(); } },
+     { label: WT('확대/축소'), icon: 'zoom_in', sub: zoomItems },
      '-',
-     { label: '집중 모드', icon: 'fullscreen', key: 'F11', check: !!this.focusMode, run: () => this.toggleFocusMode() },
-     { label: '전체 화면', icon: 'fullscreen', run: () => this.ctx.host.call('fullscreen', {}).catch(() => document.documentElement.requestFullscreen && document.documentElement.requestFullscreen()) }] },
-    { label: '삽입', items: () => [
-     { label: '이미지', icon: 'image', run: () => this.insertImage() },
-     { label: '차트…', icon: 'chart', run: () => root.WChartBox.docs(this) },
-     { label: '표', icon: 'table', sub: () => [2, 3, 4, 5].map(n => ({ label: n + ' × ' + n + ' 표', run: () => this.insertTable(n, n) })).concat(['-', { label: '크기 직접 고르기…', run: () => this.tablePicker(this.tbEls.table) }]) },
-     { label: '링크', icon: 'link', run: () => this.insertLink() },
-     { label: '수식…', icon: 'functions', run: () => this.equationDialog() },
-     { label: 'QR 코드…', icon: 'grid_view', run: () => root.WQrCode.docs(this) },
-     { label: '서명 · 도장…', icon: 'stamp', run: () => root.WSeal.docs(this) },
-     { label: '책갈피…', icon: 'bookmark', run: () => this.insertBookmark() },
+     { label: WT('집중 모드'), icon: 'fullscreen', key: 'F11', check: !!this.focusMode, run: () => this.toggleFocusMode() },
+     { label: WT('전체 화면'), icon: 'fullscreen', run: () => this.ctx.host.call('fullscreen', {}).catch(() => document.documentElement.requestFullscreen && document.documentElement.requestFullscreen()) }] },
+    { label: WT('삽입'), items: () => [
+     { label: WT('이미지'), icon: 'image', run: () => this.insertImage() },
+     { label: WT('차트…'), icon: 'chart', run: () => root.WChartBox.docs(this) },
+     { label: WT('표'), icon: 'table', sub: () => [2, 3, 4, 5].map(n => ({ label: WT('{0} × {1} 표', n, n), run: () => this.insertTable(n, n) })).concat(['-', { label: WT('크기 직접 고르기…'), run: () => this.tablePicker(this.tbEls.table) }]) },
+     { label: WT('링크'), icon: 'link', run: () => this.insertLink() },
+     { label: WT('수식…'), icon: 'functions', run: () => this.equationDialog() },
+     { label: WT('QR 코드…'), icon: 'grid_view', run: () => root.WQrCode.docs(this) },
+     { label: WT('서명 · 도장…'), icon: 'stamp', run: () => root.WSeal.docs(this) },
+     { label: WT('책갈피…'), icon: 'bookmark', run: () => this.insertBookmark() },
      '-',
-     { label: '각주', icon: 'footnote', key: 'Ctrl+Alt+F', run: () => this.insertFootnote() },
-     { label: '메모', icon: 'comment', key: 'Ctrl+Alt+M', run: () => this.insertComment() },
+     { label: WT('각주'), icon: 'footnote', key: 'Ctrl+Alt+F', run: () => this.insertFootnote() },
+     { label: WT('메모'), icon: 'comment', key: 'Ctrl+Alt+M', run: () => this.insertComment() },
      '-',
-     { label: '가로선', icon: 'hr', run: () => this.insertHtml('<hr><p><br></p>') },
-     { label: '페이지 나누기', icon: 'page_break', key: 'Ctrl+Enter', run: () => this.insertPageBreak() },
-     { label: '특수 문자', icon: 'omega', run: () => this.insertSpecial() },
-     { label: '오늘 날짜', icon: 'calendar', run: () => this.insertDate() },
+     { label: WT('가로선'), icon: 'hr', run: () => this.insertHtml('<hr><p><br></p>') },
+     { label: WT('페이지 나누기'), icon: 'page_break', key: 'Ctrl+Enter', run: () => this.insertPageBreak() },
+     { label: WT('특수 문자'), icon: 'omega', run: () => this.insertSpecial() },
+     { label: WT('오늘 날짜'), icon: 'calendar', run: () => this.insertDate() },
      '-',
-     { label: '머리글과 바닥글…', icon: 'header', run: () => this.headerFooter() },
-     { label: '쪽 번호', icon: 'list_number', run: () => this.pageNumbers() },
-     { label: '목차', icon: 'toc', run: () => this.insertToc() },
-     { label: '찾아보기 (색인)…', icon: 'search', run: () => root.WDocIndex.open(this) },
-     { label: '인용 · 참고문헌', icon: 'bookmark', sub: () => root.WCites.menu(this) },
-     { label: '캡션', icon: 'text_box', sub: () => root.WCaptions.menu(this) }, '-',
-     { label: '상용구…', icon: 'text_box', key: 'F3', run: () => root.WAutotext.open(this) },
-     { label: '메일 머지…', icon: 'group', run: () => root.WMailMerge.open(this) },
-     { label: '문서 합치기…', icon: 'layers_list', run: () => root.WDocJoin.open(this) },
-     { label: '문서 나누기…', icon: 'page_break', run: () => root.WDocSplit.open(this) }] },
-    { label: '서식', items: () => [
-     { label: '텍스트', icon: 'bold', sub: () => [
-      { label: '굵게', key: 'Ctrl+B', run: () => this.exec('bold') }, { label: '기울임꼴', key: 'Ctrl+I', run: () => this.exec('italic') }, { label: '밑줄', key: 'Ctrl+U', run: () => this.exec('underline') },
-      { label: '취소선', key: 'Alt+Shift+5', run: () => this.exec('strikeThrough') }, { label: '위 첨자', key: 'Ctrl+.', run: () => this.exec('superscript') }, { label: '아래 첨자', key: 'Ctrl+,', run: () => this.exec('subscript') }] },
-     { label: '로마자로 쓰기…', icon: 'translate', run: () => root.WRoman.open(this) },
-     { label: '금액을 글자로 쓰기…', icon: 'currency', run: () => root.WHanum.open(this) },
-     { label: '글자 변환', icon: 'translate', sub: () => [['upper', '대문자로'], ['lower', '소문자로'], ['title', '첫 글자 대문자'], ['half', '반각으로'], ['full', '전각으로']].map(([m, l]) => ({ label: l, run: () => this.transformText(m) })) },
-     { label: '글자 간격 · 장평…', icon: 'text_size', key: root.WStore.settings.keymap === 'hancom' ? 'Alt+L' : '', run: () => this.charSpacingDialog() },
-     { label: '단락 스타일', icon: 'text_size', sub: () => STYLES.map(s => ({ label: s.label, check: this.curStyle === s.label, run: () => this.setBlock(s) })) },
-     { label: '문서 모양…', icon: 'palette', run: () => root.WDocLook.open(this) },
-     { label: '제목 번호', icon: 'list_number', sub: () => root.WHeadNum.menu(this) },
-     { label: '제목 순서 바꾸기…', icon: 'move_down', run: () => root.WReorder.open(this) },
-     { label: '정렬', icon: 'align_left', sub: () => [['justifyLeft', '왼쪽'], ['justifyCenter', '가운데'], ['justifyRight', '오른쪽'], ['justifyFull', '양쪽']].map(([c, l]) => ({ label: l, check: this.curAlign === c, run: () => this.exec(c) })) },
-     { label: '줄 및 단락 간격', icon: 'line_spacing', run: () => this.spacingMenu(this.tbEls.spacing) },
-     { label: '다단', icon: 'columns', sub: () => [1, 2, 3].map(n => ({ label: n + '단', check: (this.page.cols || 1) === n, run: () => this.setColumns(n) })) },
-     { label: '목록', icon: 'list_bullet', sub: () => [{ label: '글머리 기호', key: 'Ctrl+Shift+6', run: () => this.list(false) }, { label: '번호 매기기', key: 'Ctrl+Shift+7', run: () => this.list(true) }, { label: '체크리스트', key: 'Ctrl+Shift+9', run: () => this.toggleChecklist() }] },
-     { label: '표', icon: 'table', sub: () => this.tableItems() },
+     { label: WT('머리글과 바닥글…'), icon: 'header', run: () => this.headerFooter() },
+     { label: WT('쪽 번호'), icon: 'list_number', run: () => this.pageNumbers() },
+     { label: WT('목차'), icon: 'toc', run: () => this.insertToc() },
+     { label: WT('찾아보기 (색인)…'), icon: 'search', run: () => root.WDocIndex.open(this) },
+     { label: WT('인용 · 참고문헌'), icon: 'bookmark', sub: () => root.WCites.menu(this) },
+     { label: WT('캡션'), icon: 'text_box', sub: () => root.WCaptions.menu(this) }, '-',
+     { label: WT('상용구…'), icon: 'text_box', key: 'F3', run: () => root.WAutotext.open(this) },
+     { label: WT('메일 머지…'), icon: 'group', run: () => root.WMailMerge.open(this) },
+     { label: WT('문서 합치기…'), icon: 'layers_list', run: () => root.WDocJoin.open(this) },
+     { label: WT('문서 나누기…'), icon: 'page_break', run: () => root.WDocSplit.open(this) }] },
+    { label: WT('서식'), items: () => [
+     { label: WT('텍스트'), icon: 'bold', sub: () => [
+      { label: WT('굵게'), key: 'Ctrl+B', run: () => this.exec('bold') }, { label: WT('기울임꼴'), key: 'Ctrl+I', run: () => this.exec('italic') }, { label: WT('밑줄'), key: 'Ctrl+U', run: () => this.exec('underline') },
+      { label: WT('취소선'), key: 'Alt+Shift+5', run: () => this.exec('strikeThrough') }, { label: WT('위 첨자'), key: 'Ctrl+.', run: () => this.exec('superscript') }, { label: WT('아래 첨자'), key: 'Ctrl+,', run: () => this.exec('subscript') }] },
+     { label: WT('로마자로 쓰기…'), icon: 'translate', run: () => root.WRoman.open(this) },
+     { label: WT('금액을 글자로 쓰기…'), icon: 'currency', run: () => root.WHanum.open(this) },
+     { label: WT('글자 변환'), icon: 'translate', sub: () => [['upper', WT('대문자로')], ['lower', WT('소문자로')], ['title', WT('첫 글자 대문자')], ['half', WT('반각으로')], ['full', WT('전각으로')]].map(([m, l]) => ({ label: l, run: () => this.transformText(m) })) },
+     { label: WT('글자 간격 · 장평…'), icon: 'text_size', key: root.WStore.settings.keymap === 'hancom' ? 'Alt+L' : '', run: () => this.charSpacingDialog() },
+     { label: WT('단락 스타일'), icon: 'text_size', sub: () => STYLES.map(s => ({ label: s.label, check: this.curStyle === s.label, run: () => this.setBlock(s) })) },
+     { label: WT('문서 모양…'), icon: 'palette', run: () => root.WDocLook.open(this) },
+     { label: WT('제목 번호'), icon: 'list_number', sub: () => root.WHeadNum.menu(this) },
+     { label: WT('제목 순서 바꾸기…'), icon: 'move_down', run: () => root.WReorder.open(this) },
+     { label: WT('정렬'), icon: 'align_left', sub: () => [['justifyLeft', WT('왼쪽')], ['justifyCenter', WT('가운데')], ['justifyRight', WT('오른쪽')], ['justifyFull', WT('양쪽')]].map(([c, l]) => ({ label: l, check: this.curAlign === c, run: () => this.exec(c) })) },
+     { label: WT('줄 및 단락 간격'), icon: 'line_spacing', run: () => this.spacingMenu(this.tbEls.spacing) },
+     { label: WT('다단'), icon: 'columns', sub: () => [1, 2, 3].map(n => ({ label: WT('{0}단', n), check: (this.page.cols || 1) === n, run: () => this.setColumns(n) })) },
+     { label: WT('목록'), icon: 'list_bullet', sub: () => [{ label: WT('글머리 기호'), key: 'Ctrl+Shift+6', run: () => this.list(false) }, { label: WT('번호 매기기'), key: 'Ctrl+Shift+7', run: () => this.list(true) }, { label: WT('체크리스트'), key: 'Ctrl+Shift+9', run: () => this.toggleChecklist() }] },
+     { label: WT('표'), icon: 'table', sub: () => this.tableItems() },
      '-',
-     { label: '워터마크…', icon: 'watermark', run: () => this.watermarkDialog() },
-     { label: '쪽 수 맞추기…', icon: 'minimize', run: () => root.WFitPages.open(this) },
-     { label: '페이지 설정…', icon: 'page_setup', run: () => this.pageSetup() },
-     { label: '서식 지우기', icon: 'format_clear', key: 'Ctrl+\\', run: () => this.clearFormat() }] },
-    { label: '도구', items: () => [
-     { label: '할 일 모으기…', icon: 'checklist', run: () => root.WTodos.open(this) },
-     { label: '사진 용량 줄이기…', icon: 'image', run: () => root.WSlimPics.open(this) },
-     { label: '빈칸 채우기…', icon: 'text_box', run: () => root.WFillIn.open(this) },
-     { label: '번역 대조표…', icon: 'translate', run: () => root.WBitext.open(this) },
-     { label: '조항 번호 맞추기…', icon: 'list_number', run: () => root.WClauses.open(this) },
-     { label: '시험지 유형 만들기…', icon: 'checklist', run: () => root.WExam.open(this) },
-     { label: '맞춤법 · 띄어쓰기 검사', icon: 'spell', key: 'F7', run: () => root.WProofPanel.open(this) },
-     { label: '글 분석', icon: 'chart', run: () => root.WDocStyle.open(this) },
-     { label: '개인정보 가리기…', icon: 'lock', run: () => root.WPrivacy.open(this, 'docs') },
-     root.WReadAloud.available() ? { label: '소리 내어 읽기', icon: 'play', key: 'Ctrl+Alt+Space', run: () => root.WReadAloud.open(this) } : null,
-     { label: '프레젠테이션으로 만들기…', icon: 'slides', run: () => root.WToSlides.open(this) },
+     { label: WT('워터마크…'), icon: 'watermark', run: () => this.watermarkDialog() },
+     { label: WT('쪽 수 맞추기…'), icon: 'minimize', run: () => root.WFitPages.open(this) },
+     { label: WT('페이지 설정…'), icon: 'page_setup', run: () => this.pageSetup() },
+     { label: WT('서식 지우기'), icon: 'format_clear', key: 'Ctrl+\\', run: () => this.clearFormat() }] },
+    { label: WT('도구'), items: () => [
+     { label: WT('할 일 모으기…'), icon: 'checklist', run: () => root.WTodos.open(this) },
+     { label: WT('사진 용량 줄이기…'), icon: 'image', run: () => root.WSlimPics.open(this) },
+     { label: WT('빈칸 채우기…'), icon: 'text_box', run: () => root.WFillIn.open(this) },
+     { label: WT('번역 대조표…'), icon: 'translate', run: () => root.WBitext.open(this) },
+     { label: WT('조항 번호 맞추기…'), icon: 'list_number', run: () => root.WClauses.open(this) },
+     { label: WT('시험지 유형 만들기…'), icon: 'checklist', run: () => root.WExam.open(this) },
+     { label: WT('맞춤법 · 띄어쓰기 검사'), icon: 'spell', key: 'F7', run: () => root.WProofPanel.open(this) },
+     { label: WT('글 분석'), icon: 'chart', run: () => root.WDocStyle.open(this) },
+     { label: WT('개인정보 가리기…'), icon: 'lock', run: () => root.WPrivacy.open(this, 'docs') },
+     root.WReadAloud.available() ? { label: WT('소리 내어 읽기'), icon: 'play', key: 'Ctrl+Alt+Space', run: () => root.WReadAloud.open(this) } : null,
+     { label: WT('프레젠테이션으로 만들기…'), icon: 'slides', run: () => root.WToSlides.open(this) },
      '-',
-     { label: '변경 내용 추적', icon: 'track_changes', check: this.trackChanges, run: () => this.toggleTrackChanges() },
-     { label: '검토 · 메모 패널', icon: 'comment', run: () => this.openReviewPanel() },
-     { label: '다른 문서와 비교…', icon: 'compare', run: () => this.compareDialog() },
+     { label: WT('변경 내용 추적'), icon: 'track_changes', check: this.trackChanges, run: () => this.toggleTrackChanges() },
+     { label: WT('검토 · 메모 패널'), icon: 'comment', run: () => this.openReviewPanel() },
+     { label: WT('다른 문서와 비교…'), icon: 'compare', run: () => this.compareDialog() },
      '-',
-     { label: '글자 수', icon: 'word_count', key: 'Ctrl+Shift+C', run: () => this.wordCount() },
-     { label: '브라우저 맞춤법 표시', icon: 'spell', check: this.ed.spellcheck, run: () => { this.ed.spellcheck = !this.ed.spellcheck; root.WStore.setSetting('spell', this.ed.spellcheck); const html = this.ed.innerHTML; this.ed.innerHTML = html; } }] }
+     { label: WT('글자 수'), icon: 'word_count', key: 'Ctrl+Shift+C', run: () => this.wordCount() },
+     { label: WT('브라우저 맞춤법 표시'), icon: 'spell', check: this.ed.spellcheck, run: () => { this.ed.spellcheck = !this.ed.spellcheck; root.WStore.setSetting('spell', this.ed.spellcheck); const html = this.ed.innerHTML; this.ed.innerHTML = html; } }] }
    ];
   }
 
@@ -1503,7 +1507,7 @@
    const wrap = h('div.dc-print', { style: { width: p.w + 'px' } });
    const colCss = p.cols > 1 ? 'column-count:' + p.cols + ';column-gap:28px;' : '';
    const fnHtml = this.footnotes.length ? '<div class="dc-print-fn"><hr>' + this.footnotes.map(f => '<p><sup>' + root.WXml.escHtml(f.id) + '</sup> ' + String(f.html || '').replace(/<\/?p[^>]*>/g, '') + '</p>').join('') + '</div>' : '';
-   const wmHtml = p.watermark && p.watermark.text ? '<div class="dc-watermark' + (p.watermark.angle === 'horiz' ? ' horiz' : '') + '" style="position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:0;"><span style="font:700 68pt Malgun Gothic,sans-serif;color:#6b7280;opacity:' + (p.watermark.opacity != null ? p.watermark.opacity : 0.14) + ';">' + root.WXml.escHtml(p.watermark.text) + '</span></div>' : '';
+   const wmHtml = p.watermark && p.watermark.text ? '<div class="dc-watermark' + (p.watermark.angle === 'horiz' ? ' horiz' : '') + '" style="position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:0;"><span style="font:700 68pt Malgun Gothic,sans-serif;color:' + root.WPaper.INK.slate + ';opacity:' + (p.watermark.opacity != null ? p.watermark.opacity : 0.14) + ';">' + root.WXml.escHtml(p.watermark.text) + '</span></div>' : '';
    const body = h('div.dc-edit.dc-printbody', { html: wmHtml + this.stripped(true).innerHTML + fnHtml, style: { padding: '0 ' + m.right + 'px 0 ' + m.left + 'px;' + colCss } });
    const css = h('style', { text: '@page { size: ' + p.w + 'px ' + p.h + 'px; margin: ' + m.top + 'px 0 ' + m.bottom + 'px 0; } .dc-printbody hr.page-break { break-after: page; border: 0; margin: 0; } .dc-printbody .ws-ins { text-decoration: none; background: transparent; } .dc-printbody .ws-del { display: none; }' });
    wrap.append(css, body);

@@ -1,27 +1,23 @@
 // Single entry point: bytes ⇄ editor models for every supported file type.
 (function (root) {
  'use strict';
- const DOC = ['docx', 'docm', 'dotx', 'odt', 'fodt', 'hwpx', 'hwp', 'rtf', 'txt', 'md', 'markdown', 'html', 'htm', 'xml', 'json', 'log', 'ini', 'cfg', 'js', 'css', 'py', 'java', 'cs', 'c', 'cpp', 'h', 'kt', 'ts', 'sh', 'bat', 'ps1', 'yml', 'yaml', 'sql', 'doc'];
- const SHEET = ['xlsx', 'xlsm', 'xltx', 'ods', 'csv', 'tsv', 'tab', 'xls'];
- const SLIDE = ['pptx', 'ppsx', 'potx', 'pptm', 'odp', 'ppt'];
- const IMAGE = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg', 'ico', 'avif', 'tif', 'tiff', 'heic', 'heif'];
- const MEDIA = ['mp4', 'webm', 'mov', 'm4v', 'mkv', 'mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'opus'];
- const PDF = ['pdf'];
+ const TYPES = root.WSpec.types, INFO = new Map(TYPES.map(([ext, kind, o]) => [ext, Object.assign({ ext, kind }, o)]));
+ const extsOf = (kind, flag) => TYPES.filter(x => x[1] === kind && (!flag || x[2][flag])).map(x => x[0]);
  const extOf = name => String(name || '').toLowerCase().replace(/^.*\./, '');
 
  function kindOf(name) {
   const x = extOf(name);
-  if (SHEET.includes(x)) return 'sheets';
-  if (SLIDE.includes(x)) return 'slides';
-  if (PDF.includes(x)) return 'pdf';
-  if (IMAGE.includes(x)) return 'image';
-  if (MEDIA.includes(x)) return 'media';
-  if (DOC.includes(x)) return 'docs';
-  return 'docs';
+  const t = INFO.get(x);
+  return t ? t.kind : 'docs'; // anything unknown is shown as text
  }
 
  // Formats we write natively. Everything else is saved as a copy in one of these.
- const WRITABLE = { docs: ['docx', 'odt', 'hwpx', 'rtf', 'html', 'md', 'txt'], sheets: ['xlsx', 'ods', 'csv', 'tsv'], slides: ['pptx', 'odp'] };
+ const WRITABLE = { docs: extsOf('docs', 'save'), sheets: extsOf('sheets', 'save'), slides: extsOf('slides', 'save') };
+ const labelOf = ext => (INFO.get(ext) || {}).label || String(ext).toUpperCase();
+ const mimeOf = ext => (INFO.get(ext) || {}).mime || 'application/octet-stream';
+ const isAudio = ext => !!(INFO.get(ext) || {}).audio;
+ const canLock = ext => !!(INFO.get(ext) || {}).lock;
+ const isEditable = kind => kind in WRITABLE;
 
  function sniff(bytes) {
   const b = bytes;
@@ -53,23 +49,23 @@
   const out = [];
   const has = re => names.some(n => re.test(n));
   if (ext === 'docx' || ext === 'docm' || ext === 'dotx') {
-   if (has(/^word\/charts\//)) out.push('차트');
+   if (has(/^word\/charts\//)) out.push(WT('차트'));
    if (has(/^word\/diagrams\//)) out.push('SmartArt');
-   if (has(/vbaproject\.bin$/)) out.push('매크로(VBA)');
-   if (has(/^word\/embeddings\//)) out.push('포함 개체(OLE)');
+   if (has(/vbaproject\.bin$/)) out.push(WT('매크로(VBA)'));
+   if (has(/^word\/embeddings\//)) out.push(WT('포함 개체(OLE)'));
   } else if (ext === 'xlsx' || ext === 'xlsm' || ext === 'xltx') {
-   if (has(/^xl\/pivottables\//)) out.push('피벗 테이블 원본');
-   if (has(/vbaproject\.bin$/)) out.push('매크로(VBA)');
-   if (has(/^xl\/slicers\//)) out.push('슬라이서');
-   if (has(/^xl\/embeddings\//)) out.push('포함 개체(OLE)');
+   if (has(/^xl\/pivottables\//)) out.push(WT('피벗 테이블 원본'));
+   if (has(/vbaproject\.bin$/)) out.push(WT('매크로(VBA)'));
+   if (has(/^xl\/slicers\//)) out.push(WT('슬라이서'));
+   if (has(/^xl\/embeddings\//)) out.push(WT('포함 개체(OLE)'));
   } else if (ext === 'pptx' || ext === 'ppsx' || ext === 'potx' || ext === 'pptm') {
    if (has(/^ppt\/diagrams\//)) out.push('SmartArt');
-   if (has(/vbaproject\.bin$/)) out.push('매크로(VBA)');
-   if (has(/^ppt\/embeddings\//)) out.push('포함 개체(OLE)');
-   if (has(/^ppt\/media\/.*\.(mp4|wmv|avi|mov|mp3|wav)$/)) out.push('오디오·비디오');
+   if (has(/vbaproject\.bin$/)) out.push(WT('매크로(VBA)'));
+   if (has(/^ppt\/embeddings\//)) out.push(WT('포함 개체(OLE)'));
+   if (has(/^ppt\/media\/.*\.(mp4|wmv|avi|mov|mp3|wav)$/)) out.push(WT('오디오·비디오'));
   } else if (ext === 'hwpx') {
-   if (has(/^contents\/section[1-9]\d*\.xml$/)) out.push('다중 구역');
-   if (has(/^chart\//) || has(/ooxmlchart/)) out.push('차트');
+   if (has(/^contents\/section[1-9]\d*\.xml$/)) out.push(WT('다중 구역'));
+   if (has(/^chart\//) || has(/ooxmlchart/)) out.push(WT('차트'));
   }
   return out;
  }
@@ -79,21 +75,21 @@
   bytes = root.WZip.toU8(bytes);
   let ext = extOf(name);
   let password = opts && opts.password ? String(opts.password) : '';
-  const s = sniff(bytes);
+  const s = sniff(bytes), lock = {};
   if (s === 'cfb' && root.WCrypto && root.WCrypto.isEncryptedOoxml(bytes)) {
    if (!password) {
-    const err = new Error('이 문서는 암호로 보호되어 있습니다.');
+    const err = new Error(WT('이 문서는 암호로 보호되어 있습니다.'));
     err.code = 'PASSWORD_REQUIRED';
     throw err;
    }
-   bytes = await root.WCrypto.decryptOoxml(bytes, password);
+   bytes = await root.WCrypto.decryptOoxml(bytes, password, lock);
   }
   const s2 = sniff(bytes);
   let lossy = [];
   if (s2 === 'zip') {
    const real = await zipKind(bytes);
    if (real) ext = real;
-   try { lossy = detectLossy(ext, root.WZip.readZip(bytes)); } catch (_) {}
+   lossy = detectLossy(ext, root.WZip.readZip(bytes));
   } else if (s2 === 'cfb') { if (ext !== 'hwp') ext = /^(xls|ppt|doc)$/.test(ext) ? ext : 'hwp'; }
   else if (s2 === 'rtf') ext = 'rtf';
   let model;
@@ -114,11 +110,12 @@
    case 'xls': model = await root.WLegacy.readXls(bytes); break;
    case 'doc': model = await root.WLegacy.readDoc(bytes); break;
    case 'ppt':
-    throw new Error('예전 PowerPoint 형식(.ppt)은 열 수 없습니다. PowerPoint나 LibreOffice에서 .pptx로 저장한 뒤 열어 주세요.');
+    throw new Error(WT('예전 PowerPoint 형식(.ppt)은 열 수 없습니다. PowerPoint나 LibreOffice에서 .pptx로 저장한 뒤 열어 주세요.'));
    default: model = root.WText.readPlain(bytes); break;
   }
   model.source = { ext, name, lossy };
   if (password) model.password = password;
+  if (lock.intact === false) model.notice = [WT('암호를 건 뒤에 내용이 바뀌었거나 손상된 파일입니다. 내용을 확인해 주세요.'), model.notice].filter(Boolean).join(' ');
   return model;
  }
 
@@ -146,12 +143,11 @@
     else if (ext === 'odp') bytes = await root.WOdf.writeSlides(model);
     break;
   }
-  if (!bytes) throw new Error('이 문서는 .' + ext + ' 형식으로 저장할 수 없습니다.');
+  if (!bytes) throw new Error(WT('이 문서는 .{0} 형식으로 저장할 수 없습니다.', ext));
   const pw = (opts && opts.password != null ? opts.password : model.password) || '';
-  if (pw && root.WCrypto && (ext === 'docx' || ext === 'xlsx' || ext === 'pptx')) {
-   return root.WCrypto.encryptOoxml(bytes, pw);
-  }
-  return bytes;
+  if (!pw) return bytes;
+  if (!canLock(ext)) throw Object.assign(new Error(WT('.{0} 형식에는 암호를 걸 수 없습니다.', ext)), { code: 'CANNOT_LOCK' });
+  return root.WCrypto.encryptOoxml(bytes, pw);
  }
 
  // Can we write back to the same file without losing what we read?
@@ -160,5 +156,5 @@
   return !!(ext && WRITABLE[model.kind] && WRITABLE[model.kind].includes(ext));
  }
 
- root.WFormats = { open, save, kindOf, extOf, canSaveInPlace, detectLossy, WRITABLE, DOC, SHEET, SLIDE, IMAGE, MEDIA, PDF };
+ root.WFormats = { open, save, kindOf, extOf, canSaveInPlace, detectLossy, extsOf, labelOf, mimeOf, isAudio, canLock, isEditable, WRITABLE };
 })(typeof window !== 'undefined' ? window : globalThis);

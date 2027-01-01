@@ -1,30 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- app_name and name_* are written by build.ps1 from app/spec.js -->
 <resources>
-    <string name="app_name">워크스페이스</string>
-    <string name="tab_home">홈</string>
-    <string name="tab_files">문서함</string>
-    <string name="tab_templates">템플릿</string>
-    <string name="tab_settings">설정</string>
-    <string name="search">검색</string>
-    <string name="search_hint">타이핑·그래프즈·프레젠트 검색</string>
-    <string name="cancel">취소</string>
-    <string name="save">저장</string>
-    <string name="accent_blue">블루</string>
-    <string name="accent_red">레드</string>
-    <string name="accent_violet">바이올렛</string>
-    <string name="accent_teal">틸</string>
-    <string name="accent_green">그린</string>
-    <string name="accent_orange">오렌지</string>
-    <string name="accent_pink">핑크</string>
-    <string name="accent_dynamic">배경화면 색상</string>
-    <string name="widget_desc">새 타이핑·그래프즈·프레젠트 문서 작성 및 최근 문서를 위젯으로 표시합니다.</string>
+    <string name="untitled">제목 없음</string>
+    <string name="file">파일</string>
+    <string name="share">공유</string>
+    <string name="widget_desc">새 문서를 만들고 최근 문서를 엽니다.</string>
     <string name="widget_recent_title">최근 문서</string>
     <string name="widget_empty">최근 작업한 문서가 없습니다</string>
     <string name="widget_open">열기</string>
-    <string name="widget_new_doc">타이핑</string>
-    <string name="widget_new_sheet">그래프즈</string>
-    <string name="widget_new_slide">프레젠트</string>
-    <string name="widget_ws_full">워크스페이스 · 최근 문서 (4×3)</string>
-    <string name="widget_ws_quick">워크스페이스 · 빠른 만들기 (4×1)</string>
-    <string name="widget_ws_compact">워크스페이스 · 문서 요약 (2×2)</string>
+    <string name="widget_create">새 문서 만들기</string>
+    <string name="widget_add">+ 문서</string>
+    <string name="widget_ws_full">최근 문서 (4×3)</string>
+    <string name="widget_ws_quick">빠른 만들기 (4×1)</string>
+    <string name="widget_ws_compact">문서 요약 (2×2)</string>
+    <string name="err_not_found">파일을 찾을 수 없습니다. 옮겨졌거나 접근 권한이 없습니다.</string>
+    <string name="err_unknown">알 수 없는 오류가 발생했습니다.</string>
+    <string name="err_url">열 수 없는 주소입니다.</string>
+    <string name="err_unsupported">지원하지 않는 작업입니다: %1$s</string>
+    <string name="err_too_big">%1$dMB보다 큰 파일은 열 수 없습니다.</string>
+    <string name="err_image_too_big">%1$dMB보다 큰 이미지는 넣을 수 없습니다.</string>
+    <string name="err_no_access">이 위치에는 저장할 수 없습니다. 다른 이름으로 저장해 주세요.</string>
+    <string name="err_pdf_locked">암호가 걸린 PDF입니다.</string>
+    <string name="err_pdf_broken">PDF 파일이 손상되었거나 지원하지 않는 형식입니다.</string>
+    <string name="err_pdf_closed">PDF가 닫혔습니다.</string>
+    <string name="upd_available">새 버전 %1$s</string>
+    <string name="upd_now">업데이트</string>
+    <string name="upd_later">나중에</string>
+    <string name="upd_allow">이 앱의 앱 설치를 허용한 뒤 다시 시도해 주세요.</string>
+    <string name="upd_downloading">업데이트를 받고 있어요</string>
+    <string name="upd_failed">업데이트를 설치할 수 없어요</string>
+    <string name="upd_check_failed">업데이트를 확인하지 못했어요</string>
+    <string name="upd_rejected">받은 파일을 확인하지 못해 설치하지 않았어요</string>
+    <plurals name="widget_documents">
+        <item quantity="other">문서 %d개</item>
+    </plurals>
 </resources>

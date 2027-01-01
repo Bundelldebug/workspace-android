@@ -20,7 +20,7 @@
  function append(ed, tabs, withName) {
   const names = []; tabs.forEach(t => t.cols.forEach(k => names.includes(k.name) || names.push(k.name)));
   const cells = {}, off = withName ? 1 : 0; let r = 1;
-  if (withName) cells.A1 = { v: '시트', s: Object.assign({}, HEAD) };
+  if (withName) cells.A1 = { v: WT('시트'), s: Object.assign({}, HEAD) };
   names.forEach((n, i) => { cells[A(0, i + off)] = { v: n, s: Object.assign({}, HEAD) }; });
   for (const t of tabs) for (const sr of t.rows) {
    if (withName) cells[A(r, 0)] = { v: t.name };
@@ -47,38 +47,38 @@
     cells[A(i + 1, j + 1)] = { v: '=' + parts.join('+'), s: Object.assign({}, fmt) };
    });
   });
-  const e = items.length + 1; cells[A(e, 0)] = { v: '합계', s: { b: 1, bg: 'F1F3F4' } };
+  const e = items.length + 1; cells[A(e, 0)] = { v: WT('합계'), s: { b: 1, bg: 'F1F3F4' } };
   names.forEach((n, j) => { const c = FM.colName(j + 1); cells[A(e, j + 1)] = { v: '=SUM(' + c + '2:' + c + e + ')', s: { b: 1, bg: 'F1F3F4', fmt: '#,##0.##' } }; });
   return { cells, rows: items.length };
  }
  async function open(ed) {
   const all = ed.sheets.map((s, i) => s.hidden ? null : table(ed, i)).filter(Boolean);
-  if (all.length < 2) { snackbar('머리글과 자료가 있는 시트가 두 개 이상 있어야 합니다.'); return; }
+  if (all.length < 2) { snackbar(WT('머리글과 자료가 있는 시트가 두 개 이상 있어야 합니다.')); return; }
   const checks = all.map(() => h('input', { type: 'checkbox', checked: true }));
-  const mode = h('select', null, h('option', { value: 'append', text: '아래로 이어 붙이기' }), h('option', { value: 'total', text: '같은 항목끼리 더하기' }));
+  const mode = h('select', null, h('option', { value: 'append', text: WT('아래로 이어 붙이기') }), h('option', { value: 'total', text: WT('같은 항목끼리 더하기') }));
   const withName = h('input', { type: 'checkbox', checked: true }), key = h('select'), note = h('p.t-body-s.muted', { style: { margin: 0 } });
   const picked = () => all.filter((_, i) => checks[i].checked);
-  const nameRow = h('label', null, withName, h('span', { text: '원래 시트 이름을 첫 열에 넣기' })), keyRow = h('div.field', null, h('label', { text: '항목 열' }), key);
+  const nameRow = h('label', null, withName, h('span', { text: WT('원래 시트 이름을 첫 열에 넣기') })), keyRow = h('div.field', null, h('label', { text: WT('항목 열') }), key);
   const sync = () => {
    const t = picked(), sum = mode.value === 'total', old = key.value;
    const common = t.length ? t[0].cols.map(k => k.name).filter(n => t.every(x => x.cols.some(k => k.name === n))) : [];
    key.replaceChildren(...common.map(n => h('option', { value: n, text: n, selected: n === old || null })));
    nameRow.parentElement && (nameRow.parentElement.hidden = sum); keyRow.hidden = !sum;
-   note.textContent = sum ? '머리글 이름이 같은 숫자 열을 더합니다. 원래 시트를 고치면 합계도 바뀝니다.' : '머리글 이름이 같은 열끼리 맞춥니다. 값만 복사하므로 원래 시트를 고쳐도 바뀌지 않습니다.';
+   note.textContent = sum ? WT('머리글 이름이 같은 숫자 열을 더합니다. 원래 시트를 고치면 합계도 바뀝니다.') : WT('머리글 이름이 같은 열끼리 맞춥니다. 값만 복사하므로 원래 시트를 고쳐도 바뀌지 않습니다.');
   };
-  const body = h('div.stack', null, h('div', null, h('div.t-label-l', { text: '합칠 시트', style: { marginBottom: '6px' } }), h('div.sh-checks', null, all.map((t, i) => h('label', null, checks[i], h('span', { text: t.name + ' (' + t.rows.length + '행)' }))))),
-   h('div.field', null, h('label', { text: '방법' }), mode), h('div.sh-checks', null, nameRow), keyRow, note);
+  const body = h('div.stack', null, h('div', null, h('div.t-label-l', { text: WT('합칠 시트'), style: { marginBottom: '6px' } }), h('div.sh-checks', null, all.map((t, i) => h('label', null, checks[i], h('span', { text: WT('{0} ({1}행)', t.name, t.rows.length) }))))),
+   h('div.field', null, h('label', { text: WT('방법') }), mode), h('div.sh-checks', null, nameRow), keyRow, note);
   [mode, ...checks].forEach(x => x.addEventListener('change', sync)); sync();
-  const ok = await dialog({ title: '시트 합치기', size: 'narrow', body, actions: [{ label: '취소', value: false }, { label: '합치기', value: true, default: true }] });
+  const ok = await dialog({ title: WT('시트 합치기'), size: 'narrow', body, actions: [{ label: WT('취소'), value: false }, { label: WT('합치기'), value: true, default: true }] });
   if (!ok) return;
-  const t = picked(); if (t.length < 2) { snackbar('시트를 두 개 이상 골라 주세요.'); return; }
-  if (mode.value === 'total' && !key.value) { snackbar('고른 시트에 이름이 같은 열이 없습니다.'); return; }
+  const t = picked(); if (t.length < 2) { snackbar(WT('시트를 두 개 이상 골라 주세요.')); return; }
+  if (mode.value === 'total' && !key.value) { snackbar(WT('고른 시트에 이름이 같은 열이 없습니다.')); return; }
   const res = mode.value === 'total' ? total(ed, t, key.value) : append(ed, t, withName.checked);
-  if (!res) { snackbar('더할 숫자 열을 찾지 못했습니다.'); return; }
+  if (!res) { snackbar(WT('더할 숫자 열을 찾지 못했습니다.')); return; }
   ed.record('book');
-  ed.sheets.push({ name: ed.uniqueName('합친 시트'), cells: res.cells, cols: { A: 140 }, rows: {}, merges: [] });
+  ed.sheets.push({ name: ed.uniqueName(WT('합친 시트')), cells: res.cells, cols: { A: 140 }, rows: {}, merges: [] });
   ed.after(true); ed.renderTabs(); ed.switchSheet(ed.sheets.length - 1);
-  snackbar(t.length + '개 시트에서 ' + res.rows + (mode.value === 'total' ? '개 항목을 더했습니다.' : '행을 합쳤습니다.'));
+  snackbar(WT('{0}개 시트에서 {1}{2}', t.length, res.rows, mode.value === 'total' ? WT('개 항목을 더했습니다.') : WT('행을 합쳤습니다.')));
  }
  root.WSheetMerge = { open, table, append, total };
 })(window);

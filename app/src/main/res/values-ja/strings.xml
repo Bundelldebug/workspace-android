@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="untitled">無題</string>
+    <string name="file">ファイル</string>
+    <string name="share">共有</string>
+    <string name="widget_desc">新しい文書を作成し、最近の文書を開きます。</string>
+    <string name="widget_recent_title">最近の文書</string>
+    <string name="widget_empty">最近の文書はありません</string>
+    <string name="widget_open">開く</string>
+    <string name="widget_create">新しい文書を作成</string>
+    <string name="widget_add">+ 文書</string>
+    <string name="widget_ws_full">最近の文書 (4×3)</string>
+    <string name="widget_ws_quick">クイック作成 (4×1)</string>
+    <string name="widget_ws_compact">文書の概要 (2×2)</string>
+    <string name="err_not_found">ファイルが見つかりません。移動されたか、アクセス権がありません。</string>
+    <string name="err_unknown">不明なエラーが発生しました。</string>
+    <string name="err_url">開けないアドレスです。</string>
+    <string name="err_unsupported">対応していない操作です: %1$s</string>
+    <string name="err_too_big">%1$dMBを超えるファイルは開けません。</string>
+    <string name="err_image_too_big">%1$dMBを超える画像は挿入できません。</string>
+    <string name="err_no_access">この場所には保存できません。別名で保存してください。</string>
+    <string name="err_pdf_locked">パスワードで保護されたPDFです。</string>
+    <string name="err_pdf_broken">PDFが破損しているか、対応していない形式です。</string>
+    <string name="err_pdf_closed">PDFは閉じられました。</string>
+    <string name="upd_available">新しいバージョン %1$s</string>
+    <string name="upd_now">更新</string>
+    <string name="upd_later">後で</string>
+    <string name="upd_allow">このアプリからのインストールを許可して、もう一度お試しください。</string>
+    <string name="upd_downloading">更新をダウンロードしています</string>
+    <string name="upd_failed">更新をインストールできません</string>
+    <string name="upd_check_failed">更新を確認できませんでした</string>
+    <string name="upd_rejected">ダウンロードを確認できなかったため、インストールしませんでした</string>
+    <plurals name="widget_documents">
+        <item quantity="other">文書 %d件</item>
+    </plurals>
+</resources>

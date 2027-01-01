@@ -1,6 +1,7 @@
 # signing key and build outputs: never publish
 *.jks
 *.keystore
+keystore.pass
 *.apk
 *.idsig
 dist/

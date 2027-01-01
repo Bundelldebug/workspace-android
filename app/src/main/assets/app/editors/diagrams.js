@@ -3,12 +3,12 @@
  'use strict';
  const { h, dialog, snackbar } = root.WUI, esc = s => root.WXml.escHtml(s);
  const KINDS = [
-  ['process', '단계', '기획\n- 시장 조사\n설계\n- 화면 그리기\n개발\n출시'],
-  ['cycle', '순환', '계획\n실행\n점검\n개선'],
-  ['tree', '조직도', '대표\n- 기획팀\n-- 기획 1\n-- 기획 2\n- 개발팀\n-- 서버\n- 디자인팀'],
-  ['pyramid', '피라미드', '비전\n전략\n목표\n실행 과제'],
-  ['timeline', '연표', '1월\n- 착수\n3월\n- 설계 완료\n6월\n- 시험 운영\n9월\n- 정식 출시'],
-  ['matrix', '카드', '강점\n- 빠른 속도\n약점\n- 낮은 인지도\n기회\n- 새 시장\n위협\n- 경쟁 심화']];
+  ['process', WT('단계'), WT('기획\n- 시장 조사\n설계\n- 화면 그리기\n개발\n출시')],
+  ['cycle', WT('순환'), WT('계획\n실행\n점검\n개선')],
+  ['tree', WT('조직도'), WT('대표\n- 기획팀\n-- 기획 1\n-- 기획 2\n- 개발팀\n-- 서버\n- 디자인팀')],
+  ['pyramid', WT('피라미드'), WT('비전\n전략\n목표\n실행 과제')],
+  ['timeline', WT('연표'), WT('1월\n- 착수\n3월\n- 설계 완료\n6월\n- 시험 운영\n9월\n- 정식 출시')],
+  ['matrix', WT('카드'), WT('강점\n- 빠른 속도\n약점\n- 낮은 인지도\n기회\n- 새 시장\n위협\n- 경쟁 심화')]];
  const rgb = c => [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), hex = a => a.map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
  const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * t)); };
  const dark = c => { const [r, g, b] = rgb(c); return r * .299 + g * .587 + b * .114 < 150; };
@@ -77,16 +77,16 @@
   let area = { x: S.w * .08, y: S.h * .24, w: S.w * .84, h: S.h * .66 };
   if (old.length) { const x0 = Math.min(...old.map(i => i.x)), y0 = Math.min(...old.map(i => i.y)), b = prev.box; area = { x: b.x + x0 - prev.at.x, y: b.y + y0 - prev.at.y, w: b.w, h: b.h }; }
   let kind = prev ? prev.kind : 'process', touched = !!prev;
-  const ta = h('textarea', { rows: '9', 'aria-label': '내용' }); ta.value = prev ? prev.text : KINDS[0][2];
+  const ta = h('textarea', { rows: '9', 'aria-label': WT('내용') }); ta.value = prev ? prev.text : KINDS[0][2];
   const view = h('div.dia-view'), K = 330 / S.w;
   const draw = () => { const el = root.WSlidesEditor.slideNode({ bg, items: build(kind, ta.value, area, col).map((i, n) => Object.assign({ id: 'd' + n }, i)) }, S, false); el.style.transform = 'scale(' + K + ')'; view.style.height = S.h * K + 'px'; view.replaceChildren(el); };
   const cards = KINDS.map(([v, name, sample]) => h('button', { type: 'button', text: name, 'aria-pressed': String(v === kind), onclick: () => { kind = v; if (!touched) ta.value = sample; cards.forEach((c, i) => c.setAttribute('aria-pressed', String(KINDS[i][0] === v))); draw(); } }));
   ta.addEventListener('input', () => { touched = true; draw(); });
   ta.addEventListener('keydown', e => { if (e.key === 'Enter') e.stopPropagation(); });
   draw();
-  const ok = await dialog({ title: prev ? '도해 고치기' : '도해 넣기', size: 'wide', body: h('div.dia', null, h('div.crop-seg', { role: 'group', 'aria-label': '종류' }, cards), h('div.dia-two', null, h('div.stack', null, h('div.field', null, h('label', { text: '한 줄에 하나씩' }), ta), h('p.t-body-s.muted', { text: '줄 앞에 -를 붙이면 아래 항목이 됩니다. --는 한 단계 더 아래입니다.', style: { margin: 0 } })), view)), actions: [{ label: '취소', value: false }, { label: prev ? '바꾸기' : '넣기', value: true, default: true }] });
+  const ok = await dialog({ title: prev ? WT('도해 고치기') : WT('도해 넣기'), size: 'wide', body: h('div.dia', null, h('div.crop-seg', { role: 'group', 'aria-label': WT('종류') }, cards), h('div.dia-two', null, h('div.stack', null, h('div.field', null, h('label', { text: WT('한 줄에 하나씩') }), ta), h('p.t-body-s.muted', { text: WT('줄 앞에 -를 붙이면 아래 항목이 됩니다. --는 한 단계 더 아래입니다.'), style: { margin: 0 } })), view)), actions: [{ label: WT('취소'), value: false }, { label: prev ? WT('바꾸기') : WT('넣기'), value: true, default: true }] });
   if (!ok) return;
-  const items = build(kind, ta.value, area, col); if (!items.length) { snackbar('내용을 한 줄 이상 적어 주세요.'); return; }
+  const items = build(kind, ta.value, area, col); if (!items.length) { snackbar(WT('내용을 한 줄 이상 적어 주세요.')); return; }
   const g = 'g' + Math.random().toString(36).slice(2, 9), dia = { kind, text: ta.value, box: area, at: { x: Math.min(...items.map(i => i.x)), y: Math.min(...items.map(i => i.y)) } };
   items.forEach((i, n) => { i.id = 'd' + Math.random().toString(36).slice(2, 10); i.groupId = g; i.dia = dia; });
   const all = ed.slide.items, pos = old.length ? all.indexOf(old[0]) : all.length;

@@ -34,7 +34,7 @@
    if (v === '') return;
    cells[colName(ci) + (ri + 1)] = { v: NUM.test(v.trim()) && !/^0\d/.test(v.trim()) ? Number(v) : v };
   }));
-  return { kind: 'sheets', active: 0, sheets: [{ name: '시트1', cells }], delim };
+  return { kind: 'sheets', active: 0, sheets: [{ name: WT('시트1'), cells }], delim };
  }
  // a date is a day count inside; other programs need to see the date itself
  const isDay = c => typeof c.v === 'number' && !!(c.s && c.s.fmt) && /[ymdhs]/i.test(String(c.s.fmt).replace(/"[^"]*"|\\.|\[[^\]]*\]/g, '').replace(/general/i, ''));

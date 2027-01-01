@@ -3,17 +3,17 @@
  'use strict';
  const { h, icon, iconButton, button, menu, dialog, prompt, confirm, snackbar, colorPicker } = root.WUI;
  const FM = root.WFormula;
- const DEF_W = 100, DEF_H = 21, HEAD_W = 46, HEAD_H = 24, DEF_PT = 10, DEF_FONT = 'Arial';
+ const { w: DEF_W, h: DEF_H, size: DEF_PT, font: DEF_FONT } = root.WPaper.CELL, HEAD_W = 46, HEAD_H = 24;
  const FONTS = ['Arial', '맑은 고딕', '나눔고딕', '돋움', '굴림', '바탕', 'Calibri', 'Georgia', 'Times New Roman', 'Verdana', 'Consolas'];
  const SIZES = [6, 7, 8, 9, 10, 11, 12, 14, 18, 24, 36];
  const FORMATS = [
-  { label: '자동', fmt: '' }, { label: '일반 텍스트', fmt: '@' }, '-',
-  { label: '숫자', fmt: '#,##0.00', ex: '1,000.12' }, { label: '퍼센트', fmt: '0.00%', ex: '10.12%' }, '-',
-  { label: '통화 (원)', fmt: '"₩"#,##0', ex: '₩1,000' }, { label: '통화 (달러)', fmt: '"$"#,##0.00', ex: '$1,000.12' }, '-',
-  { label: '날짜', fmt: 'yyyy-mm-dd', ex: '2026-12-16' }, { label: '시간', fmt: 'h:mm:ss', ex: '15:59:00' }, { label: '날짜 시간', fmt: 'yyyy-mm-dd h:mm', ex: '2026-12-16 15:59' }, '-',
-  { label: '음수 빨간색', fmt: '#,##0;[Red]-#,##0', ex: '-1,000' }, { label: '천 단위로 줄이기', fmt: '#,##0,', ex: '1,234,567 → 1,235' }, { label: '분수', fmt: '# ?/?', ex: '1 1/2' }, { label: '지수', fmt: '0.00E+00', ex: '1.23E+04' }];
+  { label: WT('자동'), fmt: '' }, { label: WT('일반 텍스트'), fmt: '@' }, '-',
+  { label: WT('숫자'), fmt: '#,##0.00', ex: '1,000.12' }, { label: WT('퍼센트'), fmt: '0.00%', ex: '10.12%' }, '-',
+  { label: WT('통화 (원)'), fmt: '"₩"#,##0', ex: '₩1,000' }, { label: WT('통화 (달러)'), fmt: '"$"#,##0.00', ex: '$1,000.12' }, '-',
+  { label: WT('날짜'), fmt: 'yyyy-mm-dd', ex: '2026-12-16' }, { label: WT('시간'), fmt: 'h:mm:ss', ex: '15:59:00' }, { label: WT('날짜 시간'), fmt: 'yyyy-mm-dd h:mm', ex: '2026-12-16 15:59' }, '-',
+  { label: WT('음수 빨간색'), fmt: '#,##0;[Red]-#,##0', ex: '-1,000' }, { label: WT('천 단위로 줄이기'), fmt: '#,##0,', ex: '1,234,567 → 1,235' }, { label: WT('분수'), fmt: '# ?/?', ex: '1 1/2' }, { label: WT('지수'), fmt: '0.00E+00', ex: '1.23E+04' }];
  const COMMON_FN = ['SUM', 'AVERAGE', 'COUNT', 'MAX', 'MIN', 'IF', 'SUMIF', 'COUNTIF', 'VLOOKUP', 'ROUND', 'CONCATENATE', 'TODAY'];
- const STAT_KINDS = [['sum', '합계'], ['avg', '평균'], ['min', '최소'], ['max', '최대'], ['count', '개수'], ['countNum', '숫자 개수']];
+ const STAT_KINDS = [['sum', WT('합계')], ['avg', WT('평균')], ['min', WT('최소')], ['max', WT('최대')], ['count', WT('개수')], ['countNum', WT('숫자 개수')]];
  const clone = o => (root.structuredClone ? structuredClone(o) : JSON.parse(JSON.stringify(o)));
  const A = (r, c) => FM.colName(c) + (r + 1);
  const isFormula = v => typeof v === 'string' && v[0] === '=' && v.length > 1;
@@ -22,7 +22,7 @@
  const rangeStr = g => A(g.r0, g.c0) + (g.r0 === g.r1 && g.c0 === g.c1 ? '' : ':' + A(g.r1, g.c1));
 
  // what comes next: weekdays, months, dates, 1회 2회 …; at(i) gives the i-th item counted from the first cell
- const LISTS = ['월화수목금토일', '갑을병정무기경신임계', '자축인묘진사오미신유술해'].map(s => Array.from(s)).concat([['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'], ['월', '화', '수', '목', '금', '토', '일'].map(d => '(' + d + ')'), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']]), LETTERS = Array.from('가나다라마바사아자차카타파하');
+ const LISTS = ['월화수목금토일', '갑을병정무기경신임계', '자축인묘진사오미신유술해'].map(s => Array.from(s)).concat([[WT('월요일'), '화요일', '수요일', '목요일', '금요일', '토요일', WT('일요일')], ['월', '화', '수', '목', '금', '토', '일'].map(d => '(' + d + ')'), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']]), LETTERS = Array.from('가나다라마바사아자차카타파하');
  const isDate = x => x && x.s && x.s.fmt && /[yd]/i.test(x.s.fmt.replace(/"[^"]*"/g, '')) && !/[#0]/.test(x.s.fmt), n0 = cells => !isDate(cells[0]) || !cells.every(isDate);
  function listSeries(cells) {
   if (!cells.length || cells.some(x => !x || x.v == null || x.v === '')) return null; const n = cells.length, v = cells.map(x => x.v);
@@ -40,7 +40,7 @@
  class SheetsEditor {
   constructor(ctx, model) {
    this.ctx = ctx;
-   this.sheets = (model.sheets && model.sheets.length ? model.sheets : [{ name: '시트1', cells: {} }]).map(s => Object.assign({ cells: {}, cols: {}, rows: {}, merges: [] }, s));
+   this.sheets = (model.sheets && model.sheets.length ? model.sheets : [{ name: WT('시트1'), cells: {} }]).map(s => Object.assign({ cells: {}, cols: {}, rows: {}, merges: [] }, s));
    this.active = Math.min(model.active || 0, this.sheets.length - 1);
    if (this.sheets[this.active].hidden) this.active = Math.max(0, this.sheets.findIndex(s => !s.hidden));
    this.source = model.source;
@@ -62,13 +62,13 @@
   // ---------- build ----------
   mount({ toolbar, body }) {
    this.buildToolbar(toolbar);
-   this.nameBox = h('input.sh-name', { 'aria-label': '셀 이름', spellcheck: 'false' });
-   this.fx = h('input.sh-fx', { 'aria-label': '수식', spellcheck: 'false' });
+   this.nameBox = h('input.sh-name', { 'aria-label': WT('셀 이름'), spellcheck: 'false' });
+   this.fx = h('input.sh-fx', { 'aria-label': WT('수식'), spellcheck: 'false' });
    const bar = h('div.sh-bar', null, this.nameBox, h('span.sh-fxmark', { text: 'fx' }), this.fx);
    this.canvas = h('canvas.sh-canvas');
-   this.input = h('textarea.sh-input', { spellcheck: 'false', autocomplete: 'off', 'aria-label': '셀 입력', rows: '1' });
+   this.input = h('textarea.sh-input', { spellcheck: 'false', autocomplete: 'off', 'aria-label': WT('셀 입력'), rows: '1' });
    this.chartsLayer = h('div.sh-charts');
-   this.dvBtn = h('button.sh-dvbtn', { type: 'button', hidden: true, 'aria-label': '목록에서 선택', html: icon('chevron_down', 16) });
+   this.dvBtn = h('button.sh-dvbtn', { type: 'button', hidden: true, 'aria-label': WT('목록에서 선택'), html: icon('chevron_down', 16) });
    this.sticky = h('div.sh-sticky', null, this.canvas, this.input, this.dvBtn, this.chartsLayer);
    this.spacer = h('div.sh-spacer');
    this.scroller = h('div.sh-scroll', { tabindex: '-1' }, this.sticky, this.spacer);
@@ -78,8 +78,8 @@
    this.side = h('aside.side.sh-side', { hidden: true });
    const grid = h('div.sh-gridwrap', null, this.scroller, this.ac, this.hint);
    const foot = h('footer.sh-foot', null,
-    iconButton('add', '시트 추가', () => this.addSheet(), 'sm'),
-    iconButton('menu', '모든 시트', b => this.sheetList(b && b.currentTarget || this.tabs), 'sm'),
+    iconButton('add', WT('시트 추가'), () => this.addSheet(), 'sm'),
+    iconButton('menu', WT('모든 시트'), b => this.sheetList(b && b.currentTarget || this.tabs), 'sm'),
     this.tabs, this.stat);
    body.append(h('div.sh-main', null, bar, grid, foot), this.side);
    this.bind();
@@ -108,34 +108,34 @@
   buildToolbar(t) {
    const sep = () => h('span.vsep');
    const x = this.tbEls = {};
-   x.undo = this.tb('undo', '실행 취소', () => this.undo(), 'Ctrl+Z');
-   x.redo = this.tb('redo', '다시 실행', () => this.redo(), 'Ctrl+Y');
-   x.print = this.tb('print', '인쇄', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true })), 'Ctrl+P');
-   x.paint = this.tb('paint', '서식 복사', () => this.paintFormat());
+   x.undo = this.tb('undo', WT('실행 취소'), () => this.undo(), 'Ctrl+Z');
+   x.redo = this.tb('redo', WT('다시 실행'), () => this.redo(), 'Ctrl+Y');
+   x.print = this.tb('print', WT('인쇄'), () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true })), 'Ctrl+P');
+   x.paint = this.tb('paint', WT('서식 복사'), () => this.paintFormat());
    x.zoom = this.sel_('100%', 64, b => menu(b, [50, 75, 90, 100, 125, 150, 200].map(z => ({ label: z + '%', check: Math.round(this.zoom * 100) === z, value: z }))).then(v => { if (v) this.setZoom(v / 100); }));
    x.zoom.classList.add('tb-zoom');
-   x.cur = this.tb('currency', '통화 형식', () => this.setFormat('"₩"#,##0'));
-   x.pct = this.tb('percent', '퍼센트 형식', () => this.setFormat('0%'));
-   x.decL = this.tb('decimal_less', '소수점 이하 자릿수 줄이기', () => this.bumpDecimals(-1));
-   x.decM = this.tb('decimal_more', '소수점 이하 자릿수 늘리기', () => this.bumpDecimals(1));
+   x.cur = this.tb('currency', WT('통화 형식'), () => this.setFormat('"₩"#,##0'));
+   x.pct = this.tb('percent', WT('퍼센트 형식'), () => this.setFormat('0%'));
+   x.decL = this.tb('decimal_less', WT('소수점 이하 자릿수 줄이기'), () => this.bumpDecimals(-1));
+   x.decM = this.tb('decimal_more', WT('소수점 이하 자릿수 늘리기'), () => this.bumpDecimals(1));
    x.fmt = this.sel_('123', 52, b => menu(b, this.formatItems()));
    x.font = this.sel_(DEF_FONT, 100, b => menu(b, FONTS.map(f => ({ label: f, style: 'font-family:"' + f + '"', check: this.curStyle().font === f || (!this.curStyle().font && f === DEF_FONT), value: f }))).then(f => f && this.applyStyle({ font: f === DEF_FONT ? null : f })));
    x.size = this.sel_('10', 44, b => menu(b, SIZES.map(s => ({ label: String(s), check: (this.curStyle().size || DEF_PT) === s, value: s }))).then(s => s && this.applyStyle({ size: s === DEF_PT ? null : s })));
-   x.bold = this.tb('bold', '굵게', () => this.toggleStyle('b'), 'Ctrl+B');
-   x.italic = this.tb('italic', '기울임꼴', () => this.toggleStyle('i'), 'Ctrl+I');
-   x.strike = this.tb('strike', '취소선', () => this.toggleStyle('s'), 'Alt+Shift+5');
-   x.color = this.tb('text_color', '텍스트 색상', (e, b) => colorPicker(b, this.curStyle().color).then(c => { if (c != null) this.applyStyle({ color: c ? c.replace('#', '').toUpperCase() : null }); }));
+   x.bold = this.tb('bold', WT('굵게'), () => this.toggleStyle('b'), 'Ctrl+B');
+   x.italic = this.tb('italic', WT('기울임꼴'), () => this.toggleStyle('i'), 'Ctrl+I');
+   x.strike = this.tb('strike', WT('취소선'), () => this.toggleStyle('s'), 'Alt+Shift+5');
+   x.color = this.tb('text_color', WT('텍스트 색상'), (e, b) => colorPicker(b, this.curStyle().color).then(c => { if (c != null) this.applyStyle({ color: c ? c.replace('#', '').toUpperCase() : null }); }));
    x.color.classList.add('swatch-ic');
-   x.fill = this.tb('fill', '채우기 색상', (e, b) => colorPicker(b, this.curStyle().bg, { none: '없음' }).then(c => { if (c != null) this.applyStyle({ bg: c ? c.replace('#', '').toUpperCase() : null }); }));
+   x.fill = this.tb('fill', WT('채우기 색상'), (e, b) => colorPicker(b, this.curStyle().bg, { none: WT('없음') }).then(c => { if (c != null) this.applyStyle({ bg: c ? c.replace('#', '').toUpperCase() : null }); }));
    x.fill.classList.add('swatch-ic');
-   x.borders = this.tb('borders', '테두리', (e, b) => menu(b, this.borderMenuItems()));
-   x.merge = this.tb('merge', '셀 병합', (e, b) => menu(b, this.mergeItems()));
-   x.align = this.tb('align_left', '가로 맞춤', (e, b) => menu(b, [['left', '왼쪽', 'align_left'], ['center', '가운데', 'align_center'], ['right', '오른쪽', 'align_right']].map(([v, l, i]) => ({ label: l, icon: i, on: this.curStyle().align === v, value: v }))).then(v => v && this.applyStyle({ align: v })));
-   x.valign = this.tb('valign', '세로 맞춤', (e, b) => menu(b, [['top', '위'], ['middle', '가운데'], ['bottom', '아래']].map(([v, l]) => ({ label: l, check: (this.curStyle().valign || 'bottom') === v, value: v }))).then(v => v && this.applyStyle({ valign: v === 'bottom' ? null : v })));
-   x.wrap = this.tb('wrap', '텍스트 줄바꿈', () => this.applyStyle({ wrap: this.curStyle().wrap ? null : true }));
-   x.fn = this.tb('functions', '함수', (e, b) => menu(b, COMMON_FN.map(f => ({ label: f, value: f })).concat(['-', { label: '모든 함수…', value: '*' }])).then(f => { if (f === '*') this.allFunctions(); else if (f) this.startFunction(f); }));
-   x.chart = this.tb('chart', '차트 삽입', () => this.insertChart());
-   x.filter = this.tb('filter', '필터 만들기', () => this.toggleFilter());
+   x.borders = this.tb('borders', WT('테두리'), (e, b) => menu(b, this.borderMenuItems()));
+   x.merge = this.tb('merge', WT('셀 병합'), (e, b) => menu(b, this.mergeItems()));
+   x.align = this.tb('align_left', WT('가로 맞춤'), (e, b) => menu(b, [['left', WT('왼쪽'), 'align_left'], ['center', WT('가운데'), 'align_center'], ['right', WT('오른쪽'), 'align_right']].map(([v, l, i]) => ({ label: l, icon: i, on: this.curStyle().align === v, value: v }))).then(v => v && this.applyStyle({ align: v })));
+   x.valign = this.tb('valign', WT('세로 맞춤'), (e, b) => menu(b, [['top', WT('위')], ['middle', WT('가운데')], ['bottom', WT('아래')]].map(([v, l]) => ({ label: l, check: (this.curStyle().valign || 'bottom') === v, value: v }))).then(v => v && this.applyStyle({ valign: v === 'bottom' ? null : v })));
+   x.wrap = this.tb('wrap', WT('텍스트 줄바꿈'), () => this.applyStyle({ wrap: this.curStyle().wrap ? null : true }));
+   x.fn = this.tb('functions', WT('함수'), (e, b) => menu(b, COMMON_FN.map(f => ({ label: f, value: f })).concat(['-', { label: WT('모든 함수…'), value: '*' }])).then(f => { if (f === '*') this.allFunctions(); else if (f) this.startFunction(f); }));
+   x.chart = this.tb('chart', WT('차트 삽입'), () => this.insertChart());
+   x.filter = this.tb('filter', WT('필터 만들기'), () => this.toggleFilter());
    t.append(x.undo, x.redo, x.print, x.paint, sep(), x.zoom, sep(), x.cur, x.pct, x.decL, x.decM, x.fmt, sep(), x.font, sep(), x.size, sep(), x.bold, x.italic, x.strike, x.color, sep(), x.fill, x.borders, x.merge, sep(), x.align, x.valign, x.wrap, sep(), x.fn, x.chart, x.filter);
   }
 
@@ -177,18 +177,18 @@
   outlineDo(b) { this.record('sheet'); if (b.show) root.WOutline.show(this.sh, b.ax, b.show); else root.WOutline.toggle(this.sh, b.ax, b.g); this.after(); }
   // Excel's Alt+Shift+Right / Left: whole columns are grouped as columns, anything else as rows
   groupLines(axis, d) {
-   if (this.readOnlyCell()) return; const s = this.sel, wideCols = s.r0 === 0 && s.r1 >= this.nRows - 1, wideRows = s.c0 === 0 && s.c1 >= this.nCols - 1, ax = axis || (wideCols && !wideRows ? 'col' : 'row'), a = ax === 'row' ? s.r0 : s.c0, b = ax === 'row' ? s.r1 : s.c1; if (ax === 'row' ? wideCols : wideRows) { snackbar(ax === 'row' ? '묶을 행만 골라 주세요.' : '묶을 열만 골라 주세요.'); return; }
-   this.record('sheet'); if (!root.WOutline.change(this.sh, ax, a, b, d)) { this.history.pop(); snackbar(d > 0 ? '묶음은 ' + root.WOutline.MAX + '단계까지 만들 수 있습니다.' : '고른 곳에 묶음이 없습니다.'); return; }
-   this.after(); this.resize(); snackbar((ax === 'row' ? (a + 1) + '~' + (b + 1) + '행' : FM.colName(a) + '~' + FM.colName(b) + '열') + (d > 0 ? '을 묶었습니다. 머리글 옆 − 단추로 접습니다.' : '의 묶음을 풀었습니다.'));
+   if (this.readOnlyCell()) return; const s = this.sel, wideCols = s.r0 === 0 && s.r1 >= this.nRows - 1, wideRows = s.c0 === 0 && s.c1 >= this.nCols - 1, ax = axis || (wideCols && !wideRows ? 'col' : 'row'), a = ax === 'row' ? s.r0 : s.c0, b = ax === 'row' ? s.r1 : s.c1; if (ax === 'row' ? wideCols : wideRows) { snackbar(ax === 'row' ? WT('묶을 행만 골라 주세요.') : WT('묶을 열만 골라 주세요.')); return; }
+   this.record('sheet'); if (!root.WOutline.change(this.sh, ax, a, b, d)) { this.history.pop(); snackbar(d > 0 ? WT('묶음은 {0}단계까지 만들 수 있습니다.', root.WOutline.MAX) : WT('고른 곳에 묶음이 없습니다.')); return; }
+   this.after(); this.resize(); snackbar((ax === 'row' ? WT('{0}~{1}행', a + 1, b + 1) : WT('{0}~{1}열', FM.colName(a), FM.colName(b))) + (d > 0 ? WT('을 묶었습니다. 머리글 옆 − 단추로 접습니다.') : WT('의 묶음을 풀었습니다.')));
   }
-  ungroupAll() { if (this.readOnlyCell()) return; if (!this.sh.outline) { snackbar('이 시트에는 묶음이 없습니다.'); return; } this.record('sheet'); root.WOutline.clear(this.sh, 'row'); root.WOutline.clear(this.sh, 'col'); this.after(); snackbar('묶음을 모두 지웠습니다.', { action: '실행 취소', onAction: () => this.undo() }); }
+  ungroupAll() { if (this.readOnlyCell()) return; if (!this.sh.outline) { snackbar(WT('이 시트에는 묶음이 없습니다.')); return; } this.record('sheet'); root.WOutline.clear(this.sh, 'row'); root.WOutline.clear(this.sh, 'col'); this.after(); snackbar(WT('묶음을 모두 지웠습니다.'), { action: WT('실행 취소'), onAction: () => this.undo() }); }
   layout() {
    const z = this.zoom, sh = this.sh;
    const filt = this.filters[this.active];
    this.colX = new Float64Array(this.nCols + 1);
-   for (let c = 0; c < this.nCols; c++) { const w = sh.cols && sh.cols[FM.colName(c)]; this.colX[c + 1] = this.colX[c] + Math.round((w == null ? DEF_W : w) * z); }
+   for (let c = 0; c < this.nCols; c++) { const w = sh.cols && sh.cols[FM.colName(c)]; this.colX[c + 1] = this.colX[c] + Math.round((w == null ? sh.defW || DEF_W : w) * z); }
    this.rowY = new Float64Array(this.nRows + 1);
-   for (let r = 0; r < this.nRows; r++) { const hh = filt && filt.hidden.has(r) ? 0 : sh.rows && sh.rows[r + 1]; this.rowY[r + 1] = this.rowY[r] + Math.round((hh == null ? DEF_H : hh) * z); }
+   for (let r = 0; r < this.nRows; r++) { const hh = filt && filt.hidden.has(r) ? 0 : sh.rows && sh.rows[r + 1]; this.rowY[r + 1] = this.rowY[r] + Math.round((hh == null ? sh.defH || DEF_H : hh) * z); }
    this.gutter(); this.HW = this.GW + Math.round(HEAD_W * Math.max(z, .8)); this.HH = this.GH + Math.round(HEAD_H * Math.max(z, .8));
    const f = sh.freeze || {};
    this.fr = Math.min(f.r || 0, this.nRows - 1); this.fc = Math.min(f.c || 0, this.nCols - 1);
@@ -234,9 +234,9 @@
    const v = n => cs.getPropertyValue(n).trim();
    const dark = document.documentElement.classList.contains('dark');
    this.palette = {
-    dark, bg: dark ? v('--surface-container-lowest') || '#111' : '#ffffff', grid: dark ? '#3a3f45' : '#e1e3e1', text: dark ? '#e3e3e3' : '#1f1f1f',
-    head: v('--surface-container') || '#f0f4f9', headSel: v('--secondary-container') || '#d3e3fd', headText: v('--on-surface-variant') || '#444746', headSelText: v('--on-secondary-container') || '#001d35',
-    primary: v('--primary') || '#0b57d0', selFill: dark ? 'rgba(168,199,250,.14)' : 'rgba(11,87,208,.09)', freeze: dark ? '#5f6368' : '#c4c7c5', err: '#d93025', font: v('--font-text') || 'sans-serif'
+    dark, bg: dark ? v('--surface-container-lowest') : root.WPaper.INK.white, grid: dark ? '#3a3f45' : '#e1e3e1', text: dark ? '#e3e3e3' : root.WPaper.INK.text,
+    head: v('--surface-container'), headSel: v('--secondary-container'), headText: v('--on-surface-variant'), headSelText: v('--on-secondary-container'),
+    primary: v('--primary'), selFill: dark ? 'rgba(168,199,250,.14)' : 'rgba(11,87,208,.09)', freeze: dark ? root.WPaper.INK.sub : root.WPaper.INK.line, err: root.WPaper.INK.red, font: v('--font')
    };
    return this.palette;
   }
@@ -368,7 +368,7 @@
      drawSide(sides.l, x0, y0, x0, y1, false);
      drawSide(sides.r, x1, y0, x1, y1, false);
     } else if (v.s.border) {
-     ctx.strokeStyle = P.dark ? '#bdc1c6' : '#1f1f1f'; ctx.lineWidth = 1;
+     ctx.strokeStyle = P.dark ? '#bdc1c6' : root.WPaper.INK.text; ctx.lineWidth = 1;
      ctx.strokeRect(Math.round(rc.x) - .5, Math.round(rc.y) - .5, Math.round(rc.w), Math.round(rc.h));
     }
     // Cell note indicator (orange triangle top-right)
@@ -390,7 +390,7 @@
    const f = this.filters[this.active];
    if (f && f.r0 >= r0 && f.r0 <= r1) for (let c = Math.max(c0, f.c0); c <= Math.min(c1, f.c1); c++) {
     const x = this.xOf(c + 1) - 18 * z, y = this.yOf(f.r0) + (this.rowY[f.r0 + 1] - this.rowY[f.r0] - 14 * z) / 2;
-    ctx.fillStyle = f.hiddenBy[c] && f.hiddenBy[c].size ? P.primary : P.dark ? '#5f6368' : '#dadce0';
+    ctx.fillStyle = f.hiddenBy[c] && f.hiddenBy[c].size ? P.primary : P.dark ? root.WPaper.INK.sub : '#dadce0';
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, 14 * z, 14 * z, 3) : ctx.rect(x, y, 14 * z, 14 * z); ctx.fill();
     ctx.fillStyle = f.hiddenBy[c] && f.hiddenBy[c].size ? '#fff' : P.text;
     ctx.beginPath(); ctx.moveTo(x + 3.5 * z, y + 5 * z); ctx.lineTo(x + 10.5 * z, y + 5 * z); ctx.lineTo(x + 7 * z, y + 9.5 * z); ctx.fill();
@@ -404,7 +404,7 @@
    const fc = typeof v.val === 'number' && s.fmt && s.fmt.includes('[') ? FM.formatColor(v.val, s.fmt) : '';
    let color = v.cfColor ? '#' + v.cfColor : fc ? '#' + fc : s.color ? '#' + s.color : P.text;
    if (P.dark && s.color && !s.bg && lum(s.color) < .25) color = P.text;
-   if (P.dark && !s.color && s.bg && lum(s.bg) > .6) color = '#1f1f1f';
+   if (P.dark && !s.color && s.bg && lum(s.bg) > .6) color = root.WPaper.INK.text;
    if (typeof v.val === 'string' && FM.isErr(v.val)) color = P.err;
    ctx.fillStyle = color;
    const isNum = typeof v.val === 'number', isBool = typeof v.val === 'boolean';
@@ -444,31 +444,29 @@
     ctx.save(); ctx.setLineDash([5, 3]); ctx.strokeStyle = P.primary; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, hh); ctx.restore();
    }
    if (this.traceMarks && this.traceMarks.length) {
-    const tpal = ['#1a73e8', '#e8710a', '#188038', '#9334e6', '#d93025'];
     this.traceMarks.forEach((g, idx) => {
-     const col = tpal[idx % tpal.length];
+     const col = root.WPaper.MARKS[idx % root.WPaper.MARKS.length];
      const x = this.xOf(g.c0), y = this.yOf(g.r0), w = this.xOf(g.c1 + 1) - x, hh = this.yOf(g.r1 + 1) - y;
      ctx.save(); ctx.setLineDash([6, 3]); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.fillStyle = col + '14'; ctx.fillRect(x, y, w, hh); ctx.strokeRect(x, y, w, hh); ctx.restore();
     });
    }
    if (this.refMarks && this.refMarks.length) {
-    const pal = ['#1a73e8', '#e8710a', '#188038', '#9334e6', '#d93025'];
     this.refMarks.forEach((g, idx) => {
-     const col = pal[idx % pal.length];
+     const col = root.WPaper.MARKS[idx % root.WPaper.MARKS.length];
      const x = this.xOf(g.c0), y = this.yOf(g.r0), w = this.xOf(g.c1 + 1) - x, hh = this.yOf(g.r1 + 1) - y;
      ctx.save(); ctx.setLineDash([4, 2]); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.fillStyle = col + '18'; ctx.fillRect(x, y, w, hh); ctx.strokeRect(x, y, w, hh); ctx.restore();
     });
    } else if (this.refMark) {
     const g = this.refMark;
     const x = this.xOf(g.c0), y = this.yOf(g.r0), w = this.xOf(g.c1 + 1) - x, hh = this.yOf(g.r1 + 1) - y;
-    ctx.save(); ctx.setLineDash([4, 2]); ctx.strokeStyle = '#e8710a'; ctx.lineWidth = 2; ctx.fillStyle = 'rgba(232,113,10,.08)'; ctx.fillRect(x, y, w, hh); ctx.strokeRect(x, y, w, hh); ctx.restore();
+    ctx.save(); ctx.setLineDash([4, 2]); ctx.strokeStyle = root.WPaper.INK.orange; ctx.lineWidth = 2; ctx.fillStyle = 'rgba(232,113,10,.08)'; ctx.fillRect(x, y, w, hh); ctx.strokeRect(x, y, w, hh); ctx.restore();
    }
    const x = this.xOf(s.c0), y = this.yOf(s.r0), x2 = this.xOf(s.c1 + 1), y2 = this.yOf(s.r1 + 1);
    const multi = s.r0 !== s.r1 || s.c0 !== s.c1;
    const act = this.cellRect(s.r, s.c);
    if (multi) {
     ctx.fillStyle = P.selFill; ctx.fillRect(x, y, x2 - x, y2 - y);
-    ctx.fillStyle = P.bg === '#ffffff' ? '#ffffff' : P.bg; ctx.globalAlpha = 0;
+    ctx.fillStyle = P.bg === root.WPaper.INK.white ? root.WPaper.INK.white : P.bg; ctx.globalAlpha = 0;
     ctx.globalAlpha = 1;
     ctx.strokeStyle = P.primary; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, x2 - x - 1, y2 - y - 1);
    }
@@ -608,7 +606,7 @@
   syncBar() {
    const s = this.sel;
    if (document.activeElement !== this.nameBox) this.nameBox.value = s.r0 === s.r1 && s.c0 === s.c1 || (this.mergeMap.get(s.r * 16384 + s.c) && rangeStr(this.mergeMap.get(s.r * 16384 + s.c)) === rangeStr(s)) ? A(s.r, s.c) : rangeStr(s);
-   const sp = this.arrayAt(s.r, s.c), src = sp && (sp.r !== s.r || sp.c !== s.c) && !sp.stop ? this.rawText(this.sh.cells[sp.a]) : ''; this.fx.placeholder = src; this.fx.title = src ? sp.a + ' 셀의 배열 수식이 채운 값입니다.' : sp && sp.stop && sp.r === s.r && sp.c === s.c ? sp.stop + ' 셀에 값이 있어 배열을 펼치지 못했습니다.' : '';
+   const sp = this.arrayAt(s.r, s.c), src = sp && (sp.r !== s.r || sp.c !== s.c) && !sp.stop ? this.rawText(this.sh.cells[sp.a]) : ''; this.fx.placeholder = src; this.fx.title = src ? WT('{0} 셀의 배열 수식이 채운 값입니다.', sp.a) : sp && sp.stop && sp.r === s.r && sp.c === s.c ? WT('{0} 셀에 값이 있어 배열을 펼치지 못했습니다.', sp.stop) : '';
    if (!this.editing) this.fx.value = this.rawText(this.sh.cells[A(s.r, s.c)]);
   }
   curStyle() { const c = this.sh.cells[A(this.sel.r, this.sel.c)]; return (c && c.s) || {}; }
@@ -639,7 +637,7 @@
    const label = (STAT_KINDS.find(k => k[0] === this.statKind) || STAT_KINDS[0])[1];
    this.stat.innerHTML = '<span></span>' + icon('chevron_down', 16);
    const boxes = this.selChecked() ? range(g.r0, Math.min(g.r1, this.used.r)).flatMap(r => range(g.c0, Math.min(g.c1, this.used.c)).map(c => this.isCheck(r, c) ? this.book.value(this.active, A(r, c)) : null)).filter(v => typeof v === 'boolean') : [];
-   this.stat.firstChild.textContent = boxes.length ? '체크: ' + boxes.filter(Boolean).length + ' / ' + boxes.length : label + ': ' + fmt(res[this.statKind]);
+   this.stat.firstChild.textContent = boxes.length ? WT('체크: {0} / {1}', boxes.filter(Boolean).length, boxes.length) : label + ': ' + fmt(res[this.statKind]);
    this.stat.onclick = () => menu(this.stat, STAT_KINDS.map(([k, l]) => ({ label: l + ': ' + fmt(res[k]), check: k === this.statKind, value: k })), { side: 'top', alignRight: true }).then(k => { if (k) { this.statKind = k; root.WStore.setSetting('sheetStat', k); this.syncStat(); } });
   }
 
@@ -669,7 +667,7 @@
     else if (e.key === 'Tab') { e.preventDefault(); this.commit(); this.move(0, e.shiftKey ? -1 : 1); this.focus(); }
    });
    this.nameBox.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); const g = parseRange(this.nameBox.value.trim().toUpperCase()); if (g) { this.select(g.r0, g.c0); if (g.r1 !== g.r0 || g.c1 !== g.c0) this.select(g.r1, g.c1, true); } else snackbar('셀 주소를 A1이나 B2:D5처럼 입력하세요.'); this.focus(); }
+    if (e.key === 'Enter') { e.preventDefault(); const g = parseRange(this.nameBox.value.trim().toUpperCase()); if (g) { this.select(g.r0, g.c0); if (g.r1 !== g.r0 || g.c1 !== g.c0) this.select(g.r1, g.c1, true); } else snackbar(WT('셀 주소를 A1이나 B2:D5처럼 입력하세요.')); this.focus(); }
     if (e.key === 'Escape') { this.syncBar(); this.focus(); }
    });
    this.nameBox.addEventListener('focus', () => this.nameBox.select());
@@ -835,7 +833,7 @@
    this.updateAc(); this.markRef();
   }
   readOnlyCell() {
-   if (this.sh.protected) { snackbar('보호된 시트입니다. 시트 탭에서 보호를 해제하세요.'); return true; }
+   if (this.sh.protected) { snackbar(WT('보호된 시트입니다. 시트 탭에서 보호를 해제하세요.')); return true; }
    return false;
   }
   placeInput() {
@@ -1007,11 +1005,11 @@
    } else this.beginEdit('=' + f + '(', 'edit', false);
   }
   allFunctions() {
-   const q = h('input', { placeholder: '이름이나 하는 일로 찾기 (예: 평균, 이자)', 'aria-label': '함수 검색' });
+   const q = h('input', { placeholder: WT('이름이나 하는 일로 찾기 (예: 평균, 이자)'), 'aria-label': WT('함수 검색') });
    const list = h('div.fn-list'), help = root.WFnHelp;
    const render = () => { const t = q.value.trim().toLowerCase(); let g = ''; list.innerHTML = ''; Array.from(help.map.values()).filter(f => !t || (f.name + ' ' + f.text + ' ' + f.args + ' ' + f.group).toLowerCase().includes(t)).sort((a, b) => t ? b.name.toLowerCase().startsWith(t) - a.name.toLowerCase().startsWith(t) : 0).forEach(x => { const f = x.name; if (!t && x.group !== g) list.append(h('h4', { text: g = x.group })); const b = h('button', { type: 'button' }, h('span', null, h('b', { text: f }), '(' + x.args.replace(/([^,\s]+)\?/g, '[$1]') + ')'), h('small', { text: x.text })); b.onclick = () => { root.WUI.closeDialog && root.WUI.closeDialog(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); setTimeout(() => this.startFunction(f), 50); }; list.append(b); }); };
    q.addEventListener('input', render); render();
-   dialog({ title: '함수 ' + FM.FUNCTIONS.length + '개', body: h('div.stack', null, h('div.field.compact', null, q), list), onOpen: () => q.focus(), actions: [{ label: '닫기', value: true }] });
+   dialog({ title: WT('함수 {0}개', FM.FUNCTIONS.length), body: h('div.stack', null, h('div.field.compact', null, q), list), onOpen: () => q.focus(), actions: [{ label: WT('닫기'), value: true }] });
   }
 
   // ---------- mutations ----------
@@ -1045,8 +1043,8 @@
   }
   setSize(isCol, i, px) {
    const sh = this.sh;
-   if (isCol) { sh.cols = sh.cols || {}; if (px === DEF_W) delete sh.cols[FM.colName(i)]; else sh.cols[FM.colName(i)] = px; }
-   else { sh.rows = sh.rows || {}; if (px === DEF_H) delete sh.rows[i + 1]; else sh.rows[i + 1] = px; }
+   if (isCol) { sh.cols = sh.cols || {}; if (px === (sh.defW || DEF_W)) delete sh.cols[FM.colName(i)]; else sh.cols[FM.colName(i)] = px; }
+   else { sh.rows = sh.rows || {}; if (px === (sh.defH || DEF_H)) delete sh.rows[i + 1]; else sh.rows[i + 1] = px; }
   }
   autofit(isCol, idx, more) {
    const ctx = this.canvas.getContext('2d');
@@ -1055,7 +1053,7 @@
     let w = 30;
     for (const a in this.sh.cells) { const p = FM.parseAddr(a); if (!p || p.c !== idx || this.mergeMap.has(p.r * 16384 + p.c)) continue; const v = this.cellView(p.r, p.c); if (!v || !v.text) continue; ctx.font = this.styleFont(v.s, 1); w = Math.max(w, Math.ceil(ctx.measureText(v.text).width) + 10); }
     this.setSize(true, idx, Math.min(600, w));
-   } else this.setSize(false, idx, DEF_H);
+   } else this.setSize(false, idx, this.sh.defH || DEF_H);
    this.after(true);
   }
   applyStyle(patch) {
@@ -1087,7 +1085,7 @@
   }
   formatItems() {
    const cur = this.curStyle().fmt || '';
-   return FORMATS.map(f => f === '-' ? '-' : { label: f.label, check: cur === f.fmt, key: f.ex || '', run: () => this.setFormat(f.fmt) }).concat(['-', { label: '맞춤 숫자 형식…', run: async () => { const v = await prompt('맞춤 숫자 형식', cur, { label: '형식 (예: #,##0.0 "개")' }); if (v != null) this.setFormat(v.trim()); } }]);
+   return FORMATS.map(f => f === '-' ? '-' : { label: f.label, check: cur === f.fmt, key: f.ex || '', run: () => this.setFormat(f.fmt) }).concat(['-', { label: WT('맞춤 숫자 형식…'), run: async () => { const v = await prompt(WT('맞춤 숫자 형식'), cur, { label: WT('형식 (예: #,##0.0 "개")') }); if (v != null) this.setFormat(v.trim()); } }]);
   }
   clearValues() {
    this.record('sheet');
@@ -1099,10 +1097,10 @@
   mergeItems() {
    const s = this.sel, multi = s.r0 !== s.r1 || s.c0 !== s.c1;
    return [
-    { label: '모두 병합', disabled: !multi, run: () => this.merge('all') },
-    { label: '가로로 병합', disabled: s.c0 === s.c1, run: () => this.merge('h') },
-    { label: '세로로 병합', disabled: s.r0 === s.r1, run: () => this.merge('v') },
-    { label: '병합 해제', disabled: !this.mergeList.some(g => g.r1 >= s.r0 && g.r0 <= s.r1 && g.c1 >= s.c0 && g.c0 <= s.c1), run: () => this.merge('none') }];
+    { label: WT('모두 병합'), disabled: !multi, run: () => this.merge('all') },
+    { label: WT('가로로 병합'), disabled: s.c0 === s.c1, run: () => this.merge('h') },
+    { label: WT('세로로 병합'), disabled: s.r0 === s.r1, run: () => this.merge('v') },
+    { label: WT('병합 해제'), disabled: !this.mergeList.some(g => g.r1 >= s.r0 && g.r0 <= s.r1 && g.c1 >= s.c0 && g.c0 <= s.c1), run: () => this.merge('none') }];
   }
   async merge(kind) {
    const s = clone(this.sel), sh = this.sh;
@@ -1113,7 +1111,7 @@
    if (kind !== 'none') {
     let lost = 0;
     for (const g of blocks) for (let r = g.r0; r <= g.r1; r++) for (let c = g.c0; c <= g.c1; c++) if ((r !== g.r0 || c !== g.c0)) { const x = sh.cells[A(r, c)]; if (x && x.v != null && x.v !== '') lost++; }
-    if (lost && !(await confirm('셀을 병합할까요?', '병합하면 왼쪽 위 셀의 값만 남고 나머지 ' + lost + '개 셀의 값은 지워집니다.', '병합'))) return;
+    if (lost && !(await confirm(WT('셀을 병합할까요?'), WT('병합하면 왼쪽 위 셀의 값만 남고 나머지 {0}개 셀의 값은 지워집니다.', lost), WT('병합')))) return;
    }
    this.record('sheet');
    sh.merges = (sh.merges || []).filter(m => { const g = parseRange(m); return !(g.r1 >= s.r0 && g.r0 <= s.r1 && g.c1 >= s.c0 && g.c0 <= s.c1); });
@@ -1184,20 +1182,20 @@
    const rows = range(g.r0, g.r1);
    const empty = rows.filter(r => !shown(r, col) && rowOf(r).some(Boolean));
    let done = rows.filter(r => shown(r, col));
-   if (!cols.length || !done.length) { snackbar('옆 열을 보고 원하는 결과를 한두 칸 먼저 입력한 뒤 다시 눌러 주세요.'); return; }
-   if (!empty.length) { snackbar('채울 빈 칸이 없습니다.'); return; }
+   if (!cols.length || !done.length) { snackbar(WT('옆 열을 보고 원하는 결과를 한두 칸 먼저 입력한 뒤 다시 눌러 주세요.')); return; }
+   if (!empty.length) { snackbar(WT('채울 빈 칸이 없습니다.')); return; }
    const learn = list => root.WFlashFill.infer(list.map(r => ({ row: rowOf(r), out: shown(r, col) })), empty.map(rowOf));
    // a first filled cell in the top row is usually the column title
    const title = done.length > 1 && done[0] === g.r0;
    const res = (title && learn(done.slice(1))) || learn(done);
-   if (!res) { snackbar('규칙을 찾지 못했습니다. 예시를 한 칸 더 입력해 보세요.'); return; }
+   if (!res) { snackbar(WT('규칙을 찾지 못했습니다. 예시를 한 칸 더 입력해 보세요.')); return; }
    if (title) done = done.slice(1);
    const asText = typeof cellAt(done[0], col).v === 'string';
    this.record('sheet');
    let n = 0;
    empty.forEach((r, i) => { if (res[i] == null) return; n++; if (asText) { const x = cellAt(r, col); this.sh.cells[A(r, col)] = x && x.s ? { v: res[i], s: x.s } : { v: res[i] }; } else this.writeInput(r, col, res[i]); });
    this.after();
-   snackbar(n + '칸을 채웠습니다.' + (n < empty.length ? ' ' + (empty.length - n) + '칸은 규칙에 맞지 않아 비워 두었습니다.' : ''), { action: '실행 취소', onAction: () => this.undo() });
+   snackbar(WT('{0}칸을 채웠습니다.{1}', n, n < empty.length ? WT(' {0}칸은 규칙에 맞지 않아 비워 두었습니다.', empty.length - n) : ''), { action: WT('실행 취소'), onAction: () => this.undo() });
   }
   fillDir(dir) {
    const s = clone(this.sel);
@@ -1244,13 +1242,13 @@
    const nr = s.r1 - s.r0 + 1, nc = s.c1 - s.c0 + 1;
    const wholeRows = s.c0 === 0 && s.c1 >= this.nCols - 1, wholeCols = s.r0 === 0 && s.r1 >= this.nRows - 1;
    return [
-    { label: '위에 행 ' + nr + '개 삽입', icon: 'move_up', run: () => this.insert('row', s.r0, nr) },
-    { label: '아래에 행 ' + nr + '개 삽입', icon: 'move_down', run: () => this.insert('row', s.r1 + 1, nr) },
-    { label: '왼쪽에 열 ' + nc + '개 삽입', icon: 'chevron_left', run: () => this.insert('col', s.c0, nc) },
-    { label: '오른쪽에 열 ' + nc + '개 삽입', icon: 'chevron_right', run: () => this.insert('col', s.c1 + 1, nc) },
+    { label: WT('위에 행 {0}개 삽입', nr), icon: 'move_up', run: () => this.insert('row', s.r0, nr) },
+    { label: WT('아래에 행 {0}개 삽입', nr), icon: 'move_down', run: () => this.insert('row', s.r1 + 1, nr) },
+    { label: WT('왼쪽에 열 {0}개 삽입', nc), icon: 'chevron_left', run: () => this.insert('col', s.c0, nc) },
+    { label: WT('오른쪽에 열 {0}개 삽입', nc), icon: 'chevron_right', run: () => this.insert('col', s.c1 + 1, nc) },
     '-',
-    { label: wholeCols ? '열 ' + nc + '개 삭제' : '행 ' + (wholeRows || !wholeCols ? nr : nr) + '개 삭제', icon: 'delete', run: () => wholeCols ? this.insert('col', s.c0, -nc) : this.insert('row', s.r0, -nr) },
-    !wholeCols ? { label: '열 ' + nc + '개 삭제', icon: 'delete', run: () => this.insert('col', s.c0, -nc) } : null
+    { label: wholeCols ? WT('열 {0}개 삭제', nc) : WT('행 {0}개 삭제', wholeRows || !wholeCols ? nr : nr), icon: 'delete', run: () => wholeCols ? this.insert('col', s.c0, -nc) : this.insert('row', s.r0, -nr) },
+    !wholeCols ? { label: WT('열 {0}개 삭제', nc), icon: 'delete', run: () => this.insert('col', s.c0, -nc) } : null
    ].filter(Boolean);
   }
 
@@ -1266,15 +1264,15 @@
   freezeItems() {
    const f = this.sh.freeze || {};
    return [
-    { label: '행 고정 안 함', check: !f.r, run: () => this.setFreeze(0, null) },
-    { label: '1행', check: f.r === 1, run: () => this.setFreeze(1, null) },
-    { label: '2행', check: f.r === 2, run: () => this.setFreeze(2, null) },
-    { label: '현재 행(' + (this.sel.r + 1) + ')까지', check: f.r === this.sel.r + 1 && f.r > 2, run: () => this.setFreeze(this.sel.r + 1, null) },
+    { label: WT('행 고정 안 함'), check: !f.r, run: () => this.setFreeze(0, null) },
+    { label: WT('1행'), check: f.r === 1, run: () => this.setFreeze(1, null) },
+    { label: WT('2행'), check: f.r === 2, run: () => this.setFreeze(2, null) },
+    { label: WT('현재 행({0})까지', this.sel.r + 1), check: f.r === this.sel.r + 1 && f.r > 2, run: () => this.setFreeze(this.sel.r + 1, null) },
     '-',
-    { label: '열 고정 안 함', check: !f.c, run: () => this.setFreeze(null, 0) },
-    { label: '1열', check: f.c === 1, run: () => this.setFreeze(null, 1) },
-    { label: '2열', check: f.c === 2, run: () => this.setFreeze(null, 2) },
-    { label: '현재 열(' + FM.colName(this.sel.c) + ')까지', check: f.c === this.sel.c + 1 && f.c > 2, run: () => this.setFreeze(null, this.sel.c + 1) }];
+    { label: WT('열 고정 안 함'), check: !f.c, run: () => this.setFreeze(null, 0) },
+    { label: WT('1열'), check: f.c === 1, run: () => this.setFreeze(null, 1) },
+    { label: WT('2열'), check: f.c === 2, run: () => this.setFreeze(null, 2) },
+    { label: WT('현재 열({0})까지', FM.colName(this.sel.c)), check: f.c === this.sel.c + 1 && f.c > 2, run: () => this.setFreeze(null, this.sel.c + 1) }];
   }
 
   // ---------- data ----------
@@ -1299,7 +1297,7 @@
    return first.every(x => !x || typeof x.v === 'string' && !isFormula(x.v)) && second.some(x => x && typeof x.v === 'number') || first.some(x => x && x.s && x.s.b);
   }
   sortRange(g, col, desc, header, col2, desc2) {
-   if ((this.sh.merges || []).some(m => { const q = parseRange(m); return q && q.r1 >= g.r0 + (header ? 1 : 0) && q.r0 <= g.r1 && q.c1 >= g.c0 && q.c0 <= g.c1; })) { snackbar('병합된 셀이 있는 범위는 정렬할 수 없습니다. 먼저 병합을 해제해 주세요.'); return; }
+   if ((this.sh.merges || []).some(m => { const q = parseRange(m); return q && q.r1 >= g.r0 + (header ? 1 : 0) && q.r0 <= g.r1 && q.c1 >= g.c0 && q.c0 <= g.c1; })) { snackbar(WT('병합된 셀이 있는 범위는 정렬할 수 없습니다. 먼저 병합을 해제해 주세요.')); return; }
    this.record('sheet');
    const sh = this.sh;
    const start = header ? g.r0 + 1 : g.r0;
@@ -1327,50 +1325,50 @@
   }
   async sortDialog() {
    const g = this.dataRange();
-   if (g.r1 <= g.r0) { snackbar('정렬할 데이터가 두 행 이상 필요합니다.'); return; }
+   if (g.r1 <= g.r0) { snackbar(WT('정렬할 데이터가 두 행 이상 필요합니다.')); return; }
    let header = this.hasHeader(g);
    const sw = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(header) });
    const colSel = h('select');
    const colSel2 = h('select');
    const fill = () => {
     colSel.innerHTML = ''; colSel2.innerHTML = '';
-    colSel2.append(h('option', { value: '-1', text: '없음' }));
+    colSel2.append(h('option', { value: '-1', text: WT('없음') }));
     range(g.c0, g.c1).forEach(c => {
      const x = this.sh.cells[A(g.r0, c)];
-     const lbl = header && x && x.v != null ? String(x.v) : '열 ' + FM.colName(c);
+     const lbl = header && x && x.v != null ? String(x.v) : WT('열 {0}', FM.colName(c));
      colSel.append(h('option', { value: c, text: lbl, selected: c === this.sel.c || null }));
      colSel2.append(h('option', { value: c, text: lbl }));
     });
    };
    sw.onclick = () => { header = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', String(header)); fill(); };
    fill();
-   const order = h('select', null, h('option', { value: 'a', text: '오름차순 (A→Z, 1→9)' }), h('option', { value: 'd', text: '내림차순 (Z→A, 9→1)' }));
-   const order2 = h('select', null, h('option', { value: 'a', text: '오름차순 (A→Z, 1→9)' }), h('option', { value: 'd', text: '내림차순 (Z→A, 9→1)' }));
+   const order = h('select', null, h('option', { value: 'a', text: WT('오름차순 (A→Z, 1→9)') }), h('option', { value: 'd', text: WT('내림차순 (Z→A, 9→1)') }));
+   const order2 = h('select', null, h('option', { value: 'a', text: WT('오름차순 (A→Z, 1→9)') }), h('option', { value: 'd', text: WT('내림차순 (Z→A, 9→1)') }));
    const body = h('div.stack', null,
-    h('div.t-body-m', { text: '범위 ' + rangeStr(g) }),
-    h('div.row', null, h('span', { text: '첫 행은 머리글' }), sw),
-    h('div.field', null, h('label', { text: '1차 정렬 기준' }), colSel),
-    h('div.field', null, h('label', { text: '1차 순서' }), order),
-    h('div.field', null, h('label', { text: '2차 정렬 기준 (선택)' }), colSel2),
-    h('div.field', null, h('label', { text: '2차 순서' }), order2));
-   const ok = await dialog({ title: '범위 정렬', body, actions: [{ label: '취소', value: false }, { label: '정렬', value: true, default: true }] });
+    h('div.t-body-m', { text: WT('범위 {0}', rangeStr(g)) }),
+    h('div.row', null, h('span', { text: WT('첫 행은 머리글') }), sw),
+    h('div.field', null, h('label', { text: WT('1차 정렬 기준') }), colSel),
+    h('div.field', null, h('label', { text: WT('1차 순서') }), order),
+    h('div.field', null, h('label', { text: WT('2차 정렬 기준 (선택)') }), colSel2),
+    h('div.field', null, h('label', { text: WT('2차 순서') }), order2));
+   const ok = await dialog({ title: WT('범위 정렬'), body, actions: [{ label: WT('취소'), value: false }, { label: WT('정렬'), value: true, default: true }] });
    if (ok) this.sortRange(g, +colSel.value, order.value === 'd', header, +colSel2.value >= 0 ? +colSel2.value : null, order2.value === 'd');
   }
   quickSort(desc) { const g = this.dataRange(); this.sortRange(g, this.sel.c, desc, g.r1 > g.r0 && this.hasHeader(g)); }
   // which rows repeat an earlier one: [[row, first row]]; cols = the columns that must be equal
   repeats(g, header, cols) { const seen = new Map(), out = []; for (let r = g.r0 + (header ? 1 : 0); r <= g.r1; r++) { const v = cols.map(c => { const a = A(r, c), x = this.sh.cells[a]; return x && x.v != null || this.book.spilled(this.active, a) ? String(this.book.value(this.active, a) ?? '').trim() : ''; }); if (v.every(x => !x)) continue; const k = v.join('\u0001'); if (seen.has(k)) out.push([r, seen.get(k)]); else seen.set(k, r); } return out; }
   async dupDialog() {
-   if (this.readOnlyCell()) return; if (this.editing) this.commit(); const g = this.dataRange(); if (g.r1 === g.r0) { snackbar('표 안의 셀을 고른 뒤 다시 눌러 주세요.'); return; }
-   const head = h('input', { type: 'checkbox', checked: this.hasHeader(g) || null }), cols = range(g.c0, g.c1).slice(0, 60), how = h('select', { 'aria-label': '찾은 뒤 할 일' }, [['del', '첫 줄만 남기고 지우기'], ['mark', '색으로 표시만 하기'], ['list', '새 시트에 겹친 줄 모으기']].map(([v, t]) => h('option', { value: v, text: t }))), info = h('p.t-body-m', { role: 'status' }), box = h('div.sh-checks');
+   if (this.readOnlyCell()) return; if (this.editing) this.commit(); const g = this.dataRange(); if (g.r1 === g.r0) { snackbar(WT('표 안의 셀을 고른 뒤 다시 눌러 주세요.')); return; }
+   const head = h('input', { type: 'checkbox', checked: this.hasHeader(g) || null }), cols = range(g.c0, g.c1).slice(0, 60), how = h('select', { 'aria-label': WT('찾은 뒤 할 일') }, [['del', WT('첫 줄만 남기고 지우기')], ['mark', WT('색으로 표시만 하기')], ['list', WT('새 시트에 겹친 줄 모으기')]].map(([v, t]) => h('option', { value: v, text: t }))), info = h('p.t-body-m', { role: 'status' }), box = h('div.sh-checks');
    const boxes = cols.map(c => { const i = h('input', { type: 'checkbox', checked: true }); i.c = c; i.t = h('span'); return i; }); box.append(...boxes.map(i => h('label', null, i, i.t))); let found = []; const picked = () => boxes.filter(i => i.checked).map(i => i.c);
-   const sync = () => { boxes.forEach(i => { i.t.textContent = head.checked && this.book.display(this.active, A(g.r0, i.c)) || FM.colName(i.c) + '열'; }); found = picked().length ? this.repeats(g, head.checked, picked()) : []; info.textContent = !picked().length ? '비교할 열을 하나 이상 고르세요.' : found.length ? '겹친 줄 ' + found.length.toLocaleString() + '개를 찾았습니다. 처음 나온 줄은 세지 않았습니다.' : '겹친 줄이 없습니다.'; };
+   const sync = () => { boxes.forEach(i => { i.t.textContent = head.checked && this.book.display(this.active, A(g.r0, i.c)) || WT('{0}열', FM.colName(i.c)); }); found = picked().length ? this.repeats(g, head.checked, picked()) : []; info.textContent = !picked().length ? WT('비교할 열을 하나 이상 고르세요.') : found.length ? WT('겹친 줄 {0}개를 찾았습니다. 처음 나온 줄은 세지 않았습니다.', found.length.toLocaleString()) : WT('겹친 줄이 없습니다.'); };
    [head, ...boxes].forEach(i => i.addEventListener('change', sync)); sync();
-   const ok = await dialog({ title: '중복 항목 정리', size: 'narrow', body: h('div.stack', null, info, h('div.sh-checks', null, h('label', null, head, h('span', { text: '첫 줄은 머리글' }))), h('div', null, h('div.t-label-l', { text: '같은지 볼 열', style: { marginBottom: '6px' } }), box), h('div.field', null, h('label', { text: '찾은 뒤 할 일' }), how)), actions: [{ label: '취소', value: false }, { label: '정리', value: true, default: true }] });
-   if (!ok) return; if (!found.length) { snackbar('겹친 줄이 없습니다.'); return; } const undo = { action: '실행 취소', onAction: () => this.undo() }, rows = found.map(x => x[0]); rows.like = new Map(found);
+   const ok = await dialog({ title: WT('중복 항목 정리'), size: 'narrow', body: h('div.stack', null, info, h('div.sh-checks', null, h('label', null, head, h('span', { text: WT('첫 줄은 머리글') }))), h('div', null, h('div.t-label-l', { text: WT('같은지 볼 열'), style: { marginBottom: '6px' } }), box), h('div.field', null, h('label', { text: WT('찾은 뒤 할 일') }), how)), actions: [{ label: WT('취소'), value: false }, { label: WT('정리'), value: true, default: true }] });
+   if (!ok) return; if (!found.length) { snackbar(WT('겹친 줄이 없습니다.')); return; } const undo = { action: WT('실행 취소'), onAction: () => this.undo() }, rows = found.map(x => x[0]); rows.like = new Map(found);
    if (how.value === 'del') { this.removeDuplicates(g, head.checked, rows); return rows.length; }
-   if (how.value === 'mark') { this.record('sheet'); for (const r of rows) for (const c of range(g.c0, g.c1)) { const x = this.sh.cells[A(r, c)] = this.sh.cells[A(r, c)] || {}; x.s = Object.assign({}, x.s, { bg: 'FFE0B2' }); } this.after(); snackbar('겹친 줄 ' + rows.length + '개에 색을 칠했습니다.', undo); return rows.length; }
-   const cells = {}, put = (r, c, v, s) => { if (v != null && v !== '') cells[A(r, c)] = s ? { v, s } : { v }; }, val = (r, c) => { const v = this.book.value(this.active, A(r, c)); return typeof v === 'string' && /^[=']/.test(v) ? "'" + v : v; }, all = range(g.c0, g.c1), bold = { b: true, bg: 'E8F0FE' }; ['줄', '처음 나온 줄'].forEach((t, i) => put(0, i, t, bold)); all.forEach((c, i) => put(0, i + 2, head.checked ? val(g.r0, c) : FM.colName(c) + '열', bold)); found.forEach(([r, f], i) => { put(i + 1, 0, r + 1); put(i + 1, 1, f + 1); all.forEach((c, j) => { const x = this.sh.cells[A(r, c)], q = x && x.s && x.s.fmt; put(i + 1, j + 2, val(r, c), q ? { fmt: q } : null); }); });
-   this.record('book'); this.sheets.push({ name: this.uniqueName('겹친 줄'), cells, cols: { A: 60, B: 100 }, rows: {}, merges: [], freeze: { r: 1, c: 0 } }); this.renderTabs(); this.switchSheet(this.sheets.length - 1); this.after(true); snackbar('겹친 줄 ' + rows.length + '개를 새 시트에 모았습니다.'); return rows.length;
+   if (how.value === 'mark') { this.record('sheet'); for (const r of rows) for (const c of range(g.c0, g.c1)) { const x = this.sh.cells[A(r, c)] = this.sh.cells[A(r, c)] || {}; x.s = Object.assign({}, x.s, { bg: 'FFE0B2' }); } this.after(); snackbar(WT('겹친 줄 {0}개에 색을 칠했습니다.', rows.length), undo); return rows.length; }
+   const cells = {}, put = (r, c, v, s) => { if (v != null && v !== '') cells[A(r, c)] = s ? { v, s } : { v }; }, val = (r, c) => { const v = this.book.value(this.active, A(r, c)); return typeof v === 'string' && /^[=']/.test(v) ? "'" + v : v; }, all = range(g.c0, g.c1), bold = { b: true, bg: 'E8F0FE' }; [WT('줄'), WT('처음 나온 줄')].forEach((t, i) => put(0, i, t, bold)); all.forEach((c, i) => put(0, i + 2, head.checked ? val(g.r0, c) : WT('{0}열', FM.colName(c)), bold)); found.forEach(([r, f], i) => { put(i + 1, 0, r + 1); put(i + 1, 1, f + 1); all.forEach((c, j) => { const x = this.sh.cells[A(r, c)], q = x && x.s && x.s.fmt; put(i + 1, j + 2, val(r, c), q ? { fmt: q } : null); }); });
+   this.record('book'); this.sheets.push({ name: this.uniqueName(WT('겹친 줄')), cells, cols: { A: 60, B: 100 }, rows: {}, merges: [], freeze: { r: 1, c: 0 } }); this.renderTabs(); this.switchSheet(this.sheets.length - 1); this.after(true); snackbar(WT('겹친 줄 {0}개를 새 시트에 모았습니다.', rows.length)); return rows.length;
   }
   removeDuplicates(area, first, drop) {
    const g = area || this.dataRange(), sh = this.sh;
@@ -1384,20 +1382,20 @@
    }
    const start = header ? g.r0 + 1 : g.r0, removed = g.r1 - start + 1 - keep.length;
    const moved = (q, sheet, other) => { if (q.whole || sheet != null && sheet.toLowerCase() !== sh.name.toLowerCase() || q.col < g.c0 || q.col > g.c1 || q.row < start || q.row > g.r1) return q; let row = to.get(q.row); if (other && other.row > q.row) row = start + from.filter(x => x < q.row).length; else if (other && other.row < q.row) row = start + from.filter(x => x <= q.row).length - 1; return Object.assign({}, q, { row }); };
-   if (!removed) { this.history.pop(); snackbar('중복된 행이 없습니다.'); return; }
+   if (!removed) { this.history.pop(); snackbar(WT('중복된 행이 없습니다.')); return; }
    for (let r = start; r <= g.r1; r++) range(g.c0, g.c1).forEach((c, j) => { const src = keep[r - start]; const cell = src && src[j] && clone(src[j]); if (cell && isFormula(cell.v)) cell.v = FM.rewriteRefs(cell.v, moved); if (cell) sh.cells[A(r, c)] = cell; else delete sh.cells[A(r, c)]; });
    this.after();
-   snackbar('중복된 행 ' + removed + '개를 삭제했습니다.');
+   snackbar(WT('중복된 행 {0}개를 삭제했습니다.', removed));
   }
   trimSpaces() {
    this.record('sheet'); let n = 0;
    this.rangeCells(null, (r, c, a) => { const x = this.sh.cells[a]; if (x && typeof x.v === 'string' && !isFormula(x.v)) { const t = x.v.replace(/\s+/g, ' ').trim(); if (t !== x.v) { x.v = t; n++; } } });
-   if (!n) { this.history.pop(); snackbar('정리할 공백이 없습니다.'); return; }
-   this.after(); snackbar(n + '개 셀의 공백을 정리했습니다.');
+   if (!n) { this.history.pop(); snackbar(WT('정리할 공백이 없습니다.')); return; }
+   this.after(); snackbar(WT('{0}개 셀의 공백을 정리했습니다.', n));
   }
   async splitText() {
-   const sepSel = h('select', null, [['auto', '자동 감지'], [',', '쉼표'], [';', '세미콜론'], ['.', '마침표'], [' ', '공백'], ['\t', '탭']].map(([v, l]) => h('option', { value: v, text: l })));
-   const ok = await dialog({ title: '텍스트를 열로 분할', size: 'narrow', body: h('div.field', null, h('label', { text: '구분자' }), sepSel), actions: [{ label: '취소', value: false }, { label: '분할', value: true, default: true }] });
+   const sepSel = h('select', null, [['auto', WT('자동 감지')], [',', WT('쉼표')], [';', WT('세미콜론')], ['.', WT('마침표')], [' ', WT('공백')], ['\t', WT('탭')]].map(([v, l]) => h('option', { value: v, text: l })));
+   const ok = await dialog({ title: WT('텍스트를 열로 분할'), size: 'narrow', body: h('div.field', null, h('label', { text: WT('구분자') }), sepSel), actions: [{ label: WT('취소'), value: false }, { label: WT('분할'), value: true, default: true }] });
    if (!ok) return;
    this.record('sheet');
    const s = this.sel, sh = this.sh;
@@ -1427,7 +1425,7 @@
   toggleFilter() {
    if (this.filters[this.active]) { delete this.filters[this.active]; this.ctx.changed(); this.book.invalidate(); this.layout(); this.draw(); this.syncToolbar(); this.syncStat(); return; }
    const g = this.dataRange();
-   if (g.r1 <= g.r0) { snackbar('필터를 만들 데이터를 선택하세요.'); return; }
+   if (g.r1 <= g.r0) { snackbar(WT('필터를 만들 데이터를 선택하세요.')); return; }
    this.filters[this.active] = { r0: g.r0, r1: g.r1, c0: g.c0, c1: g.c1, hiddenBy: {}, hidden: new Set(), sheet: this.sh.name, n: this.sheets.length };
    this.layout(); this.draw(); this.syncToolbar(); this.ctx.changed();
   }
@@ -1438,14 +1436,14 @@
    const hidden = f.hiddenBy[c] || new Set();
    const keys = Array.from(vals.keys()).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).slice(0, 300);
    const box = h('div.sh-filter');
-   const checks = keys.map(k => { const cb = h('input', { type: 'checkbox', checked: !hidden.has(k) || null }); box.append(h('label.mi', null, cb, h('span.lbl', { text: k === '' ? '(빈 셀)' : k }), h('span.key', { text: String(vals.get(k)) }))); return [k, cb]; });
-   const all = h('button.btn.text.xs', { type: 'button', text: '모두 선택' }); all.onclick = () => checks.forEach(([, cb]) => cb.checked = true);
-   const none = h('button.btn.text.xs', { type: 'button', text: '모두 해제' }); none.onclick = () => checks.forEach(([, cb]) => cb.checked = false);
-   const apply = h('button.btn.filled.xs', { type: 'button', text: '확인' });
+   const checks = keys.map(k => { const cb = h('input', { type: 'checkbox', checked: !hidden.has(k) || null }); box.append(h('label.mi', null, cb, h('span.lbl', { text: k === '' ? WT('(빈 셀)') : k }), h('span.key', { text: String(vals.get(k)) }))); return [k, cb]; });
+   const all = h('button.btn.text.xs', { type: 'button', text: WT('모두 선택') }); all.onclick = () => checks.forEach(([, cb]) => cb.checked = true);
+   const none = h('button.btn.text.xs', { type: 'button', text: WT('모두 해제') }); none.onclick = () => checks.forEach(([, cb]) => cb.checked = false);
+   const apply = h('button.btn.filled.xs', { type: 'button', text: WT('확인') });
    apply.onclick = () => { root.WUI.closeMenus(0); f.hiddenBy[c] = new Set(checks.filter(([, cb]) => !cb.checked).map(([k]) => k)); this.refilter(); };
    menu({ x: e.clientX, y: e.clientY }, [
-    { label: '오름차순 정렬', icon: 'sort', run: () => { this.sortRange(f, c, false, true); this.refilter(); } },
-    { label: '내림차순 정렬', icon: 'sort', run: () => { this.sortRange(f, c, true, true); this.refilter(); } }, '-',
+    { label: WT('오름차순 정렬'), icon: 'sort', run: () => { this.sortRange(f, c, false, true); this.refilter(); } },
+    { label: WT('내림차순 정렬'), icon: 'sort', run: () => { this.sortRange(f, c, true, true); this.refilter(); } }, '-',
     { node: h('div', { style: { display: 'flex', gap: '4px', padding: '0 8px' } }, all, none) }, { node: box },
     { node: h('div', { style: { display: 'flex', justifyContent: 'flex-end', padding: '8px 12px 4px' } }, apply) }], { focus: false });
   }
@@ -1541,16 +1539,16 @@
   }
   async pasteValuesOnly() {
    try { this._pasteText = await navigator.clipboard.readText(); this.paste(null, true); }
-   catch (_) { snackbar('클립보드를 읽지 못했습니다. Ctrl+Shift+V를 눌러 보세요.'); }
+   catch (_) { snackbar(WT('클립보드를 읽지 못했습니다. Ctrl+Shift+V를 눌러 보세요.')); }
   }
   clipAction(kind) {
    this.focus();
    if (kind === 'paste' || kind === 'values') {
     if (kind === 'values') return this.pasteValuesOnly();
-    navigator.clipboard.readText().then(t => { this._pasteText = t; this.paste(null); }, () => snackbar('Ctrl+V를 눌러 붙여넣으세요.'));
+    navigator.clipboard.readText().then(t => { this._pasteText = t; this.paste(null); }, () => snackbar(WT('Ctrl+V를 눌러 붙여넣으세요.')));
     return;
    }
-   if (!document.execCommand(kind)) snackbar((kind === 'copy' ? 'Ctrl+C' : 'Ctrl+X') + '를 눌러 주세요.');
+   if (!document.execCommand(kind)) snackbar(WT('{0}를 눌러 주세요.', kind === 'copy' ? 'Ctrl+C' : 'Ctrl+X'));
   }
   paintFormat() {
    const st = clone(this.curStyle());
@@ -1564,27 +1562,27 @@
    e.preventDefault();
    const t = this.hit(e);
    const items = [
-    { label: '잘라내기', icon: 'cut', key: 'Ctrl+X', run: () => this.clipAction('cut') },
-    { label: '복사', icon: 'copy', key: 'Ctrl+C', run: () => this.clipAction('copy') },
-    { label: '붙여넣기', icon: 'paste', key: 'Ctrl+V', run: () => this.clipAction('paste') },
-    { label: '값만 붙여넣기', icon: 'paste', key: 'Ctrl+Shift+V', run: () => this.clipAction('values') },
-    { label: '선택하여 붙여넣기…', icon: 'paste', run: () => this.pasteSpecialDialog() },
+    { label: WT('잘라내기'), icon: 'cut', key: 'Ctrl+X', run: () => this.clipAction('cut') },
+    { label: WT('복사'), icon: 'copy', key: 'Ctrl+C', run: () => this.clipAction('copy') },
+    { label: WT('붙여넣기'), icon: 'paste', key: 'Ctrl+V', run: () => this.clipAction('paste') },
+    { label: WT('값만 붙여넣기'), icon: 'paste', key: 'Ctrl+Shift+V', run: () => this.clipAction('values') },
+    { label: WT('선택하여 붙여넣기…'), icon: 'paste', run: () => this.pasteSpecialDialog() },
     '-'].concat(this.rowColItems(), ['-',
-    t.kind === 'col' ? { label: '열 숨기기', icon: 'eye', run: () => this.hideRowsCols('col') } : null,
-    t.kind === 'row' ? { label: '행 숨기기', icon: 'eye', run: () => this.hideRowsCols('row') } : null,
-    t.kind === 'col' || t.kind === 'row' ? { label: '숨긴 행/열 모두 표시', icon: 'eye', run: () => this.unhideAll() } : null,
-    t.kind === 'col' ? { label: '열 너비 맞춤', icon: 'drag', run: () => range(this.sel.c0, this.sel.c1).forEach((c, i) => this.autofit(true, c, i)) } : null,
-    t.kind === 'col' || t.kind === 'cell' ? { label: '오름차순 정렬', icon: 'sort', run: () => this.quickSort(false) } : null,
-    t.kind === 'col' || t.kind === 'cell' ? { label: '내림차순 정렬', icon: 'sort', run: () => this.quickSort(true) } : null,
+    t.kind === 'col' ? { label: WT('열 숨기기'), icon: 'eye', run: () => this.hideRowsCols('col') } : null,
+    t.kind === 'row' ? { label: WT('행 숨기기'), icon: 'eye', run: () => this.hideRowsCols('row') } : null,
+    t.kind === 'col' || t.kind === 'row' ? { label: WT('숨긴 행/열 모두 표시'), icon: 'eye', run: () => this.unhideAll() } : null,
+    t.kind === 'col' ? { label: WT('열 너비 맞춤'), icon: 'drag', run: () => range(this.sel.c0, this.sel.c1).forEach((c, i) => this.autofit(true, c, i)) } : null,
+    t.kind === 'col' || t.kind === 'cell' ? { label: WT('오름차순 정렬'), icon: 'sort', run: () => this.quickSort(false) } : null,
+    t.kind === 'col' || t.kind === 'cell' ? { label: WT('내림차순 정렬'), icon: 'sort', run: () => this.quickSort(true) } : null,
     '-',
-    { label: '수식 참조 셀 추적', icon: 'target', run: () => this.tracePrecedents() },
-    { label: '스파크라인 삽입…', icon: 'sparkline', run: () => this.insertSparkline() },
-    { label: '값 지우기', icon: 'clear', key: 'Delete', run: () => this.clearValues() },
-    { label: '서식 지우기', icon: 'format_clear', key: 'Ctrl+\\', run: () => this.applyStyle(null) },
+    { label: WT('수식 참조 셀 추적'), icon: 'target', run: () => this.tracePrecedents() },
+    { label: WT('스파크라인 삽입…'), icon: 'sparkline', run: () => this.insertSparkline() },
+    { label: WT('값 지우기'), icon: 'clear', key: 'Delete', run: () => this.clearValues() },
+    { label: WT('서식 지우기'), icon: 'format_clear', key: 'Ctrl+\\', run: () => this.applyStyle(null) },
     '-',
-    { label: this.sh.cells[A(this.sel.r, this.sel.c)] && this.sh.cells[A(this.sel.r, this.sel.c)].note ? '메모 편집…' : '메모 삽입…', icon: 'comment', run: () => this.editNote() },
-    { label: '데이터 유효성 검사…', icon: 'dropdown', run: () => this.dvDialog() },
-    { label: '조건부 서식…', icon: 'cond_fmt', run: () => this.cfPanel() }]).filter(Boolean);
+    { label: this.sh.cells[A(this.sel.r, this.sel.c)] && this.sh.cells[A(this.sel.r, this.sel.c)].note ? WT('메모 편집…') : WT('메모 삽입…'), icon: 'comment', run: () => this.editNote() },
+    { label: WT('데이터 유효성 검사…'), icon: 'dropdown', run: () => this.dvDialog() },
+    { label: WT('조건부 서식…'), icon: 'cond_fmt', run: () => this.cfPanel() }]).filter(Boolean);
    menu({ x: e.clientX, y: e.clientY }, items);
   }
 
@@ -1598,7 +1596,7 @@
     const attrs = { type: 'button', 'aria-selected': String(i === this.active), role: 'tab' };
     if (sh.tabColor) attrs.style = { '--tab-color': '#' + String(sh.tabColor).replace('#', '') };
     const b = h(cls, attrs,
-     sh.protected ? h('span.lk', { html: icon('lock_sheet', 14), title: '보호된 시트' }) : null,
+     sh.protected ? h('span.lk', { html: icon('lock_sheet', 14), title: WT('보호된 시트') }) : null,
      h('span', { text: sh.name }),
      i === this.active ? h('span.dd', { html: icon('chevron_down', 16) }) : null);
     b.addEventListener('click', ev => { if (i === this.active && ev.target.closest('.dd')) this.tabMenu(b, i); else this.switchSheet(i); });
@@ -1620,10 +1618,10 @@
    this.select(0, 0);
    this.ctx.app.refreshMenus && this.ctx.app.refreshMenus();
   }
-  uniqueName(base) { let n = this.sheets.length + 1; base = base && String(base).slice(0, 31); let name = base || '시트' + n; const low = () => this.sheets.some(s => s.name.toLowerCase() === name.toLowerCase()); while (low()) { n++; name = base ? base.slice(0, 30 - String(n).length) + ' ' + n : '시트' + n; } return name; }
+  uniqueName(base) { let n = this.sheets.length + 1; base = base && String(base).slice(0, 31); let name = base || WT('시트{0}', n); const low = () => this.sheets.some(s => s.name.toLowerCase() === name.toLowerCase()); while (low()) { n++; name = base ? base.slice(0, 30 - String(n).length) + ' ' + n : WT('시트{0}', n); } return name; }
   addSheet() { this.record('book'); this.sheets.push({ name: this.uniqueName(), cells: {}, cols: {}, rows: {}, merges: [] }); this.after(true); this.renderTabs(); this.switchSheet(this.sheets.length - 1); }
   async renameSheet(i) {
-   const v = await prompt('시트 이름 바꾸기', this.sheets[i].name, { label: '이름', validate: v => !v.trim() ? '이름을 입력하세요.' : /[\\/?*[\]:]/.test(v) ? '\\ / ? * [ ] : 는 쓸 수 없습니다.' : this.sheets.some((s, j) => j !== i && s.name.toLowerCase() === v.trim().toLowerCase()) ? '같은 이름의 시트가 있습니다.' : v.trim().length > 31 ? '31자까지 쓸 수 있습니다.' : /^'|'$/.test(v.trim()) ? '작은따옴표로 시작하거나 끝날 수 없습니다.' : null });
+   const v = await prompt(WT('시트 이름 바꾸기'), this.sheets[i].name, { label: WT('이름'), validate: v => !v.trim() ? WT('이름을 입력하세요.') : /[\\/?*[\]:]/.test(v) ? WT('\\ / ? * [ ] : 는 쓸 수 없습니다.') : this.sheets.some((s, j) => j !== i && s.name.toLowerCase() === v.trim().toLowerCase()) ? WT('같은 이름의 시트가 있습니다.') : v.trim().length > 31 ? WT('31자까지 쓸 수 있습니다.') : /^'|'$/.test(v.trim()) ? WT('작은따옴표로 시작하거나 끝날 수 없습니다.') : null });
    if (v == null || v.trim() === this.sheets[i].name) return;
    this.record('book');
    const old = this.sheets[i].name, nu = v.trim();
@@ -1641,31 +1639,31 @@
   tabMenu(anchor, i) {
    const visible = this.sheets.filter(s => !s.hidden).length;
    menu(anchor, [
-    { label: '이름 바꾸기', icon: 'edit', run: () => this.renameSheet(i) },
-    { label: '복제', icon: 'duplicate', run: () => { this.record('book'); const c = clone(this.sheets[i]); c.name = this.uniqueName(this.sheets[i].name + ' 사본'); this.sheets.splice(i + 1, 0, c); this.after(true); this.switchSheet(i + 1); this.renderTabs(); } },
-    { label: '왼쪽으로 이동', icon: 'chevron_left', disabled: i === 0, run: () => this.moveSheet(i, -1) },
-    { label: '오른쪽으로 이동', icon: 'chevron_right', disabled: i === this.sheets.length - 1, run: () => this.moveSheet(i, 1) },
-    { label: '시트 숨기기', icon: 'eye', disabled: visible < 2, run: () => { this.record('book'); this.sheets[i].hidden = true; const n = this.sheets.findIndex(s => !s.hidden); this.after(true); this.active = -1; this.switchSheet(n); } },
-    { label: '탭 색상…', icon: 'fill', run: () => this.setTabColor(anchor, i) },
-    { label: this.sheets[i].protected ? '시트 보호 해제' : '시트 보호', icon: 'lock_sheet', run: () => this.toggleProtectSheet(i) },
+    { label: WT('이름 바꾸기'), icon: 'edit', run: () => this.renameSheet(i) },
+    { label: WT('복제'), icon: 'duplicate', run: () => { this.record('book'); const c = clone(this.sheets[i]); c.name = this.uniqueName(WT('{0} 사본', this.sheets[i].name)); this.sheets.splice(i + 1, 0, c); this.after(true); this.switchSheet(i + 1); this.renderTabs(); } },
+    { label: WT('왼쪽으로 이동'), icon: 'chevron_left', disabled: i === 0, run: () => this.moveSheet(i, -1) },
+    { label: WT('오른쪽으로 이동'), icon: 'chevron_right', disabled: i === this.sheets.length - 1, run: () => this.moveSheet(i, 1) },
+    { label: WT('시트 숨기기'), icon: 'eye', disabled: visible < 2, run: () => { this.record('book'); this.sheets[i].hidden = true; const n = this.sheets.findIndex(s => !s.hidden); this.after(true); this.active = -1; this.switchSheet(n); } },
+    { label: WT('탭 색상…'), icon: 'fill', run: () => this.setTabColor(anchor, i) },
+    { label: this.sheets[i].protected ? WT('시트 보호 해제') : WT('시트 보호'), icon: 'lock_sheet', run: () => this.toggleProtectSheet(i) },
     '-',
-    { label: '삭제', icon: 'delete', danger: true, disabled: this.sheets.length < 2 || visible < 2, run: async () => { if (!(await confirm('‘' + this.sheets[i].name + '’ 시트를 삭제할까요?', '실행 취소로 되돌릴 수 있습니다.', '삭제', { danger: true }))) return; this.record('book'); this.sheets.splice(i, 1); this.active = -1; this.after(true); this.switchSheet(Math.max(0, Math.min(i, this.sheets.length - 1))); } }
+    { label: WT('삭제'), icon: 'delete', danger: true, disabled: this.sheets.length < 2 || visible < 2, run: async () => { if (!(await confirm(WT('‘{0}’ 시트를 삭제할까요?', this.sheets[i].name), WT('실행 취소로 되돌릴 수 있습니다.'), WT('삭제'), { danger: true }))) return; this.record('book'); this.sheets.splice(i, 1); this.active = -1; this.after(true); this.switchSheet(Math.max(0, Math.min(i, this.sheets.length - 1))); } }
    ]);
   }
   moveSheet(i, d) { this.record('book'); const [x] = this.sheets.splice(i, 1); this.sheets.splice(i + d, 0, x); this.active = i + d; this.after(true); this.renderTabs(); }
   sheetList(anchor) {
-   menu(anchor, this.sheets.map((s, i) => ({ label: s.name + (s.hidden ? ' (숨김)' : ''), check: i === this.active, run: () => { if (s.hidden) { this.record('book'); s.hidden = false; this.after(true); } this.active = this.active === i ? -1 : this.active; this.switchSheet(i); this.renderTabs(); } })), { side: 'top' });
+   menu(anchor, this.sheets.map((s, i) => ({ label: s.name + (s.hidden ? WT(' (숨김)') : ''), check: i === this.active, run: () => { if (s.hidden) { this.record('book'); s.hidden = false; this.after(true); } this.active = this.active === i ? -1 : this.active; this.switchSheet(i); this.renderTabs(); } })), { side: 'top' });
   }
 
   // ---------- find / replace ----------
   openFind(replace) {
    const panel = this.side;
    panel.hidden = false; panel.innerHTML = '';
-   const q = h('input', { placeholder: '찾을 내용', 'aria-label': '찾을 내용' });
-   const rep = h('input', { placeholder: '바꿀 내용', 'aria-label': '바꿀 내용' });
+   const q = h('input', { placeholder: WT('찾을 내용'), 'aria-label': WT('찾을 내용') });
+   const rep = h('input', { placeholder: WT('바꿀 내용'), 'aria-label': WT('바꿀 내용') });
    const count = h('span.t-body-s.muted');
    const opt = (label, on) => { const s = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(!!on), 'aria-label': label }); s.onclick = () => { s.setAttribute('aria-checked', String(s.getAttribute('aria-checked') !== 'true')); hits = null; }; return [s, h('div.row', null, h('span', { text: label }), s)]; };
-   const [caseS, caseRow] = opt('대소문자 구분'), [wholeS, wholeRow] = opt('셀 전체 일치'), [allS, allRow] = opt('모든 시트'), [fxS, fxRow] = opt('수식에서도 찾기');
+   const [caseS, caseRow] = opt(WT('대소문자 구분')), [wholeS, wholeRow] = opt(WT('셀 전체 일치')), [allS, allRow] = opt(WT('모든 시트')), [fxS, fxRow] = opt(WT('수식에서도 찾기'));
    let hits = null, cur = -1;
    const on = s => s.getAttribute('aria-checked') === 'true';
    const search = () => {
@@ -1685,7 +1683,7 @@
    };
    const go = d => {
     if (!hits) search();
-    if (!hits.length) { count.textContent = q.value ? '결과 없음' : ''; return; }
+    if (!hits.length) { count.textContent = q.value ? WT('결과 없음') : ''; return; }
     cur = (cur + d + hits.length) % hits.length;
     const x = hits[cur];
     if (x.si !== this.active) this.switchSheet(x.si);
@@ -1704,15 +1702,15 @@
     const p = isFormula(out) ? { v: out } : parseInput(out);
     cell.v = p.v; return true;
    };
-   const replaceOne = () => { if (!hits) search(); if (cur < 0) { go(1); return; } const x = hits[cur]; if (!x) return; this.record('book'); if (replaceIn(x)) this.after(); hits = null; search(); if (hits.length) { cur = Math.min(cur, hits.length - 1) - 1; go(1); } else count.textContent = '결과 없음'; };
-   const replaceAll = () => { search(); if (!hits.length) { count.textContent = '결과 없음'; return; } this.record('book'); let n = 0; hits.forEach(x => { if (replaceIn(x)) n++; }); this.after(); hits = null; snackbar(n + '개를 바꿨습니다.'); };
+   const replaceOne = () => { if (!hits) search(); if (cur < 0) { go(1); return; } const x = hits[cur]; if (!x) return; this.record('book'); if (replaceIn(x)) this.after(); hits = null; search(); if (hits.length) { cur = Math.min(cur, hits.length - 1) - 1; go(1); } else count.textContent = WT('결과 없음'); };
+   const replaceAll = () => { search(); if (!hits.length) { count.textContent = WT('결과 없음'); return; } this.record('book'); let n = 0; hits.forEach(x => { if (replaceIn(x)) n++; }); this.after(); hits = null; snackbar(WT('{0}개를 바꿨습니다.', n)); };
    const close = () => { panel.hidden = true; this.focus(); };
-   panel.append(h('header', null, h('h3', { text: '찾기 및 바꾸기' }), iconButton('close', '닫기', close)),
+   panel.append(h('header', null, h('h3', { text: WT('찾기 및 바꾸기') }), iconButton('close', WT('닫기'), close)),
     h('div.scroll', null, h('div', { style: { display: 'grid', gap: '10px' } },
-     h('div.field.compact', null, q), h('div', { style: { display: 'flex', alignItems: 'center', gap: '4px' } }, count, h('span', { style: { flex: 1 } }), iconButton('chevron_up', '이전', () => go(-1), 'sm'), iconButton('chevron_down', '다음', () => go(1), 'sm')),
+     h('div.field.compact', null, q), h('div', { style: { display: 'flex', alignItems: 'center', gap: '4px' } }, count, h('span', { style: { flex: 1 } }), iconButton('chevron_up', WT('이전'), () => go(-1), 'sm'), iconButton('chevron_down', WT('다음'), () => go(1), 'sm')),
      caseRow, wholeRow, allRow, fxRow,
      replace ? h('div.field.compact', null, rep) : null,
-     replace ? h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, button('바꾸기', { kind: 'tonal xs', onclick: replaceOne }), button('모두 바꾸기', { kind: 'filled xs', onclick: replaceAll })) : null)));
+     replace ? h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, button(WT('바꾸기'), { kind: 'tonal xs', onclick: replaceOne }), button(WT('모두 바꾸기'), { kind: 'filled xs', onclick: replaceAll })) : null)));
    root.WMotion.animate(panel, [{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], 'default-spatial');
    setTimeout(() => q.focus(), 30);
   }
@@ -1748,25 +1746,25 @@
     this.after(true);
    };
    return [
-    { label: '모든 테두리', run: () => this.applyStyle({ border: 1, borders: null }) },
-    { label: '바깥쪽 테두리', run: () => setOuter('thin', '000000') },
-    { label: '굵은 바깥쪽 테두리', run: () => setOuter('thick', '000000') },
-    { label: '아래 이중 테두리', run: () => setEdge('b', 'double', '000000') },
+    { label: WT('모든 테두리'), run: () => this.applyStyle({ border: 1, borders: null }) },
+    { label: WT('바깥쪽 테두리'), run: () => setOuter('thin', '000000') },
+    { label: WT('굵은 바깥쪽 테두리'), run: () => setOuter('thick', '000000') },
+    { label: WT('아래 이중 테두리'), run: () => setEdge('b', 'double', '000000') },
     '-',
-    { label: '위쪽 테두리', run: () => setEdge('t', 'thin', '000000') },
-    { label: '아래쪽 테두리', run: () => setEdge('b', 'thin', '000000') },
-    { label: '왼쪽 테두리', run: () => setEdge('l', 'thin', '000000') },
-    { label: '오른쪽 테두리', run: () => setEdge('r', 'thin', '000000') },
+    { label: WT('위쪽 테두리'), run: () => setEdge('t', 'thin', '000000') },
+    { label: WT('아래쪽 테두리'), run: () => setEdge('b', 'thin', '000000') },
+    { label: WT('왼쪽 테두리'), run: () => setEdge('l', 'thin', '000000') },
+    { label: WT('오른쪽 테두리'), run: () => setEdge('r', 'thin', '000000') },
     '-',
-    { label: '테두리 없음', run: () => this.applyStyle({ border: null, borders: null }) },
-    { label: '사용자 지정 테두리…', run: () => this.customBorderDialog() }
+    { label: WT('테두리 없음'), run: () => this.applyStyle({ border: null, borders: null }) },
+    { label: WT('사용자 지정 테두리…'), run: () => this.customBorderDialog() }
    ];
   }
   async customBorderDialog() {
-   const target = h('select', null, h('option', { value: 'all', text: '모든 면' }), h('option', { value: 'outer', text: '바깥쪽' }), h('option', { value: 't', text: '위' }), h('option', { value: 'b', text: '아래' }), h('option', { value: 'l', text: '왼쪽' }), h('option', { value: 'r', text: '오른쪽' }));
-   const st = h('select', null, [['thin', '실선 (얇게)'], ['medium', '실선 (중간)'], ['thick', '실선 (굵게)'], ['dashed', '파선'], ['dotted', '점선'], ['double', '이중선'], ['none', '없음']].map(([v, l]) => h('option', { value: v, text: l })));
-   const col = h('input', { type: 'color', value: '#1F1F1F', style: { width: '56px', height: '32px', border: '0', padding: '0' } });
-   const ok = await dialog({ title: '테두리 설정', size: 'narrow', body: h('div.stack', null, h('div.field', null, h('label', { text: '적용 위치' }), target), h('div.field', null, h('label', { text: '선 종류' }), st), h('div.row', null, h('span', { text: '색상' }), col)), actions: [{ label: '취소', value: false }, { label: '적용', value: true, default: true }] });
+   const target = h('select', null, h('option', { value: 'all', text: WT('모든 면') }), h('option', { value: 'outer', text: WT('바깥쪽') }), h('option', { value: 't', text: WT('위') }), h('option', { value: 'b', text: WT('아래') }), h('option', { value: 'l', text: WT('왼쪽') }), h('option', { value: 'r', text: WT('오른쪽') }));
+   const st = h('select', null, [['thin', WT('실선 (얇게)')], ['medium', WT('실선 (중간)')], ['thick', WT('실선 (굵게)')], ['dashed', WT('파선')], ['dotted', WT('점선')], ['double', WT('이중선')], ['none', WT('없음')]].map(([v, l]) => h('option', { value: v, text: l })));
+   const col = h('input', { type: 'color', value: root.WPaper.INK.text, style: { width: '56px', height: '32px', border: '0', padding: '0' } });
+   const ok = await dialog({ title: WT('테두리 설정'), size: 'narrow', body: h('div.stack', null, h('div.field', null, h('label', { text: WT('적용 위치') }), target), h('div.field', null, h('label', { text: WT('선 종류') }), st), h('div.row', null, h('span', { text: WT('색상') }), col)), actions: [{ label: WT('취소'), value: false }, { label: WT('적용'), value: true, default: true }] });
    if (!ok) return;
    const hex = col.value.replace('#', '').toUpperCase();
    const side = st.value === 'none' ? null : { style: st.value, color: hex };
@@ -1788,25 +1786,25 @@
 
   // charts
   async insertChart() {
-   if (!root.WCharts) return snackbar('차트 모듈을 불러오지 못했습니다.');
+   if (!root.WCharts) return snackbar(WT('차트 모듈을 불러오지 못했습니다.'));
    const g = this.dataRange();
    const typeSel = h('select', null, root.WCharts.TYPES.map(([v, l]) => h('option', { value: v, text: l })));
    const rngIn = h('input', { value: rangeStr(g), placeholder: 'A1:C6' });
-   const titleIn = h('input', { placeholder: '차트 제목 (선택)' });
+   const titleIn = h('input', { placeholder: WT('차트 제목 (선택)') });
    const legCb = h('input', { type: 'checkbox', checked: true });
    const swCb = h('input', { type: 'checkbox' }), more = root.WCharts.options({}, typeSel);
    const ok = await dialog({
-    title: '차트 삽입', size: 'narrow',
+    title: WT('차트 삽입'), size: 'narrow',
     body: h('div.stack', null,
-     h('div.field', null, h('label', { text: '차트 종류' }), typeSel),
-     h('div.field', null, h('label', { text: '데이터 범위' }), rngIn),
-     h('div.field', null, h('label', { text: '제목' }), titleIn), more.field,
-     h('div.sh-checks', null, h('label', null, legCb, h('span', { text: '범례 표시' })), h('label', null, swCb, h('span', { text: '행/열 전환' })), more.checks)),
-    actions: [{ label: '취소', value: false }, { label: '삽입', value: true, default: true }]
+     h('div.field', null, h('label', { text: WT('차트 종류') }), typeSel),
+     h('div.field', null, h('label', { text: WT('데이터 범위') }), rngIn),
+     h('div.field', null, h('label', { text: WT('제목') }), titleIn), more.field,
+     h('div.sh-checks', null, h('label', null, legCb, h('span', { text: WT('범례 표시') })), h('label', null, swCb, h('span', { text: WT('행/열 전환') })), more.checks)),
+    actions: [{ label: WT('취소'), value: false }, { label: WT('삽입'), value: true, default: true }]
    });
    if (!ok) return;
    const rng = rngIn.value.trim().toUpperCase();
-   if (!parseRange(rng)) return snackbar('유효한 범위를 입력하세요. (예: A1:C6)');
+   if (!parseRange(rng)) return snackbar(WT('유효한 범위를 입력하세요. (예: A1:C6)'));
    this.record('sheet');
    this.sh.charts = this.sh.charts || [];
    const n = this.sh.charts.length;
@@ -1824,9 +1822,9 @@
     const el = h('div.sh-chart', { 'data-cid': ch.id, style: { left: (ch.x + this.GW - this.scroller.scrollLeft) + 'px', top: (ch.y + this.GH - this.scroller.scrollTop) + 'px', width: ch.w + 'px', height: ch.h + 'px' } });
     el.innerHTML = root.WCharts.renderSvg(ch, this.book, this.active, dark);
     const tools = h('div.ch-tools', null,
-     iconButton('edit', '차트 편집', () => this.editChartPanel(ch), 'sm'),
-     iconButton('delete', '차트 삭제', () => { this.record('sheet'); this.sh.charts = this.sh.charts.filter(x => x.id !== ch.id); this.after(true); }, 'sm'));
-    const rs = h('div.ch-rs', { title: '크기 조절' });
+     iconButton('edit', WT('차트 편집'), () => this.editChartPanel(ch), 'sm'),
+     iconButton('delete', WT('차트 삭제'), () => { this.record('sheet'); this.sh.charts = this.sh.charts.filter(x => x.id !== ch.id); this.after(true); }, 'sm'));
+    const rs = h('div.ch-rs', { title: WT('크기 조절') });
     el.append(tools, rs);
     el.addEventListener('pointerdown', e => {
      if (e.target.closest('.ch-tools') || e.target.closest('.ch-rs')) return;
@@ -1860,15 +1858,15 @@
    const swCb = h('input', { type: 'checkbox', checked: !!ch.switchRC || null });
    const more = root.WCharts.options(ch, typeSel), apply = () => { this.record('sheet'); more.write(ch); ch.type = typeSel.value; ch.range = rngIn.value.trim().toUpperCase() || ch.range; ch.title = titleIn.value; ch.legend = legCb.checked; ch.switchRC = swCb.checked; this.after(true); };
    panel.append(
-    h('header', null, h('h3', { text: '차트 편집' }), iconButton('close', '닫기', () => { panel.hidden = true; this.focus(); })),
+    h('header', null, h('h3', { text: WT('차트 편집') }), iconButton('close', WT('닫기'), () => { panel.hidden = true; this.focus(); })),
     h('div.scroll', null, h('div.stack', null,
-     h('div.field', null, h('label', { text: '종류' }), typeSel),
-     h('div.field', null, h('label', { text: '데이터 범위' }), rngIn),
-     h('div.field', null, h('label', { text: '제목' }), titleIn), more.field,
-     h('div.sh-checks', null, h('label', null, legCb, h('span', { text: '범례 표시' })), h('label', null, swCb, h('span', { text: '행/열 전환' })), more.checks),
+     h('div.field', null, h('label', { text: WT('종류') }), typeSel),
+     h('div.field', null, h('label', { text: WT('데이터 범위') }), rngIn),
+     h('div.field', null, h('label', { text: WT('제목') }), titleIn), more.field,
+     h('div.sh-checks', null, h('label', null, legCb, h('span', { text: WT('범례 표시') })), h('label', null, swCb, h('span', { text: WT('행/열 전환') })), more.checks),
      h('div.row', { style: { justifyContent: 'flex-end', gap: '8px' } },
-      button('삭제', { kind: 'text xs', onclick: () => { this.record('sheet'); this.sh.charts = this.sh.charts.filter(x => x.id !== ch.id); panel.hidden = true; this.after(true); } }),
-      button('적용', { kind: 'filled xs', onclick: apply })))));
+      button(WT('삭제'), { kind: 'text xs', onclick: () => { this.record('sheet'); this.sh.charts = this.sh.charts.filter(x => x.id !== ch.id); panel.hidden = true; this.after(true); } }),
+      button(WT('적용'), { kind: 'filled xs', onclick: apply })))));
   }
 
   // conditional formatting
@@ -1891,7 +1889,7 @@
    if (v.val) {
     ctx.fillStyle = P.primary; ctx.fill(); ctx.strokeStyle = P.dark ? '#062e6f' : '#fff'; ctx.lineWidth = Math.max(1.5, w * .13); ctx.lineCap = ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(b.x + w * .27, b.y + w * .52); ctx.lineTo(b.x + w * .43, b.y + w * .68); ctx.lineTo(b.x + w * .74, b.y + w * .34); ctx.stroke();
-   } else { ctx.strokeStyle = P.dark ? '#9aa0a6' : '#5f6368'; ctx.lineWidth = Math.max(1.2, w * .1); ctx.stroke(); }
+   } else { ctx.strokeStyle = P.dark ? root.WPaper.INK.axis : root.WPaper.INK.sub; ctx.lineWidth = Math.max(1.2, w * .1); ctx.stroke(); }
    ctx.restore();
   }
   toggleChecks() {
@@ -1945,41 +1943,41 @@
   checkDv(r, c, text) {
    const dv = this.findDv(r, c);
    if (!dv || text === '' || isFormula(text)) return true;
-   if (dv.type === 'check') { if (/^(true|false)$/i.test(text)) return true; snackbar('체크박스 칸입니다. 빈칸 키나 클릭으로 바꾸세요.'); return false; }
+   if (dv.type === 'check') { if (/^(true|false)$/i.test(text)) return true; snackbar(WT('체크박스 칸입니다. 빈칸 키나 클릭으로 바꾸세요.')); return false; }
    if (dv.type === 'list' && dv.list && dv.list.length && !dv.list.includes(text)) {
-    snackbar('목록에 있는 값만 입력할 수 있습니다: ' + dv.list.join(', '));
+    snackbar(WT('목록에 있는 값만 입력할 수 있습니다: {0}', dv.list.join(', ')));
     return false;
    }
    if (dv.type === 'whole' || dv.type === 'decimal') {
     const n = Number(String(text).replace(/,/g, ''));
-    if (isNaN(n) || (dv.type === 'whole' && !Number.isInteger(n))) { snackbar(dv.type === 'whole' ? '정수를 입력하세요.' : '숫자를 입력하세요.'); return false; }
-    if (dv.min !== '' && dv.min != null && n < +dv.min) { snackbar('최솟값은 ' + dv.min + ' 입니다.'); return false; }
-    if (dv.max !== '' && dv.max != null && n > +dv.max) { snackbar('최댓값은 ' + dv.max + ' 입니다.'); return false; }
+    if (isNaN(n) || (dv.type === 'whole' && !Number.isInteger(n))) { snackbar(dv.type === 'whole' ? WT('정수를 입력하세요.') : WT('숫자를 입력하세요.')); return false; }
+    if (dv.min !== '' && dv.min != null && n < +dv.min) { snackbar(WT('최솟값은 {0} 입니다.', dv.min)); return false; }
+    if (dv.max !== '' && dv.max != null && n > +dv.max) { snackbar(WT('최댓값은 {0} 입니다.', dv.max)); return false; }
    }
    return true;
   }
   async dvDialog() {
    const cur = this.findDv(this.sel.r, this.sel.c);
    const rngIn = h('input', { value: (cur && cur.range) || rangeStr(this.sel) });
-   const typeSel = h('select', null, [['list', '드롭다운 목록'], ['whole', '정수 범위'], ['decimal', '실수 범위'], ['none', '규칙 삭제']].map(([v, l]) => h('option', { value: v, text: l, selected: (cur && cur.type === v) || null })));
-   const listIn = h('input', { value: cur && cur.src ? '=' + String(cur.src).replace(/^=/, '') : cur && cur.list ? cur.list.join(', ') : '', placeholder: '예: 대기, 진행중, 완료 또는 =A2:A20' });
-   const minIn = h('input', { value: (cur && cur.min) || '', placeholder: '최솟값' });
-   const maxIn = h('input', { value: (cur && cur.max) || '', placeholder: '최댓값' });
+   const typeSel = h('select', null, [['list', WT('드롭다운 목록')], ['whole', WT('정수 범위')], ['decimal', WT('실수 범위')], ['none', WT('규칙 삭제')]].map(([v, l]) => h('option', { value: v, text: l, selected: (cur && cur.type === v) || null })));
+   const listIn = h('input', { value: cur && cur.src ? '=' + String(cur.src).replace(/^=/, '') : cur && cur.list ? cur.list.join(', ') : '', placeholder: WT('예: 대기, 진행중, 완료 또는 =A2:A20') });
+   const minIn = h('input', { value: (cur && cur.min) || '', placeholder: WT('최솟값') });
+   const maxIn = h('input', { value: (cur && cur.max) || '', placeholder: WT('최댓값') });
    const ok = await dialog({
-    title: '데이터 유효성 검사', size: 'narrow',
+    title: WT('데이터 유효성 검사'), size: 'narrow',
     body: h('div.stack', null,
-     h('div.field', null, h('label', { text: '범위' }), rngIn),
-     h('div.field', null, h('label', { text: '기준' }), typeSel),
-     h('div.field', null, h('label', { text: '목록 항목 (쉼표로 구분하거나 =범위)' }), listIn),
-     h('div.field', null, h('label', { text: '최솟값' }), minIn),
-     h('div.field', null, h('label', { text: '최댓값' }), maxIn)),
-    actions: [{ label: '취소', value: false }, { label: '적용', value: true, default: true }]
+     h('div.field', null, h('label', { text: WT('범위') }), rngIn),
+     h('div.field', null, h('label', { text: WT('기준') }), typeSel),
+     h('div.field', null, h('label', { text: WT('목록 항목 (쉼표로 구분하거나 =범위)') }), listIn),
+     h('div.field', null, h('label', { text: WT('최솟값') }), minIn),
+     h('div.field', null, h('label', { text: WT('최댓값') }), maxIn)),
+    actions: [{ label: WT('취소'), value: false }, { label: WT('적용'), value: true, default: true }]
    });
    if (!ok) return;
    const rng = rngIn.value.trim().toUpperCase();
-   if (!parseRange(rng)) return snackbar('유효한 범위를 입력하세요.');
+   if (!parseRange(rng)) return snackbar(WT('유효한 범위를 입력하세요.'));
    let src = typeSel.value === 'list' && /^\s*=/.test(listIn.value) ? listIn.value.trim().slice(1).trim() : '';
-   if (src && this.names[src] == null) { const m = /^((?:'(?:[^']|'')+'|[^'!]+)!)?(\$?[A-Z]{1,3}\$?\d+)(?::(\$?[A-Z]{1,3}\$?\d+))?$/i.exec(src); if (!m || m[1] && this.book.sheetIndex(m[1].slice(0, -1).replace(/^'|'$/g, '').replace(/''/g, "'")) < 0) return snackbar('목록이 있는 범위를 =A2:A20 또는 =시트2!A2:A20처럼 적어 주세요.'); src = (m[1] || '') + [m[2], m[3]].filter(Boolean).map(x => x.toUpperCase().replace(/\$/g, '').replace(/([A-Z]+)(\d+)/, '$$$1$$$2')).join(':'); }
+   if (src && this.names[src] == null) { const m = /^((?:'(?:[^']|'')+'|[^'!]+)!)?(\$?[A-Z]{1,3}\$?\d+)(?::(\$?[A-Z]{1,3}\$?\d+))?$/i.exec(src); if (!m || m[1] && this.book.sheetIndex(m[1].slice(0, -1).replace(/^'|'$/g, '').replace(/''/g, "'")) < 0) return snackbar(WT('목록이 있는 범위를 =A2:A20 또는 =시트2!A2:A20처럼 적어 주세요.')); src = (m[1] || '') + [m[2], m[3]].filter(Boolean).map(x => x.toUpperCase().replace(/\$/g, '').replace(/([A-Z]+)(\d+)/, '$$$1$$$2')).join(':'); }
    this.record('sheet');
    this.sh.dv = (this.sh.dv || []).filter(d => d.range !== rng);
    if (src) this.sh.dv.push({ range: rng, type: 'list', list: [], src });
@@ -1995,19 +1993,19 @@
   // pivot summary generator (live SUMIFS/COUNTIFS/AVERAGEIFS/MAXIFS/MINIFS sheet)
   async pivotDialog() {
    const g = this.dataRange();
-   if (g.r1 <= g.r0) return snackbar('피벗 요약을 만들 데이터 범위를 선택하세요.');
-   const headers = range(g.c0, g.c1).map(c => { const x = this.sh.cells[A(g.r0, c)]; return [c, x && x.v != null ? String(x.v) : '열 ' + FM.colName(c)]; });
+   if (g.r1 <= g.r0) return snackbar(WT('피벗 요약을 만들 데이터 범위를 선택하세요.'));
+   const headers = range(g.c0, g.c1).map(c => { const x = this.sh.cells[A(g.r0, c)]; return [c, x && x.v != null ? String(x.v) : WT('열 {0}', FM.colName(c))]; });
    const rowSel = h('select', null, headers.map(([c, l]) => h('option', { value: c, text: l })));
    const valSel = h('select', null, headers.map(([c, l], i) => h('option', { value: c, text: l, selected: i === headers.length - 1 || null })));
-   const fnSel = h('select', null, [['SUMIFS', '합계 (SUM)'], ['COUNTIFS', '개수 (COUNT)'], ['AVERAGEIFS', '평균 (AVERAGE)'], ['MAXIFS', '최대 (MAX)'], ['MINIFS', '최소 (MIN)']].map(([v, l]) => h('option', { value: v, text: l })));
+   const fnSel = h('select', null, [['SUMIFS', WT('합계 (SUM)')], ['COUNTIFS', WT('개수 (COUNT)')], ['AVERAGEIFS', WT('평균 (AVERAGE)')], ['MAXIFS', WT('최대 (MAX)')], ['MINIFS', WT('최소 (MIN)')]].map(([v, l]) => h('option', { value: v, text: l })));
    const ok = await dialog({
-    title: '피벗 요약 시트 생성', size: 'narrow',
+    title: WT('피벗 요약 시트 생성'), size: 'narrow',
     body: h('div.stack', null,
-     h('div.t-body-s.muted', { text: '데이터 범위: ' + rangeStr(g) }),
-     h('div.field', null, h('label', { text: '행 기준 열' }), rowSel),
-     h('div.field', null, h('label', { text: '값 열' }), valSel),
-     h('div.field', null, h('label', { text: '집계 방식' }), fnSel)),
-    actions: [{ label: '취소', value: false }, { label: '생성', value: true, default: true }]
+     h('div.t-body-s.muted', { text: WT('데이터 범위: {0}', rangeStr(g)) }),
+     h('div.field', null, h('label', { text: WT('행 기준 열') }), rowSel),
+     h('div.field', null, h('label', { text: WT('값 열') }), valSel),
+     h('div.field', null, h('label', { text: WT('집계 방식') }), fnSel)),
+    actions: [{ label: WT('취소'), value: false }, { label: WT('생성'), value: true, default: true }]
    });
    if (!ok) return;
    const rc = +rowSel.value, vc = +valSel.value, fn = fnSel.value;
@@ -2021,8 +2019,8 @@
    }
    const rColRef = srcName + '!$' + FM.colName(rc) + '$' + (g.r0 + 2) + ':$' + FM.colName(rc) + '$' + (g.r1 + 1);
    const vColRef = srcName + '!$' + FM.colName(vc) + '$' + (g.r0 + 2) + ':$' + FM.colName(vc) + '$' + (g.r1 + 1);
-   const rowLabel = (headers.find(x => x[0] === rc) || [0, '항목'])[1];
-   const valLabel = (headers.find(x => x[0] === vc) || [0, '값'])[1];
+   const rowLabel = (headers.find(x => x[0] === rc) || [0, WT('항목')])[1];
+   const valLabel = (headers.find(x => x[0] === vc) || [0, WT('값')])[1];
    const cells = {
     A1: { v: rowLabel, s: { b: 1, bg: 'E8F0FE' } },
     B1: { v: valLabel + ' (' + fn.replace('IFS', '') + ')', s: { b: 1, bg: 'E8F0FE' } }
@@ -2034,10 +2032,10 @@
     cells['B' + rr] = { v: f, s: { fmt: '#,##0.##' } };
    });
    const endR = uniq.length + 1;
-   cells['A' + (endR + 1)] = { v: '합계', s: { b: 1, bg: 'F1F3F4' } };
+   cells['A' + (endR + 1)] = { v: WT('합계'), s: { b: 1, bg: 'F1F3F4' } };
    cells['B' + (endR + 1)] = { v: `=SUM(B2:B${endR})`, s: { b: 1, bg: 'F1F3F4', fmt: '#,##0.##' } };
    this.record('book');
-   this.sheets.push({ name: this.uniqueName('피벗'), cells, cols: { A: 160, B: 140 }, rows: {}, merges: [] });
+   this.sheets.push({ name: this.uniqueName(WT('피벗')), cells, cols: { A: 160, B: 140 }, rows: {}, merges: [] });
    this.after(true); this.renderTabs(); this.switchSheet(this.sheets.length - 1);
   }
 
@@ -2048,31 +2046,31 @@
   async subtotalDialog() {
    if (this.readOnlyCell()) return;
    const g = this.dataRange();
-   if (g.r1 - g.r0 < 2 || g.c1 === g.c0) { snackbar('머리글이 있는 표 안의 셀을 고른 뒤 다시 눌러 주세요.'); return; }
+   if (g.r1 - g.r0 < 2 || g.c1 === g.c0) { snackbar(WT('머리글이 있는 표 안의 셀을 고른 뒤 다시 눌러 주세요.')); return; }
    const cols = range(g.c0, g.c1), old = this.subtotalRows(g);
-   const name = c => { const x = this.sh.cells[A(g.r0, c)]; return x && x.v != null && x.v !== '' ? String(this.book.display(this.active, A(g.r0, c))) : '열 ' + FM.colName(c); };
+   const name = c => { const x = this.sh.cells[A(g.r0, c)]; return x && x.v != null && x.v !== '' ? String(this.book.display(this.active, A(g.r0, c))) : WT('열 {0}', FM.colName(c)); };
    const isNum = c => { let n = 0, all = 0; for (let r = g.r0 + 1; r <= g.r1; r++) { const a = A(r, c), x = this.sh.cells[a]; if (x && x.v != null && x.v !== '') { all++; if (typeof this.book.value(this.active, a) === 'number') n++; } } return all > 0 && n / all > .6; };
    const by = h('select', null, cols.map(c => h('option', { value: c, text: name(c), selected: c === (isNum(this.sel.c) ? cols.find(x => !isNum(x)) : this.sel.c) || null })));
-   const fn = h('select', null, [[9, '합계'], [1, '평균'], [3, '개수'], [4, '최댓값'], [5, '최솟값']].map(([v, l]) => h('option', { value: v, text: l })));
+   const fn = h('select', null, [[9, WT('합계')], [1, WT('평균')], [3, WT('개수')], [4, WT('최댓값')], [5, WT('최솟값')]].map(([v, l]) => h('option', { value: v, text: l })));
    const checks = cols.map(c => { const i = h('input', { type: 'checkbox', checked: isNum(c) || null }); i.col = c; return i; });
    const ask = async () => dialog({
-    title: '부분합', size: 'narrow',
+    title: WT('부분합'), size: 'narrow',
     body: h('div.stack', null,
-     h('div.t-body-s.muted', { text: '범위 ' + rangeStr(g) + (old.length ? ' · 이미 있는 부분합은 새로 바뀝니다' : '') }),
-     h('div.field', null, h('label', { text: '그룹으로 묶을 열' }), by),
-     h('div.field', null, h('label', { text: '계산 방식' }), fn),
-     h('div', null, h('div.t-label-l', { text: '계산할 열', style: { marginBottom: '6px' } }), h('div.sh-checks', null, checks.map(i => h('label', null, i, h('span', { text: name(i.col) })))))),
-    actions: [old.length ? { label: '부분합 지우기', value: 'clear' } : null, { label: '취소', value: false }, { label: '만들기', value: true, default: true }].filter(Boolean)
+     h('div.t-body-s.muted', { text: WT('범위 {0}{1}', rangeStr(g), old.length ? WT(' · 이미 있는 부분합은 새로 바뀝니다') : '') }),
+     h('div.field', null, h('label', { text: WT('그룹으로 묶을 열') }), by),
+     h('div.field', null, h('label', { text: WT('계산 방식') }), fn),
+     h('div', null, h('div.t-label-l', { text: WT('계산할 열'), style: { marginBottom: '6px' } }), h('div.sh-checks', null, checks.map(i => h('label', null, i, h('span', { text: name(i.col) })))))),
+    actions: [old.length ? { label: WT('부분합 지우기'), value: 'clear' } : null, { label: WT('취소'), value: false }, { label: WT('만들기'), value: true, default: true }].filter(Boolean)
    });
    const ok = await ask();
    if (!ok) return;
    const vals = checks.filter(i => i.checked && i.col !== +by.value).map(i => i.col);
-   if (ok !== 'clear' && !vals.length) { snackbar('계산할 열을 하나 이상 골라 주세요.'); return; }
+   if (ok !== 'clear' && !vals.length) { snackbar(WT('계산할 열을 하나 이상 골라 주세요.')); return; }
    this.record('book');
    this.removeSubtotals(g, old);
-   if (ok === 'clear') { this.after(); snackbar('부분합을 지웠습니다.', { action: '실행 취소', onAction: () => this.undo() }); return; }
+   if (ok === 'clear') { this.after(); snackbar(WT('부분합을 지웠습니다.'), { action: WT('실행 취소'), onAction: () => this.undo() }); return; }
    const n = this.addSubtotals(g, +by.value, +fn.value, vals);
-   snackbar(n + '개 그룹의 부분합을 만들었습니다.', { action: '실행 취소', onAction: () => this.undo() });
+   snackbar(WT('{0}개 그룹의 부분합을 만들었습니다.', n), { action: WT('실행 취소'), onAction: () => this.undo() });
   }
   removeSubtotals(g, rows) {
    for (const r of rows.slice().reverse()) { this.insert('row', r, -1, true); g.r1--; }
@@ -2080,7 +2078,7 @@
    if (rows.length) root.WOutline.clear(this.sh, 'row', g.r0, g.r1); this.book.sheets = this.sheets; this.book.invalidate();
   }
   addSubtotals(g, by, fn, vals) {
-   const sh = this.sh, label = { 1: '평균', 3: '개수', 4: '최댓값', 5: '최솟값', 9: '합계' }[fn];
+   const sh = this.sh, label = { 1: WT('평균'), 3: WT('개수'), 4: WT('최댓값'), 5: WT('최솟값'), 9: WT('합계') }[fn];
    // groups must be together: sort only when they are not
    const key = r => { const x = sh.cells[A(r, by)]; return x && x.v != null ? this.book.display(this.active, A(r, by)) : ''; };
    const keys = () => range(g.r0 + 1, g.r1).map(key);
@@ -2096,9 +2094,9 @@
    };
    const end = g.r1 + 1;
    this.insert('row', end, 1, true);
-   for (const q of groups.slice().reverse()) { this.insert('row', q.r1 + 1, 1, true); row(q.r1 + 1, (q.k || '(빈 값)') + ' ' + label, q.r0, q.r1, 'EDE7F6'); }
+   for (const q of groups.slice().reverse()) { this.insert('row', q.r1 + 1, 1, true); row(q.r1 + 1, (q.k || WT('(빈 값)')) + ' ' + label, q.r0, q.r1, 'EDE7F6'); }
    const total = end + groups.length;
-   row(total, '전체 ' + label, g.r0 + 1, total - 1, 'D7CCEE');
+   row(total, WT('전체 {0}', label), g.r0 + 1, total - 1, 'D7CCEE');
    // the lines of each group can be folded away; groups made by hand are left alone
    const own = Object.keys(root.WOutline.levels(sh, 'row')).some(k => k - 1 > g.r0 && k - 1 <= total); if (!own) { const o = sh.outline = sh.outline || {}, subs = new Set(groups.map((q, i) => q.r1 + 1 + i)); o.row = o.row || {}; for (let r = g.r0 + 1; r < total; r++) o.row[r + 1] = subs.has(r) ? 1 : 2; }
    this.after();
@@ -2108,7 +2106,7 @@
   // show only the subtotal rows, or everything again
   collapseSubtotals() {
    const g = this.dataRange(), subs = new Set(this.subtotalRows(g));
-   if (!subs.size) { snackbar('부분합이 있는 표 안의 셀을 고른 뒤 다시 눌러 주세요.'); return; }
+   if (!subs.size) { snackbar(WT('부분합이 있는 표 안의 셀을 고른 뒤 다시 눌러 주세요.')); return; }
    const rows = range(g.r0 + 1, g.r1).filter(r => !subs.has(r));
    this.record('sheet');
    const sh = this.sh; sh.rows = sh.rows || {};
@@ -2123,22 +2121,22 @@
   namesDialog() {
    const panel = this.side;
    panel.hidden = false; panel.innerHTML = '';
-   const nmIn = h('input', { placeholder: '이름 (예: 매출합계)' });
+   const nmIn = h('input', { placeholder: WT('이름 (예: 매출합계)') });
    const rngIn = h('input', { value: this.sh.name + '!' + rangeStr(this.sel) });
    const list = h('div.stack', { style: { gap: '6px' } });
    const render = () => {
     list.innerHTML = '';
     const keys = Object.keys(this.names || {});
-    if (!keys.length) list.append(h('div.t-body-s.muted', { text: '정의된 이름이 없습니다.' }));
+    if (!keys.length) list.append(h('div.t-body-s.muted', { text: WT('정의된 이름이 없습니다.') }));
     keys.forEach(k => {
      list.append(h('div.row', { style: { justifyContent: 'space-between', padding: '6px 8px', background: 'var(--surface-container)', borderRadius: '10px' } },
       h('div', null, h('div.t-body-s', { style: { fontWeight: 600 }, text: k }), h('div.t-body-s.muted', { text: this.names[k] })),
-      iconButton('delete', '이름 삭제', () => { this.record('book'); delete this.names[k]; this.book.names = this.names; this.after(true); render(); }, 'sm')));
+      iconButton('delete', WT('이름 삭제'), () => { this.record('book'); delete this.names[k]; this.book.names = this.names; this.after(true); render(); }, 'sm')));
     });
    };
    const add = () => {
     const nm = nmIn.value.trim();
-    if (!nm || !/^[A-Za-z_ㄱ-힝][\w.ㄱ-힝]*$/.test(nm)) return snackbar('유효한 이름을 입력하세요.');
+    if (!nm || !/^[A-Za-z_ㄱ-힝][\w.ㄱ-힝]*$/.test(nm)) return snackbar(WT('유효한 이름을 입력하세요.'));
     this.record('book');
     this.names = this.names || {};
     this.names[nm] = rngIn.value.trim();
@@ -2148,31 +2146,31 @@
    };
    render();
    panel.append(
-    h('header', null, h('h3', { text: '이름 관리자' }), iconButton('close', '닫기', () => { panel.hidden = true; this.focus(); })),
+    h('header', null, h('h3', { text: WT('이름 관리자') }), iconButton('close', WT('닫기'), () => { panel.hidden = true; this.focus(); })),
     h('div.scroll', null, h('div.stack', null,
-     h('div.field', null, h('label', { text: '이름' }), nmIn),
-     h('div.field', null, h('label', { text: '참조 범위' }), rngIn),
-     button('이름 추가', { kind: 'filled xs', onclick: add }),
+     h('div.field', null, h('label', { text: WT('이름') }), nmIn),
+     h('div.field', null, h('label', { text: WT('참조 범위') }), rngIn),
+     button(WT('이름 추가'), { kind: 'filled xs', onclick: add }),
      list)));
   }
 
   // print setup
   async printSetupDialog() {
    const p = Object.assign({ orient: 'portrait', fitW: 0, fitH: 0, area: '', gridlines: false }, this.sh.print);
-   const orient = h('select', null, h('option', { value: 'portrait', text: '세로', selected: p.orient === 'portrait' || null }), h('option', { value: 'landscape', text: '가로', selected: p.orient === 'landscape' || null }));
+   const orient = h('select', null, h('option', { value: 'portrait', text: WT('세로'), selected: p.orient === 'portrait' || null }), h('option', { value: 'landscape', text: WT('가로'), selected: p.orient === 'landscape' || null }));
    const fitW = h('input', { type: 'number', min: '0', max: '10', value: String(p.fitW || 0) });
    const fitH = h('input', { type: 'number', min: '0', max: '10', value: String(p.fitH || 0) });
-   const area = h('input', { value: p.area || '', placeholder: '비우면 전체 시트 (예: A1:F20)' });
+   const area = h('input', { value: p.area || '', placeholder: WT('비우면 전체 시트 (예: A1:F20)') });
    const gl = h('input', { type: 'checkbox', checked: !!p.gridlines || null });
    const ok = await dialog({
-    title: '인쇄 설정', size: 'narrow',
+    title: WT('인쇄 설정'), size: 'narrow',
     body: h('div.stack', null,
-     h('div.field', null, h('label', { text: '용지 방향' }), orient),
-     h('div.field', null, h('label', { text: '인쇄 영역' }), area),
-     h('div.field', null, h('label', { text: '가로 맞춤 페이지 수 (0=자동)' }), fitW),
-     h('div.field', null, h('label', { text: '세로 맞춤 페이지 수 (0=자동)' }), fitH),
-     h('label.row', null, gl, h('span', { text: '인쇄 시 눈금선 표시' }))),
-    actions: [{ label: '취소', value: false }, { label: '저장', value: true, default: true }]
+     h('div.field', null, h('label', { text: WT('용지 방향') }), orient),
+     h('div.field', null, h('label', { text: WT('인쇄 영역') }), area),
+     h('div.field', null, h('label', { text: WT('가로 맞춤 페이지 수 (0=자동)') }), fitW),
+     h('div.field', null, h('label', { text: WT('세로 맞춤 페이지 수 (0=자동)') }), fitH),
+     h('label.row', null, gl, h('span', { text: WT('인쇄 시 눈금선 표시') }))),
+    actions: [{ label: WT('취소'), value: false }, { label: WT('저장'), value: true, default: true }]
    });
    if (!ok) return;
    this.record('sheet');
@@ -2184,7 +2182,7 @@
   async editNote() {
    const a = A(this.sel.r, this.sel.c);
    const cell = this.sh.cells[a];
-   const val = await prompt('셀 메모 (' + a + ')', (cell && cell.note) || '', { label: '메모 내용 (비우면 삭제)' });
+   const val = await prompt(WT('셀 메모 ({0})', a), (cell && cell.note) || '', { label: WT('메모 내용 (비우면 삭제)') });
    if (val == null) return;
    this.record('sheet');
    if (!val.trim()) { if (cell) { delete cell.note; if (cell.v == null && !cell.s) delete this.sh.cells[a]; } }
@@ -2217,7 +2215,7 @@
     vals.forEach((v, i) => {
      const vv = sp.type === 'winloss' ? (v > 0 ? 1 : v < 0 ? -1 : 0) : v;
      const y = y0 + hh - ((vv - mn) / span) * hh;
-     ctx.fillStyle = vv < 0 ? '#D93025' : col;
+     ctx.fillStyle = vv < 0 ? root.WPaper.INK.red : col;
      const top = Math.min(y, zy), bh = Math.max(1.5, Math.abs(zy - y));
      ctx.fillRect(x0 + i * (bw + gap), top, bw, bh);
     });
@@ -2248,7 +2246,7 @@
     return `<svg viewBox="0 0 ${w} ${hh}" width="${w}" height="${hh}">` + vals.map((v, i) => {
      const vv = sp.type === 'winloss' ? (v > 0 ? 1 : v < 0 ? -1 : 0) : v;
      const y = pad + ih - ((vv - mn) / span) * ih;
-     return `<rect x="${(pad + i * (bw + 1)).toFixed(1)}" y="${Math.min(y, zy).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(zy - y)).toFixed(1)}" fill="${vv < 0 ? '#D93025' : col}"/>`;
+     return `<rect x="${(pad + i * (bw + 1)).toFixed(1)}" y="${Math.min(y, zy).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(zy - y)).toFixed(1)}" fill="${vv < 0 ? root.WPaper.INK.red : col}"/>`;
     }).join('') + '</svg>';
    }
    const mn = Math.min(...vals), mx = Math.max(...vals), span = (mx - mn) || 1;
@@ -2260,49 +2258,49 @@
    const defRange = (this.sel.r0 !== this.sel.r1 || this.sel.c0 !== this.sel.c1) ? rangeStr(this.sel) : 'A1:E1';
    const cur = this.sh.cells[A(this.sel.r, this.sel.c)];
    const sp0 = (cur && cur.spark) || {};
-   const rngIn = h('input', { value: sp0.range || defRange, placeholder: '예: B2:F2' });
-   const typeSel = h('select', null, [['line', '선형'], ['col', '세로 막대'], ['winloss', '승패']].map(([v, l]) => h('option', { value: v, text: l, selected: (sp0.type || 'line') === v || null })));
+   const rngIn = h('input', { value: sp0.range || defRange, placeholder: WT('예: B2:F2') });
+   const typeSel = h('select', null, [['line', WT('선형')], ['col', WT('세로 막대')], ['winloss', WT('승패')]].map(([v, l]) => h('option', { value: v, text: l, selected: (sp0.type || 'line') === v || null })));
    const colIn = h('input', { type: 'color', value: '#' + (sp0.color || '0B57D0'), style: { width: '56px', height: '32px', border: '0', padding: '0' } });
-   const targetIn = h('input', { value: A(this.sel.r, this.sel.c), placeholder: '예: G2' });
+   const targetIn = h('input', { value: A(this.sel.r, this.sel.c), placeholder: WT('예: G2') });
    const ok = await dialog({
-    title: '스파크라인 삽입', size: 'narrow',
+    title: WT('스파크라인 삽입'), size: 'narrow',
     body: h('div.stack', null,
-     h('div.field', null, h('label', { text: '데이터 범위' }), rngIn),
-     h('div.field', null, h('label', { text: '표시할 셀' }), targetIn),
-     h('div.field', null, h('label', { text: '종류' }), typeSel),
-     h('div.row', null, h('span', { text: '색상' }), colIn)),
-    actions: sp0.range ? [{ label: '삭제', value: 'del' }, { label: '취소', value: false }, { label: '적용', value: true, default: true }] : [{ label: '취소', value: false }, { label: '삽입', value: true, default: true }]
+     h('div.field', null, h('label', { text: WT('데이터 범위') }), rngIn),
+     h('div.field', null, h('label', { text: WT('표시할 셀') }), targetIn),
+     h('div.field', null, h('label', { text: WT('종류') }), typeSel),
+     h('div.row', null, h('span', { text: WT('색상') }), colIn)),
+    actions: sp0.range ? [{ label: WT('삭제'), value: 'del' }, { label: WT('취소'), value: false }, { label: WT('적용'), value: true, default: true }] : [{ label: WT('취소'), value: false }, { label: WT('삽입'), value: true, default: true }]
    });
    if (!ok) return;
    const tAddr = targetIn.value.trim().toUpperCase();
-   if (!FM.parseAddr(tAddr)) return snackbar('유효한 대상 셀을 입력하세요.');
+   if (!FM.parseAddr(tAddr)) return snackbar(WT('유효한 대상 셀을 입력하세요.'));
    this.record('sheet');
    if (ok === 'del') { if (this.sh.cells[tAddr]) { delete this.sh.cells[tAddr].spark; if (this.sh.cells[tAddr].v == null && !this.sh.cells[tAddr].s) delete this.sh.cells[tAddr]; } this.after(true); return; }
    const rng = rngIn.value.trim().toUpperCase();
-   if (!parseRange(rng)) return snackbar('유효한 데이터 범위를 입력하세요.');
+   if (!parseRange(rng)) return snackbar(WT('유효한 데이터 범위를 입력하세요.'));
    this.sh.cells[tAddr] = this.sh.cells[tAddr] || {};
    this.sh.cells[tAddr].spark = { range: rng, type: typeSel.value, color: colIn.value.replace('#', '').toUpperCase() };
    this.after(true);
   }
   async goalSeekDialog() {
    if (this.readOnlyCell()) return;
-   const targetIn = h('input', { value: A(this.sel.r, this.sel.c), placeholder: '수식 셀 (예: C5)' });
-   const valIn = h('input', { type: 'number', step: 'any', placeholder: '목표 값 (예: 1000)' });
-   const byIn = h('input', { placeholder: '값을 바꿀 셀 (예: B2)' });
+   const targetIn = h('input', { value: A(this.sel.r, this.sel.c), placeholder: WT('수식 셀 (예: C5)') });
+   const valIn = h('input', { type: 'number', step: 'any', placeholder: WT('목표 값 (예: 1000)') });
+   const byIn = h('input', { placeholder: WT('값을 바꿀 셀 (예: B2)') });
    const ok = await dialog({
-    title: '목표값 찾기', size: 'narrow',
+    title: WT('목표값 찾기'), size: 'narrow',
     body: h('div.stack', null,
-     h('div.field', null, h('label', { text: '수식 셀' }), targetIn),
-     h('div.field', null, h('label', { text: '찾는 값' }), valIn),
-     h('div.field', null, h('label', { text: '값을 바꿀 셀' }), byIn)),
-    actions: [{ label: '취소', value: false }, { label: '찾기', value: true, default: true }]
+     h('div.field', null, h('label', { text: WT('수식 셀') }), targetIn),
+     h('div.field', null, h('label', { text: WT('찾는 값') }), valIn),
+     h('div.field', null, h('label', { text: WT('값을 바꿀 셀') }), byIn)),
+    actions: [{ label: WT('취소'), value: false }, { label: WT('찾기'), value: true, default: true }]
    });
    if (!ok) return;
    const tA = targetIn.value.trim().toUpperCase(), bA = byIn.value.trim().toUpperCase();
    const want = Number(valIn.value);
-   if (!FM.parseAddr(tA) || !FM.parseAddr(bA) || !isFinite(want)) return snackbar('올바른 셀 주소와 숫자를 입력하세요.');
+   if (!FM.parseAddr(tA) || !FM.parseAddr(bA) || !isFinite(want)) return snackbar(WT('올바른 셀 주소와 숫자를 입력하세요.'));
    const tCell = this.sh.cells[tA];
-   if (!tCell || !isFormula(tCell.v)) return snackbar('수식 셀에는 수식(=…)이 있어야 합니다.');
+   if (!tCell || !isFormula(tCell.v)) return snackbar(WT('수식 셀에는 수식(=…)이 있어야 합니다.'));
    const origCell = this.sh.cells[bA] ? clone(this.sh.cells[bA]) : null;
    const evalAt = x => {
     this.sh.cells[bA] = Object.assign({}, origCell, { v: x });
@@ -2329,29 +2327,29 @@
    if (origCell) this.sh.cells[bA] = origCell; else delete this.sh.cells[bA];
    this.book.invalidate();
    if (isNaN(bestErr) || bestErr > Math.max(1e-2, Math.abs(want) * 1e-3)) {
-    snackbar('목표값에 수렴하는 해를 찾지 못했습니다.');
+    snackbar(WT('목표값에 수렴하는 해를 찾지 못했습니다.'));
     this.after(true); return;
    }
    this.record('sheet');
    this.sh.cells[bA] = Object.assign({}, origCell, { v: Math.round(best * 1e8) / 1e8 });
    this.after(true);
-   snackbar((solved ? '해 찾음: ' : '근사값: ') + bA + ' = ' + this.sh.cells[bA].v);
+   snackbar((solved ? WT('해 찾음: ') : WT('근사값: ')) + bA + ' = ' + this.sh.cells[bA].v);
   }
   toggleShowFormulas() {
    this.showFormulas = !this.showFormulas;
    this.draw();
-   snackbar(this.showFormulas ? '수식 보기 켜짐 (Ctrl+`)' : '수식 보기 꺼짐');
+   snackbar(this.showFormulas ? WT('수식 보기 켜짐 (Ctrl+`)') : WT('수식 보기 꺼짐'));
   }
   tracePrecedents() {
    if (this.traceMarks) { this.traceMarks = null; this.draw(); return; }
    const cell = this.sh.cells[A(this.sel.r, this.sel.c)];
-   if (!cell || !isFormula(cell.v)) { snackbar('현재 셀에 수식이 없습니다.'); return; }
+   if (!cell || !isFormula(cell.v)) { snackbar(WT('현재 셀에 수식이 없습니다.')); return; }
    const cur = this.sh.name.toLowerCase();
    const refs = (FM.extractRefs ? FM.extractRefs(cell.v) : []).filter(rf => !rf.sheet || rf.sheet.toLowerCase() === cur);
-   if (!refs.length) { snackbar('추적할 같은 시트 참조가 없습니다.'); return; }
+   if (!refs.length) { snackbar(WT('추적할 같은 시트 참조가 없습니다.')); return; }
    this.traceMarks = refs;
    this.draw();
-   snackbar('참조 셀 ' + refs.length + '개를 표시했습니다. (Esc로 해제)');
+   snackbar(WT('참조 셀 {0}개를 표시했습니다. (Esc로 해제)', refs.length));
   }
   hideRowsCols(axis) {
    this.record('sheet');
@@ -2365,11 +2363,11 @@
    const sh = this.sh; let n = 0;
    if (sh.rows) for (const k in sh.rows) if (sh.rows[k] === 0) { delete sh.rows[k]; n++; }
    if (sh.cols) for (const k in sh.cols) if (sh.cols[k] === 0) { delete sh.cols[k]; n++; }
-   if (!n) { this.history.pop(); snackbar('숨긴 행/열이 없습니다.'); return; }
-   this.after(true); snackbar('숨긴 행/열 ' + n + '개를 다시 표시했습니다.');
+   if (!n) { this.history.pop(); snackbar(WT('숨긴 행/열이 없습니다.')); return; }
+   this.after(true); snackbar(WT('숨긴 행/열 {0}개를 다시 표시했습니다.', n));
   }
   async setTabColor(anchor, i) {
-   const c = await colorPicker(anchor, this.sheets[i].tabColor, { none: '없음' });
+   const c = await colorPicker(anchor, this.sheets[i].tabColor, { none: WT('없음') });
    if (c == null) return;
    this.record('book');
    if (c) this.sheets[i].tabColor = c.replace('#', '').toUpperCase(); else delete this.sheets[i].tabColor;
@@ -2377,22 +2375,22 @@
   }
   toggleProtectSheet(i) {
    this.record('book');
-   if (this.sheets[i].protected) { delete this.sheets[i].protected; snackbar('시트 보호를 해제했습니다.'); }
-   else { this.sheets[i].protected = true; snackbar('시트를 보호했습니다. 편집이 잠깁니다.'); }
+   if (this.sheets[i].protected) { delete this.sheets[i].protected; snackbar(WT('시트 보호를 해제했습니다.')); }
+   else { this.sheets[i].protected = true; snackbar(WT('시트를 보호했습니다. 편집이 잠깁니다.')); }
    this.after(true); this.renderTabs();
   }
   async pasteSpecialDialog() {
    if (this.readOnlyCell()) return;
-   if (!this.clip) { snackbar('먼저 셀을 복사하세요.'); return; }
+   if (!this.clip) { snackbar(WT('먼저 셀을 복사하세요.')); return; }
    let mode = 'values';
-   const opts = [['values', '값만 붙여넣기'], ['formats', '서식만 붙여넣기'], ['transpose', '행/열 바꿔서 붙여넣기'], ['all', '모두 붙여넣기']];
+   const opts = [['values', WT('값만 붙여넣기')], ['formats', WT('서식만 붙여넣기')], ['transpose', WT('행/열 바꿔서 붙여넣기')], ['all', WT('모두 붙여넣기')]];
    const wrap = h('div.sh-ps-grid');
    opts.forEach(([v, l]) => {
     const r = h('input', { type: 'radio', name: 'ps-mode', value: v, checked: v === mode || null });
     r.onchange = () => { if (r.checked) mode = v; };
     wrap.append(h('label.sh-ps-opt', null, r, h('span', { text: l })));
    });
-   const ok = await dialog({ title: '선택하여 붙여넣기', size: 'narrow', body: wrap, actions: [{ label: '취소', value: false }, { label: '붙여넣기', value: true, default: true }] });
+   const ok = await dialog({ title: WT('선택하여 붙여넣기'), size: 'narrow', body: wrap, actions: [{ label: WT('취소'), value: false }, { label: WT('붙여넣기'), value: true, default: true }] });
    if (!ok) return;
    this.pasteSpecial(mode);
   }
@@ -2434,23 +2432,23 @@
   async applyTableStyleDialog() {
    if (this.readOnlyCell()) return;
    const presets = [
-    ['블루', '1A73E8', 'FFFFFF', 'E8F0FE', 'D2E3FC'],
-    ['라벤더', '6750A4', 'FFFFFF', 'F3EDF7', 'EADDFF'],
-    ['틸', '006A6A', 'FFFFFF', 'E0F2F1', 'B2DFDB'],
-    ['앰버', 'B25E00', 'FFFFFF', 'FEF3E2', 'FFE0B2'],
-    ['그레이', '3C4043', 'FFFFFF', 'F1F3F4', 'DADCE0']
+    [WT('블루'), '1A73E8', 'FFFFFF', 'E8F0FE', 'D2E3FC'],
+    [WT('라벤더'), '6750A4', 'FFFFFF', 'F3EDF7', 'EADDFF'],
+    [WT('틸'), '006A6A', 'FFFFFF', 'E0F2F1', 'B2DFDB'],
+    [WT('앰버'), 'B25E00', 'FFFFFF', 'FEF3E2', 'FFE0B2'],
+    [WT('그레이'), '3C4043', 'FFFFFF', 'F1F3F4', 'DADCE0']
    ];
    let picked = 0;
    const grid = h('div.sh-tstyle-grid');
    const btns = presets.map(([nm, hd, fg, alt, bd], i) => {
     const b = h('button.sh-tstyle-card', { type: 'button', 'aria-pressed': String(i === 0) },
-     h('div.sh-tstyle-sw', null, h('span', { style: { background: '#' + hd } }), h('span', { style: { background: '#' + alt } }), h('span', { style: { background: '#FFFFFF', border: '1px solid #' + bd } })),
+     h('div.sh-tstyle-sw', null, h('span', { style: { background: '#' + hd } }), h('span', { style: { background: '#' + alt } }), h('span', { style: { background: root.WPaper.INK.white, border: '1px solid #' + bd } })),
      h('span', { text: nm }));
     b.onclick = () => { picked = i; btns.forEach((x, j) => x.setAttribute('aria-pressed', String(j === i))); };
     grid.append(b); return b;
    });
    const g = this.dataRange();
-   const ok = await dialog({ title: '표 스타일 적용', size: 'narrow', body: h('div.stack', null, h('div.t-body-s.muted', { text: '범위: ' + rangeStr(g) }), grid), actions: [{ label: '취소', value: false }, { label: '적용', value: true, default: true }] });
+   const ok = await dialog({ title: WT('표 스타일 적용'), size: 'narrow', body: h('div.stack', null, h('div.t-body-s.muted', { text: WT('범위: {0}', rangeStr(g)) }), grid), actions: [{ label: WT('취소'), value: false }, { label: WT('적용'), value: true, default: true }] });
    if (!ok) return;
    const [, hd, fg, alt, bd] = presets[picked];
    this.record('sheet');
@@ -2472,93 +2470,93 @@
   setZoom(z) { this.zoom = z; this.palette = null; this.layout(); this.tbEls.zoom.set(Math.round(z * 100) + '%'); this.draw(); }
   menus() {
    return [
-    { label: '수정', items: () => [
-     { label: '실행 취소', icon: 'undo', key: 'Ctrl+Z', disabled: !this.history.length, run: () => this.undo() },
-     { label: '다시 실행', icon: 'redo', key: 'Ctrl+Y', disabled: !this.future.length, run: () => this.redo() }, '-',
-     { label: '잘라내기', icon: 'cut', key: 'Ctrl+X', run: () => this.clipAction('cut') },
-     { label: '복사', icon: 'copy', key: 'Ctrl+C', run: () => this.clipAction('copy') },
-     { label: '붙여넣기', icon: 'paste', key: 'Ctrl+V', run: () => this.clipAction('paste') },
-     { label: '값만 붙여넣기', icon: 'paste', key: 'Ctrl+Shift+V', run: () => this.clipAction('values') },
-     { label: '선택하여 붙여넣기…', icon: 'paste', run: () => this.pasteSpecialDialog() },
-     { label: '선택한 범위를 그림으로…', icon: 'image', run: () => root.WRangePic.open(this) }, '-',
-     { label: '연속 데이터 채우기…', icon: 'list_number', run: () => root.WSeries.open(this) },
-     { label: '아래로 채우기', key: 'Ctrl+D', run: () => this.fillDir('down') },
-     { label: '오른쪽으로 채우기', key: 'Ctrl+R', run: () => this.fillDir('right') },
-     { label: '값 지우기', icon: 'clear', key: 'Delete', run: () => this.clearValues() }, '-',
-     { label: '찾기', icon: 'search', key: 'Ctrl+F', run: () => this.openFind(false) },
-     { label: '찾기 및 바꾸기', icon: 'find_replace', key: 'Ctrl+H', run: () => this.openFind(true) }] },
-    { label: '보기', items: () => [
-     { label: '고정', icon: 'freeze', sub: () => this.freezeItems() },
-     { label: '눈금선', check: this.showGrid[this.active] !== false && !this.sh.noGrid, run: () => { const on = this.showGrid[this.active] !== false && !this.sh.noGrid; this.record('sheet'); this.sh.noGrid = on || undefined; if (!on) delete this.sh.noGrid; this.showGrid[this.active] = !on; this.after(true); } },
-     { label: '수식 보기', icon: 'functions', key: 'Ctrl+`', check: !!this.showFormulas, run: () => this.toggleShowFormulas() },
-     { label: '인쇄 설정…', icon: 'print', run: () => this.printSetupDialog() },
-     { label: '확대/축소', icon: 'zoom_in', sub: () => [50, 75, 90, 100, 125, 150, 200].map(z => ({ label: z + '%', check: Math.round(this.zoom * 100) === z, run: () => this.setZoom(z / 100) })) }] },
-    { label: '삽입', items: () => this.rowColItems().slice(0, 4).concat(['-',
-     { label: '시트', icon: 'add', run: () => this.addSheet() },
-     { label: '차트…', icon: 'chart', run: () => this.insertChart() },
-     { label: '스파크라인…', icon: 'sparkline', run: () => this.insertSparkline() },
-     { label: '피벗 요약 시트…', icon: 'pivot', run: () => this.pivotDialog() },
-     { label: '시트 합치기…', icon: 'layers_list', run: () => root.WSheetMerge.open(this) },
-     { label: '시트 나누기…', icon: 'grid_view', run: () => root.WSheetSplit.open(this) },
-     { label: '가로 표를 목록으로 바꾸기…', icon: 'table', run: () => root.WUnpivot.open(this) },
-     { label: '무작위로 뽑기 · 조 나누기…', icon: 'compare', run: () => root.WLots.open(this) },
-     { label: '라벨 · 이름표…', icon: 'grid_view', run: () => root.WLabels.open(this) },
-     { label: '달력 만들기…', icon: 'calendar', run: () => root.WCalendar.open(this) },
-     { label: '근무표 만들기…', icon: 'group', run: () => root.WRoster.open(this) },
-     { label: '대출 상환표…', icon: 'percent', run: () => root.WLoan.open(this) },
-     { label: '일정표 (간트)…', icon: 'calendar', run: () => root.WGantt.open(this) },
-     { label: '시트 비교…', icon: 'compare', run: () => root.WSheetDiff.open(this) },
-     { label: '셀 메모…', icon: 'comment', run: () => this.editNote() },
-     { label: '함수', icon: 'functions', sub: () => COMMON_FN.map(f => ({ label: f, run: () => this.startFunction(f) })).concat(['-', { label: '모든 함수…', run: () => this.allFunctions() }]) },
-     { label: '오늘 날짜', icon: 'calendar', key: 'Ctrl+;', run: () => this.setValue(this.sel.r, this.sel.c, this.todaySerial(), 'yyyy-mm-dd') }]) },
-    { label: '서식', items: () => [
-     { label: '숫자', icon: 'decimal_more', sub: () => this.formatItems() },
-     { label: '텍스트', icon: 'bold', sub: () => [{ label: '굵게', key: 'Ctrl+B', check: !!this.curStyle().b, run: () => this.toggleStyle('b') }, { label: '기울임꼴', key: 'Ctrl+I', check: !!this.curStyle().i, run: () => this.toggleStyle('i') }, { label: '밑줄', key: 'Ctrl+U', check: !!this.curStyle().u, run: () => this.toggleStyle('u') }, { label: '취소선', key: 'Alt+Shift+5', check: !!this.curStyle().s, run: () => this.toggleStyle('s') }] },
-     { label: '맞춤', icon: 'align_left', sub: () => [['left', '왼쪽'], ['center', '가운데'], ['right', '오른쪽']].map(([v, l]) => ({ label: l, check: this.curStyle().align === v, run: () => this.applyStyle({ align: v }) })).concat(['-'], [['top', '위'], ['middle', '가운데'], ['bottom', '아래']].map(([v, l]) => ({ label: '세로 ' + l, check: (this.curStyle().valign || 'bottom') === v, run: () => this.applyStyle({ valign: v === 'bottom' ? null : v }) }))) },
-     { label: '텍스트 줄바꿈', icon: 'wrap', check: !!this.curStyle().wrap, run: () => this.applyStyle({ wrap: this.curStyle().wrap ? null : true }) },
-     { label: '셀 병합', icon: 'merge', sub: () => this.mergeItems() },
-     { label: '테두리', icon: 'borders', sub: () => this.borderMenuItems() },
-     { label: '조건부 서식…', icon: 'cond_fmt', run: () => this.cfPanel() },
-     { label: '표 스타일 적용…', icon: 'grid_on', run: () => this.applyTableStyleDialog() }, '-',
-     { label: '선택 행 숨기기', icon: 'eye', run: () => this.hideRowsCols('row') },
-     { label: '선택 열 숨기기', icon: 'eye', run: () => this.hideRowsCols('col') },
-     { label: '숨긴 행/열 모두 표시', icon: 'eye', run: () => this.unhideAll() },
-     { label: '선택 행 묶기', icon: 'indent_more', key: 'Alt+Shift+→', run: () => this.groupLines('row', 1) },
-     { label: '선택 열 묶기', icon: 'indent_more', run: () => this.groupLines('col', 1) },
-     { label: '묶음 풀기', icon: 'indent_less', key: 'Alt+Shift+←', run: () => this.groupLines(null, -1) },
-     { label: '묶음 모두 지우기', icon: 'indent_less', run: () => this.ungroupAll() }, '-',
-     { label: '열 너비 맞춤', icon: 'drag', run: () => range(this.sel.c0, Math.min(this.sel.c1, this.used.c)).forEach((c, i) => this.autofit(true, c, i)) },
-     { label: '서식 지우기', icon: 'format_clear', key: 'Ctrl+\\', run: () => this.applyStyle(null) }] },
-    { label: '데이터', items: () => [
-     { label: '오름차순 정렬 (A→Z)', icon: 'sort', run: () => this.quickSort(false) },
-     { label: '내림차순 정렬 (Z→A)', icon: 'sort', run: () => this.quickSort(true) },
-     { label: '범위 정렬…', icon: 'sort', run: () => this.sortDialog() }, '-',
-     { label: this.filters[this.active] ? '필터 삭제' : '필터 만들기', icon: 'filter', run: () => this.toggleFilter() },
-     { label: '데이터 유효성 검사…', icon: 'dropdown', run: () => this.dvDialog() },
-     { label: '이름 관리자…', icon: 'functions', run: () => this.namesDialog() },
-     { label: '다른 시트에서 찾아 채우기…', icon: 'search', run: () => root.WLookup.open(this) },
-     { label: '가정해 보기', icon: 'compare', run: () => root.WScenario.open(this) },
-     { label: '값 바꿔 보기 표…', icon: 'grid_view', run: () => root.WWhatIf.open(this) },
-     { label: '수식 풀어 보기…', icon: 'functions', run: () => root.WFormulaSteps.open(this) },
-     { label: '목표값 찾기…', icon: 'target', run: () => this.goalSeekDialog() },
-     { label: '수식 참조 셀 추적', icon: 'target', run: () => this.tracePrecedents() }, '-',
-     this.selChecked() ? { label: '체크박스 지우기', icon: 'checklist', run: () => this.setChecks(false) } : { label: '체크박스 넣기', icon: 'checklist', run: () => this.setChecks(true) },
-     { label: '양식으로 입력…', icon: 'textbox_pdf', run: () => root.WDataForm.open(this) },
-     { label: '부분합…', icon: 'functions', run: () => this.subtotalDialog() },
-     { label: '부분합만 보기 / 모두 보기', icon: 'layers', run: () => this.collapseSubtotals() }, '-',
-     { label: '빠른 채우기', icon: 'fill', key: 'Ctrl+E', run: () => this.flashFill() },
-     { label: '필터 조각', icon: 'filter', run: () => root.WSlicer.open(this) },
-     { label: '낱말로 분류하기…', icon: 'layers_list', run: () => root.WClassify.open(this) },
-     { label: '설문 집계…', icon: 'checklist', run: () => root.WSurvey.open(this) },
-     { label: '자료 분석…', icon: 'chart', run: () => root.WAnalysis.open(this) },
-     { label: '열 통계', icon: 'chart', run: () => root.WColStats.open(this) },
-     { label: '시트 점검', icon: 'checklist', run: () => root.WSheetCheck.open(this) },
-     { label: '개인정보 가리기…', icon: 'lock', run: () => root.WPrivacy.open(this, 'sheets') },
-     { label: '중복 항목 정리…', icon: 'delete', run: () => this.dupDialog() },
-     { label: '비슷한 값 모으기…', icon: 'compare', run: () => root.WSimilar.open(this) },
-     { label: '값 형식 맞추기…', icon: 'decimal_more', run: () => root.WValueForm.open(this) },
-     { label: '공백 정리', icon: 'clear', run: () => this.trimSpaces() },
-     { label: '텍스트를 열로 분할…', icon: 'view_sidebar', run: () => this.splitText() }] }
+    { label: WT('수정'), items: () => [
+     { label: WT('실행 취소'), icon: 'undo', key: 'Ctrl+Z', disabled: !this.history.length, run: () => this.undo() },
+     { label: WT('다시 실행'), icon: 'redo', key: 'Ctrl+Y', disabled: !this.future.length, run: () => this.redo() }, '-',
+     { label: WT('잘라내기'), icon: 'cut', key: 'Ctrl+X', run: () => this.clipAction('cut') },
+     { label: WT('복사'), icon: 'copy', key: 'Ctrl+C', run: () => this.clipAction('copy') },
+     { label: WT('붙여넣기'), icon: 'paste', key: 'Ctrl+V', run: () => this.clipAction('paste') },
+     { label: WT('값만 붙여넣기'), icon: 'paste', key: 'Ctrl+Shift+V', run: () => this.clipAction('values') },
+     { label: WT('선택하여 붙여넣기…'), icon: 'paste', run: () => this.pasteSpecialDialog() },
+     { label: WT('선택한 범위를 그림으로…'), icon: 'image', run: () => root.WRangePic.open(this) }, '-',
+     { label: WT('연속 데이터 채우기…'), icon: 'list_number', run: () => root.WSeries.open(this) },
+     { label: WT('아래로 채우기'), key: 'Ctrl+D', run: () => this.fillDir('down') },
+     { label: WT('오른쪽으로 채우기'), key: 'Ctrl+R', run: () => this.fillDir('right') },
+     { label: WT('값 지우기'), icon: 'clear', key: 'Delete', run: () => this.clearValues() }, '-',
+     { label: WT('찾기'), icon: 'search', key: 'Ctrl+F', run: () => this.openFind(false) },
+     { label: WT('찾기 및 바꾸기'), icon: 'find_replace', key: 'Ctrl+H', run: () => this.openFind(true) }] },
+    { label: WT('보기'), items: () => [
+     { label: WT('고정'), icon: 'freeze', sub: () => this.freezeItems() },
+     { label: WT('눈금선'), check: this.showGrid[this.active] !== false && !this.sh.noGrid, run: () => { const on = this.showGrid[this.active] !== false && !this.sh.noGrid; this.record('sheet'); this.sh.noGrid = on || undefined; if (!on) delete this.sh.noGrid; this.showGrid[this.active] = !on; this.after(true); } },
+     { label: WT('수식 보기'), icon: 'functions', key: 'Ctrl+`', check: !!this.showFormulas, run: () => this.toggleShowFormulas() },
+     { label: WT('인쇄 설정…'), icon: 'print', run: () => this.printSetupDialog() },
+     { label: WT('확대/축소'), icon: 'zoom_in', sub: () => [50, 75, 90, 100, 125, 150, 200].map(z => ({ label: z + '%', check: Math.round(this.zoom * 100) === z, run: () => this.setZoom(z / 100) })) }] },
+    { label: WT('삽입'), items: () => this.rowColItems().slice(0, 4).concat(['-',
+     { label: WT('시트'), icon: 'add', run: () => this.addSheet() },
+     { label: WT('차트…'), icon: 'chart', run: () => this.insertChart() },
+     { label: WT('스파크라인…'), icon: 'sparkline', run: () => this.insertSparkline() },
+     { label: WT('피벗 요약 시트…'), icon: 'pivot', run: () => this.pivotDialog() },
+     { label: WT('시트 합치기…'), icon: 'layers_list', run: () => root.WSheetMerge.open(this) },
+     { label: WT('시트 나누기…'), icon: 'grid_view', run: () => root.WSheetSplit.open(this) },
+     { label: WT('가로 표를 목록으로 바꾸기…'), icon: 'table', run: () => root.WUnpivot.open(this) },
+     { label: WT('무작위로 뽑기 · 조 나누기…'), icon: 'compare', run: () => root.WLots.open(this) },
+     { label: WT('라벨 · 이름표…'), icon: 'grid_view', run: () => root.WLabels.open(this) },
+     { label: WT('달력 만들기…'), icon: 'calendar', run: () => root.WCalendar.open(this) },
+     { label: WT('근무표 만들기…'), icon: 'group', run: () => root.WRoster.open(this) },
+     { label: WT('대출 상환표…'), icon: 'percent', run: () => root.WLoan.open(this) },
+     { label: WT('일정표 (간트)…'), icon: 'calendar', run: () => root.WGantt.open(this) },
+     { label: WT('시트 비교…'), icon: 'compare', run: () => root.WSheetDiff.open(this) },
+     { label: WT('셀 메모…'), icon: 'comment', run: () => this.editNote() },
+     { label: WT('함수'), icon: 'functions', sub: () => COMMON_FN.map(f => ({ label: f, run: () => this.startFunction(f) })).concat(['-', { label: WT('모든 함수…'), run: () => this.allFunctions() }]) },
+     { label: WT('오늘 날짜'), icon: 'calendar', key: 'Ctrl+;', run: () => this.setValue(this.sel.r, this.sel.c, this.todaySerial(), 'yyyy-mm-dd') }]) },
+    { label: WT('서식'), items: () => [
+     { label: WT('숫자'), icon: 'decimal_more', sub: () => this.formatItems() },
+     { label: WT('텍스트'), icon: 'bold', sub: () => [{ label: WT('굵게'), key: 'Ctrl+B', check: !!this.curStyle().b, run: () => this.toggleStyle('b') }, { label: WT('기울임꼴'), key: 'Ctrl+I', check: !!this.curStyle().i, run: () => this.toggleStyle('i') }, { label: WT('밑줄'), key: 'Ctrl+U', check: !!this.curStyle().u, run: () => this.toggleStyle('u') }, { label: WT('취소선'), key: 'Alt+Shift+5', check: !!this.curStyle().s, run: () => this.toggleStyle('s') }] },
+     { label: WT('맞춤'), icon: 'align_left', sub: () => [['left', WT('왼쪽')], ['center', WT('가운데')], ['right', WT('오른쪽')]].map(([v, l]) => ({ label: l, check: this.curStyle().align === v, run: () => this.applyStyle({ align: v }) })).concat(['-'], [['top', WT('위')], ['middle', WT('가운데')], ['bottom', WT('아래')]].map(([v, l]) => ({ label: WT('세로 {0}', l), check: (this.curStyle().valign || 'bottom') === v, run: () => this.applyStyle({ valign: v === 'bottom' ? null : v }) }))) },
+     { label: WT('텍스트 줄바꿈'), icon: 'wrap', check: !!this.curStyle().wrap, run: () => this.applyStyle({ wrap: this.curStyle().wrap ? null : true }) },
+     { label: WT('셀 병합'), icon: 'merge', sub: () => this.mergeItems() },
+     { label: WT('테두리'), icon: 'borders', sub: () => this.borderMenuItems() },
+     { label: WT('조건부 서식…'), icon: 'cond_fmt', run: () => this.cfPanel() },
+     { label: WT('표 스타일 적용…'), icon: 'grid_on', run: () => this.applyTableStyleDialog() }, '-',
+     { label: WT('선택 행 숨기기'), icon: 'eye', run: () => this.hideRowsCols('row') },
+     { label: WT('선택 열 숨기기'), icon: 'eye', run: () => this.hideRowsCols('col') },
+     { label: WT('숨긴 행/열 모두 표시'), icon: 'eye', run: () => this.unhideAll() },
+     { label: WT('선택 행 묶기'), icon: 'indent_more', key: 'Alt+Shift+→', run: () => this.groupLines('row', 1) },
+     { label: WT('선택 열 묶기'), icon: 'indent_more', run: () => this.groupLines('col', 1) },
+     { label: WT('묶음 풀기'), icon: 'indent_less', key: 'Alt+Shift+←', run: () => this.groupLines(null, -1) },
+     { label: WT('묶음 모두 지우기'), icon: 'indent_less', run: () => this.ungroupAll() }, '-',
+     { label: WT('열 너비 맞춤'), icon: 'drag', run: () => range(this.sel.c0, Math.min(this.sel.c1, this.used.c)).forEach((c, i) => this.autofit(true, c, i)) },
+     { label: WT('서식 지우기'), icon: 'format_clear', key: 'Ctrl+\\', run: () => this.applyStyle(null) }] },
+    { label: WT('데이터'), items: () => [
+     { label: WT('오름차순 정렬 (A→Z)'), icon: 'sort', run: () => this.quickSort(false) },
+     { label: WT('내림차순 정렬 (Z→A)'), icon: 'sort', run: () => this.quickSort(true) },
+     { label: WT('범위 정렬…'), icon: 'sort', run: () => this.sortDialog() }, '-',
+     { label: this.filters[this.active] ? WT('필터 삭제') : WT('필터 만들기'), icon: 'filter', run: () => this.toggleFilter() },
+     { label: WT('데이터 유효성 검사…'), icon: 'dropdown', run: () => this.dvDialog() },
+     { label: WT('이름 관리자…'), icon: 'functions', run: () => this.namesDialog() },
+     { label: WT('다른 시트에서 찾아 채우기…'), icon: 'search', run: () => root.WLookup.open(this) },
+     { label: WT('가정해 보기'), icon: 'compare', run: () => root.WScenario.open(this) },
+     { label: WT('값 바꿔 보기 표…'), icon: 'grid_view', run: () => root.WWhatIf.open(this) },
+     { label: WT('수식 풀어 보기…'), icon: 'functions', run: () => root.WFormulaSteps.open(this) },
+     { label: WT('목표값 찾기…'), icon: 'target', run: () => this.goalSeekDialog() },
+     { label: WT('수식 참조 셀 추적'), icon: 'target', run: () => this.tracePrecedents() }, '-',
+     this.selChecked() ? { label: WT('체크박스 지우기'), icon: 'checklist', run: () => this.setChecks(false) } : { label: WT('체크박스 넣기'), icon: 'checklist', run: () => this.setChecks(true) },
+     { label: WT('양식으로 입력…'), icon: 'textbox_pdf', run: () => root.WDataForm.open(this) },
+     { label: WT('부분합…'), icon: 'functions', run: () => this.subtotalDialog() },
+     { label: WT('부분합만 보기 / 모두 보기'), icon: 'layers', run: () => this.collapseSubtotals() }, '-',
+     { label: WT('빠른 채우기'), icon: 'fill', key: 'Ctrl+E', run: () => this.flashFill() },
+     { label: WT('필터 조각'), icon: 'filter', run: () => root.WSlicer.open(this) },
+     { label: WT('낱말로 분류하기…'), icon: 'layers_list', run: () => root.WClassify.open(this) },
+     { label: WT('설문 집계…'), icon: 'checklist', run: () => root.WSurvey.open(this) },
+     { label: WT('자료 분석…'), icon: 'chart', run: () => root.WAnalysis.open(this) },
+     { label: WT('열 통계'), icon: 'chart', run: () => root.WColStats.open(this) },
+     { label: WT('시트 점검'), icon: 'checklist', run: () => root.WSheetCheck.open(this) },
+     { label: WT('개인정보 가리기…'), icon: 'lock', run: () => root.WPrivacy.open(this, 'sheets') },
+     { label: WT('중복 항목 정리…'), icon: 'delete', run: () => this.dupDialog() },
+     { label: WT('비슷한 값 모으기…'), icon: 'compare', run: () => root.WSimilar.open(this) },
+     { label: WT('값 형식 맞추기…'), icon: 'decimal_more', run: () => root.WValueForm.open(this) },
+     { label: WT('공백 정리'), icon: 'clear', run: () => this.trimSpaces() },
+     { label: WT('텍스트를 열로 분할…'), icon: 'view_sidebar', run: () => this.splitText() }] }
    ];
   }
 
@@ -2578,7 +2576,7 @@
    const r0 = area ? area.r0 : 0, c0 = area ? area.c0 : 0;
    const r1 = area ? area.r1 : this.used.r, c1 = area ? area.c1 : this.used.c;
    // what is hidden on screen (rows, columns, filtered rows) stays off the paper too
-   const wide = c => (sh.cols && sh.cols[FM.colName(c)]) != null ? sh.cols[FM.colName(c)] : DEF_W, C = range(c0, c1).filter(c => wide(c) > 0), R = range(r0, r1).filter(r => !(r + 1 < this.rowY.length) || this.rowY[r + 1] > this.rowY[r]), cfMeta = this.computeCfMeta(r0, r1, c0, c1);
+   const wide = c => (sh.cols && sh.cols[FM.colName(c)]) != null ? sh.cols[FM.colName(c)] : sh.defW || DEF_W, C = range(c0, c1).filter(c => wide(c) > 0), R = range(r0, r1).filter(r => !(r + 1 < this.rowY.length) || this.rowY[r + 1] > this.rowY[r]), cfMeta = this.computeCfMeta(r0, r1, c0, c1);
    const cols = C.map(c => '<col style="width:' + wide(c) + 'px">').join('');
    const covered = new Set(); const span = new Map();
    for (const g of this.mergeList) { const gr = R.filter(r => r >= g.r0 && r <= g.r1), gc = C.filter(c => c >= g.c0 && c <= g.c1); if (!gr.length || !gc.length) continue; for (const r of gr) for (const c of gc) covered.add(r * 16384 + c); covered.delete(gr[0] * 16384 + gc[0]); span.set(gr[0] * 16384 + gc[0], { g, w: gc.length, h: gr.length }); }
@@ -2596,7 +2594,7 @@
    const total = C.reduce((n, c) => n + wide(c), 0), room = p.orient === 'landscape' ? 1000 : 670, k = p.fitW && total > room * p.fitW ? Math.max(.2, room * p.fitW / total) : 1;
    return pageCss + '<table class="sh-print"' + (k < 1 ? ' style="zoom:' + k.toFixed(3) + '"' : '') + '><colgroup>' + cols + '</colgroup>' + rows + '</table>' + chartsHtml;
   }
-  stats() { let n = 0; this.sheets.forEach(s => n += Object.keys(s.cells).length); return [['시트', String(this.sheets.length)], ['값이 있는 셀', n.toLocaleString() + '개']]; }
+  stats() { let n = 0; this.sheets.forEach(s => n += Object.keys(s.cells).length); return [[WT('시트'), String(this.sheets.length)], [WT('값이 있는 셀'), WT('{0}개', n.toLocaleString())]]; }
   back() { if (!this.side.hidden) { this.side.hidden = true; return true; } if (this.editing) { this.cancel(); return true; } return false; }
   destroy() { if (this.ro) this.ro.disconnect(); if (this.themeObs) this.themeObs.disconnect(); }
  }

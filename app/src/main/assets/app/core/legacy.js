@@ -65,15 +65,15 @@
  async function readXls(bytes) {
   const cf = root.WCfb.open(bytes);
   const s = cf.read('Workbook') || cf.read('Book');
-  if (!s) throw new Error('Excel 통합 문서 스트림을 찾을 수 없습니다.');
-  if (!cf.read('Workbook')) throw new Error('Excel 5.0/95 이전 형식은 열 수 없습니다. .xlsx로 저장한 뒤 열어 주세요.');
+  if (!s) throw new Error(WT('Excel 통합 문서 스트림을 찾을 수 없습니다.'));
+  if (!cf.read('Workbook')) throw new Error(WT('Excel 5.0/95 이전 형식은 열 수 없습니다. .xlsx로 저장한 뒤 열어 주세요.'));
   const recs = biffRecords(s);
   const sheets = [], sst = [], fonts = [], xfs = [], fmts = Object.assign({}, root.WXlsx.BUILTIN);
   let date1904 = false;
   const cont = i => { const parts = [recs[i].data]; let j = i + 1; while (j < recs.length && recs[j].type === 0x3C) parts.push(recs[j++].data); return parts; };
   for (let i = 0; i < recs.length; i++) {
    const r = recs[i], d = r.data;
-   if (r.type === 0x2F) throw new Error('암호가 설정된 Excel 파일은 열 수 없습니다.');
+   if (r.type === 0x2F) throw new Error(WT('암호가 설정된 Excel 파일은 열 수 없습니다.'));
    if (r.type === 0x85) sheets.push({ pos: le32(d, 0), hidden: d[4] !== 0, kind: d[5], name: shortStr(d, 6) });
    else if (r.type === 0x22) date1904 = le16(d, 0) === 1;
    else if (r.type === 0x31) { const o = {}; const h = le16(d, 0) / 20; if (h && h !== 10 && h !== 11) o.size = h; const g = le16(d, 2); if (g & 2) o.i = 1; if (g & 8) o.s = 1; if (le16(d, 6) >= 700) o.b = 1; if (d[10]) o.u = 1; const c = icv(le16(d, 4)); if (c && c !== '000000') o.color = c; fonts.push(o); if (fonts.length === 4) fonts.push({}); }
@@ -140,16 +140,16 @@
    out.push(sheet);
   }
   if (!out.length) out.push({ name: 'Sheet1', cells: {}, cols: {}, rows: {}, merges: [] });
-  return { kind: 'sheets', sheets: out, active: 0, notice: '예전 Excel 형식이라 수식은 마지막 계산 값으로 열렸습니다.' };
+  return { kind: 'sheets', sheets: out, active: 0, notice: WT('예전 Excel 형식이라 수식은 마지막 계산 값으로 열렸습니다.') };
  }
 
  // ---------------- DOC ----------------
  async function readDoc(bytes) {
   const cf = root.WCfb.open(bytes);
   const wd = cf.read('WordDocument');
-  if (!wd || le16(wd, 0) !== 0xA5EC) throw new Error('Word 문서가 아닙니다.');
+  if (!wd || le16(wd, 0) !== 0xA5EC) throw new Error(WT('Word 문서가 아닙니다.'));
   const flags = le16(wd, 0x0A);
-  if (flags & 0x0100) throw new Error('암호가 설정된 Word 문서는 열 수 없습니다.');
+  if (flags & 0x0100) throw new Error(WT('암호가 설정된 Word 문서는 열 수 없습니다.'));
   const table = cf.read(flags & 0x0200 ? '1Table' : '0Table');
   const ccpText = le32(wd, 0x4C);
   const fcClx = le32(wd, 0x01A2), lcbClx = le32(wd, 0x01A6);
@@ -201,7 +201,7 @@
    else if (c >= 32) buf += ch;
   }
   if (buf || runs.length) endPara();
-  return { kind: 'docs', html: root.WFlow.blocksToHtml(blocks), notice: '예전 Word 형식이라 글자 서식과 그림 없이 글자만 열렸습니다.' };
+  return { kind: 'docs', html: root.WFlow.blocksToHtml(blocks), notice: WT('예전 Word 형식이라 글자 서식과 그림 없이 글자만 열렸습니다.') };
  }
 
  root.WLegacy = { readXls, readDoc };

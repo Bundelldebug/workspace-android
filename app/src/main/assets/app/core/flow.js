@@ -32,8 +32,8 @@
   if (t === 'CODE' || t === 'KBD' || t === 'SAMP' || t === 'TT') s.font = 'Consolas';
   if (t === 'MARK') s.bg = s.bg || 'FFF3A3';
   if (t === 'A' && el.getAttribute('href') && !/^[\s\u0000-\u001f]*(javascript|vbscript):/i.test(el.getAttribute('href'))) s.href = el.getAttribute('href');
-  if (t === 'INS' || (el.classList && el.classList.contains('ws-ins'))) { s.ins = { author: el.getAttribute('data-author') || '사용자', date: el.getAttribute('data-date') || '' }; }
-  if (t === 'DEL' || (el.classList && el.classList.contains('ws-del'))) { s.del = { author: el.getAttribute('data-author') || '사용자', date: el.getAttribute('data-date') || '' }; }
+  if (t === 'INS' || (el.classList && el.classList.contains('ws-ins'))) { s.ins = { author: el.getAttribute('data-author') || WT('사용자'), date: el.getAttribute('data-date') || '' }; }
+  if (t === 'DEL' || (el.classList && el.classList.contains('ws-del'))) { s.del = { author: el.getAttribute('data-author') || WT('사용자'), date: el.getAttribute('data-date') || '' }; }
   if (el.classList && el.classList.contains('ws-cm') && el.getAttribute('data-cm')) s.cm = el.getAttribute('data-cm');
   if (t === 'FONT') {
    if (el.getAttribute('color')) s.color = X().toHex(el.getAttribute('color')) || s.color;
@@ -53,7 +53,7 @@
   if (st.fontFamily) s.font = st.fontFamily.split(',')[0].replace(/["']/g, '').trim();
   if (st.verticalAlign === 'super') s.sup = true;
   if (st.verticalAlign === 'sub') s.sub = true;
-  if (st.letterSpacing) { const ls = X().toPt(st.letterSpacing); if (ls) s.ls = Math.round(ls * 10) / 10; }
+  if (st.letterSpacing) { const ls = X().toPt(st.letterSpacing); if (ls && Math.abs(ls) >= 0.15) s.ls = Math.round(ls * 10) / 10; }
   if (el.getAttribute && el.getAttribute('data-sx')) { const sx = +el.getAttribute('data-sx'); if (sx && sx !== 100) s.sx = sx; }
   return s;
  }
@@ -67,11 +67,11 @@
   if (ml) ps.indent = (ps.indent || 0) + ml;
   const ti = X().toPt(st.textIndent);
   if (ti) ps.first = ti;
-  if (st.lineHeight) { const n = parseFloat(st.lineHeight); if (n > 0 && n < 6 && !/[a-z%]/.test(st.lineHeight.replace(/[\d.]/g, ''))) ps.line = n; }
+  if (st.lineHeight) { const n = parseFloat(st.lineHeight); if (n > 0 && n < 6 && !/[a-z%]/.test(st.lineHeight.replace(/[\d.]/g, ''))) ps.line = Math.round(n / root.WPaper.LINE * 1e4) / 1e4; } // lines, as every file format counts them
   const mt = X().toPt(st.marginTop), mb = X().toPt(st.marginBottom);
   if (mt != null) ps.before = mt;
   if (mb != null) ps.after = mb;
-  if (st.backgroundColor) { const bg = X().toHex(st.backgroundColor); if (bg) ps.shade = bg; }
+  if (st.backgroundColor && !/^T[DH]$/.test(el.tagName || '')) { const bg = X().toHex(st.backgroundColor); if (bg) ps.shade = bg; }
   if (st.breakBefore === 'page' || st.pageBreakBefore === 'always') ps.pageBreak = true;
   return ps;
  }
@@ -114,12 +114,12 @@
    } else if (tag === 'HR') {
     out.push(n.classList.contains('page-break') || /page/.test(n.className) ? { type: 'pagebreak' } : { type: 'hr' });
    } else if (tag === 'BLOCKQUOTE') {
-    walkBlocks(n, out, Object.assign(myPs, { indent: (myPs.indent || 0) + 36, quote: true }), list);
+    walkBlocks(n, out, Object.assign(myPs, { indent: (myPs.indent || 0) + root.WPaper.QUOTE, quote: true }), list);
    } else if (tag === 'UL' || tag === 'OL') {
     walkList(n, out, ps, list);
    } else if (tag === 'NAV' && n.classList && n.classList.contains('ws-toc')) {
     const items = Array.from(n.querySelectorAll('a'));
-    const hd = newPara(Object.assign({}, myPs, { heading: 2 })); hd.runs.push({ text: (n.getAttribute('data-lof') ? n.getAttribute('data-lof') + ' ' : '') + '목차', b: true }); out.push(hd);
+    const hd = newPara(Object.assign({}, myPs, { heading: 2 })); hd.runs.push({ text: (n.querySelector('.toc-head span') || { textContent: (n.getAttribute('data-lof') ? root.WLang.word(n.getAttribute('data-lof')) + ' ' : '') + root.WLang.word('목차') }).textContent, b: true }); out.push(hd);
     items.forEach(a => { const p = newPara(myPs), ml = X().toPt(a.style.marginLeft); if (ml) p.ps.indent = (p.ps.indent || 0) + ml; p.runs.push({ text: a.textContent.trim(), href: (a.getAttribute('href') || '').replace(/^#h-(\w+)$/, '#bm-toc_$1') }); const pg = a.getAttribute('data-p'); if (pg) { p.ps.toc = true; p.runs.push({ tab: true }, { text: pg, href: p.runs[0].href }); } out.push(p); });
    } else if (tag === 'TABLE') {
     out.push(tableBlock(n));
@@ -257,13 +257,13 @@
   if (r.pageBreak) return '';
   if (r.tab) return '<span class="ws-tab"> </span>';
   if (r.fn) return `<sup class="ws-fn" data-fn="${esc(r.fn)}" contenteditable="false">${esc(r.fn)}</sup>`;
-  if (r.bm) return `<a class="ws-bm" id="bm-${esc(r.bm)}" data-bm="${esc(r.bm)}" title="책갈피: ${esc(r.bm)}"></a>`;
+  if (r.bm) return WT('<a class="ws-bm" id="bm-{0}" data-bm="{1}" title="책갈피: {2}"></a>', esc(r.bm), esc(r.bm), esc(r.bm));
   if (r.eq != null) return `<span class="ws-eq" data-eq="${esc(r.eq)}" contenteditable="false">${esc(formatHwpEq(r.eq))}</span>`;
   if (r.image) {
    const w = r.image.w ? ` width="${Math.round(r.image.w)}"` : '';
    const h = r.image.h ? ` height="${Math.round(r.image.h)}"` : '';
    const wr = r.image.wrap ? ` data-wrap="${esc(r.image.wrap)}" class="img-wrap-${esc(r.image.wrap === 'top-bottom' ? 'block' : r.image.wrap)}"` : '';
-   if (!r.image.src) return `<span class="ws-missing-image"${w ? ` style="width:${Math.round(r.image.w)}px;height:${Math.round(r.image.h || 60)}px"` : ''}>${esc(r.image.alt || '그림')}</span>`;
+   if (!r.image.src) return `<span class="ws-missing-image"${w ? ` style="width:${Math.round(r.image.w)}px;height:${Math.round(r.image.h || 60)}px"` : ''}>${esc(r.image.alt || WT('그림'))}</span>`;
    const pic = `<img src="${r.image.src}"${w}${h}${wr} alt="${esc(r.image.alt || '')}"${r.image.data ? ` data-${r.image.data.split(':')[0]}="${esc(r.image.data.slice(r.image.data.indexOf(':') + 1))}"` : ''}>`, rev = r.ins || r.del, el = r.ins ? 'ins' : 'del';
    return rev ? `<${el} class="ws-${el}" data-author="${esc(rev.author || '')}" data-date="${esc(rev.date || '')}">${pic}</${el}>` : pic;
   }
@@ -297,7 +297,7 @@
   if (ps.align && ps.align !== 'left') css.push('text-align:' + ps.align);
   if (ps.indent) css.push('margin-left:' + Math.round(ps.indent) + 'pt');
   if (ps.first) css.push('text-indent:' + Math.round(ps.first) + 'pt');
-  if (ps.line) css.push('line-height:' + ps.line);
+  if (ps.line) css.push('line-height:' + Math.round(ps.line * root.WPaper.LINE * 100) / 100);
   if (ps.before != null && ps.before > 0) css.push('margin-top:' + Math.round(ps.before) + 'pt');
   if (ps.after != null) css.push('margin-bottom:' + Math.round(ps.after) + 'pt');
   if (ps.shade) css.push('background-color:#' + ps.shade);
@@ -319,7 +319,7 @@
     if (!prev || at != null && top != null && at !== top) n++;
     if (at != null) top = at; else if (!prev) top = null;
     if (m) { r.text = r.text.slice(m[0].length); if (!r.text) b.runs.shift(); }
-    b.checked = !!m && m[1] !== '☐';
+    b.checked = m ? m[1] !== '☐' : !!b.checked;
     if (!own) b.list = { ordered: false, level: (b.list && b.list.level) || 0, id: 'chk' + n, check: true };
    }
    prev = hit;
@@ -327,12 +327,13 @@
   return blocks;
  }
  // a heading "목차" followed by links to headings is a table of contents again, so it can still be updated
+ const TOC = new RegExp('^(?:(' + root.WLang.pattern('그림', '표', '수식') + ') )?(?:' + root.WLang.pattern('목차') + ')$');
  function tocAt(blocks, i) {
-  const b = blocks[i], hd = b.type === 'p' && b.ps && b.ps.heading && /^(?:(그림|표|수식) )?목차$/.exec((b.runs || []).map(r => r.text || '').join('').trim()); if (!hd) return null;
+  const b = blocks[i], hd = b.type === 'p' && b.ps && b.ps.heading && TOC.exec((b.runs || []).map(r => r.text || '').join('').trim()); if (!hd) return null;
   const want = hd[1] ? /^#(?:bm-)?cap_/ : /^#(?:bm-)?toc_/, items = [];
   for (let j = i + 1; j < blocks.length; j++) { const p = blocks[j], all = p.type === 'p' && !p.list && p.runs || [], tab = all.findIndex(r => r.tab), rs = (tab > 0 && /^\s*\d+\s*$/.test(all.slice(tab).map(r => r.text || '').join('')) ? all.slice(0, tab) : all).filter(r => r.text); if (!rs.length || !rs.every(r => r.href && want.test(r.href))) break; items.push(`<a href="${esc(rs[0].href.replace(/^#(?:bm-)?toc_/, '#h-').replace(/^#cap_/, '#bm-cap_'))}"${p.ps && p.ps.indent ? ` style="margin-left:${Math.round(p.ps.indent)}pt"` : ''}>${esc(rs.map(r => r.text).join(''))}</a>`); }
   if (!items.length) return null;
-  return { n: items.length, html: `<nav class="ws-toc${hd[1] ? ' ws-lof" data-lof="' + hd[1] : ''}" contenteditable="false"><div class="toc-head"><span>${hd[0]}</span><button type="button" class="toc-refresh">목차 업데이트</button></div>${items.join('')}</nav>` };
+  return { n: items.length, html: WT('<nav class="ws-toc{0}" contenteditable="false"><div class="toc-head"><span>{1}</span><button type="button" class="toc-refresh">목차 업데이트</button></div>{2}</nav>', hd[1] ? ' ws-lof" data-lof="' + root.WLang.wordOf(hd[1]) : '', hd[0], items.join('')) };
  }
  function blocksToHtml(blocks) {
   const out = [];
@@ -372,7 +373,8 @@
     const t = (b.runs || []).find(r => /^toc_\w+$/.test(r.bm || ''));
     out.push(`<h${ps.heading}${t ? ` id="h-${t.bm.slice(4)}"` : ''}${attr}>${inner(t ? Object.assign({}, b, { runs: b.runs.filter(r => r !== t) }) : b)}</h${ps.heading}>`);
    }
-   else if (ps.quote) out.push(`<blockquote${css ? ` style="${paraCss(Object.assign({}, ps, { indent: 0 }))}"` : ''}><p>${inner(b)}</p></blockquote>`);
+   else if (ps.code && (b.runs || []).every(r => r.text != null && !['b', 'i', 'u', 's', 'color', 'bg', 'sup', 'sub', 'href', 'cm', 'ins', 'del'].some(k => r[k]))) { const line = (b.runs || []).map(r => esc(r.text)).join(''), last = out[out.length - 1]; if (bi && blocks[bi - 1].ps && blocks[bi - 1].ps.code && /<\/pre>$/.test(last)) out[out.length - 1] = last.slice(0, -6) + '\n' + line + '</pre>'; else out.push('<pre>' + line + '</pre>'); }
+   else if (ps.quote) { const own = paraCss(Object.assign({}, ps, { indent: 0 })); out.push(`<blockquote${own ? ` style="${own}"` : ''}><p>${inner(b)}</p></blockquote>`); } // quotes in a row are one quote, joined below
    else out.push(`<p${attr}>${inner(b)}</p>`);
   }
   closeTo(0);
@@ -415,5 +417,21 @@
   }
   return out.join('\n');
  }
- root.WFlow = { htmlToBlocks, blocksToHtml, checklists, blocksToText, runHtml, formatHwpEq };
+ // where each comment begins and ends: run -> { start, end }
+ function commentEnds(blocks) {
+  const ends = new Map(), first = new Set(), last = new Map();
+  const walk = bs => { for (const b of bs || []) { if (b.type === 'table') (b.rows || []).forEach(q => q.forEach(c => c && walk(c.blocks))); for (const r of b.runs || []) if (r.cm) { const id = String(r.cm); if (!first.has(id)) { first.add(id); ends.set(r, { start: id }); } last.set(id, r); } } };
+  walk(blocks); for (const [id, r] of last) ends.set(r, Object.assign(ends.get(r) || {}, { end: id }));
+  return ends;
+ }
+ // the time a comment or a change was made, in the form files use; a time without a zone stays as it is written
+ const isoDate = d => {
+  const s = String(d || '').trim();
+  if (/^\d{4}-\d\d-\d\d$/.test(s)) return s + 'T00:00:00Z';
+  if (/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(s)) { const clean = s.replace(/\.\d+/, ''); return /(?:Z|[+-]\d\d:?\d\d)$/i.test(clean) ? clean : clean + 'Z'; }
+  return new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+ };
+ // the line under an insertion and through a deletion is drawn by the mark itself
+ const bare = r => (r.ins && r.um) || (r.del && r.sm) ? Object.assign({}, r, r.um ? { u: false } : null, r.sm ? { s: false } : null) : r;
+ root.WFlow = { commentEnds, isoDate, bare, htmlToBlocks, blocksToHtml, checklists, blocksToText, runHtml, formatHwpEq };
 })(typeof window !== 'undefined' ? window : globalThis);

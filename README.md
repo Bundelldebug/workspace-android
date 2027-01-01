@@ -50,6 +50,7 @@ Files that can't be saved in their own format (HWP, DOC, XLS) are saved as a new
 - **Presentations**: layouts, text boxes, shapes, pictures, tables, charts, diagrams, animations, sections, speaker notes, slide checks, rehearsal, and a full-screen slideshow with drawing, zoom and a timer.
 - **PDF**: highlighter, pen, eraser, notes and signatures, moving, rotating and removing pages, merge and split, form filling, page numbers, margin cropping, several pages per sheet, passwords, PDF comparison, and copying tables to a spreadsheet.
 - Undo and redo everywhere, autosave to the file you opened (when the app is allowed to write to it), and a local draft so changes survive if the app is closed, and a version history per document.
+- Korean, English and Japanese screens. The app follows the system language, or pick one in Settings.
 
 ## Viewer
 
@@ -74,7 +75,7 @@ Documents never leave the device. The editor page can't load anything from the n
 ## Not verified
 
 - Physical phones, tablets and foldables (checked on the emulator only).
-- Files saved here, opened in the real Microsoft Office, Hancom Office, LibreOffice or Adobe Reader.
+- Files saved here, opened in the real Microsoft Office or Adobe Reader. They were opened in Hancom Office 2024 and LibreOffice 26.2 and compared feature by feature; the results are in the 9.5 B1E7 release notes.
 - PDF export dialog and printing on Windows.
 - `.ppt` (old PowerPoint) files are not supported.
 

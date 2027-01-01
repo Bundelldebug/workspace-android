@@ -27,11 +27,19 @@
   if (!st || st === 'none') return null;
   return { style: st, color: colorOf(X().kid(el, 'color')) || '000000' };
  }
+ // width of a digit in letter heights, for the fonts spreadsheets start with: columns are measured in digits of the workbook's first font
+ const DIGIT = { arial: .556, calibri: .507, 'malgun gothic': .596, '맑은 고딕': .596, gulim: .574, '굴림': .574, dotum: .583, '돋움': .583, 'times new roman': .5, 'yu gothic': .556 };
+ const digitPx = (font, size) => Math.max(1, Math.floor((DIGIT[String(font).toLowerCase()] || DIGIT.calibri) * size * 4 / 3));
  async function readStyles(zip, base) {
   const xml = await zip.text(base + '/styles.xml');
   const xf = [];
   if (!xml) return xf;
-  const d = X().parse(xml).documentElement;
+  const d = X().plain(X().parse(xml).documentElement);
+  const CELL = root.WPaper.CELL, first = X().kid(X().kid(d, 'fonts'), 'font'), first$ = k => X().attr(X().kid(first, k), 'val');
+  // older files of ours named a font the page never showed, and counted column widths as Excel's own window does
+  xf.old = first$('name') === 'Malgun Gothic' && +first$('sz') === 11 && /<Application>Workspace</.test(await zip.text('docProps/app.xml') || '');
+  xf.digit = xf.old ? 7 : digitPx(first$('name') || 'Calibri', +first$('sz') || 11);
+  const usual = { size: xf.old ? 11 : CELL.size, font: xf.old ? 'Malgun Gothic' : CELL.font };
   const fmts = Object.assign({}, BUILTIN);
   for (const f of X().kids(X().kid(d, 'numFmts'), 'numFmt')) fmts[X().attr(f, 'numFmtId')] = X().attr(f, 'formatCode');
   const fonts = X().kids(X().kid(d, 'fonts'), 'font').map(f => {
@@ -40,8 +48,8 @@
    if (on('b')) o.b = 1; if (on('i')) o.i = 1; if (on('strike')) o.s = 1;
    const u = X().kid(f, 'u'); if (u && X().attr(u, 'val') !== 'none') o.u = 1;
    const c = colorOf(X().kid(f, 'color')); if (c && c !== '000000') o.color = c;
-   const sz = X().attr(X().kid(f, 'sz'), 'val'); if (sz && +sz !== 11) o.size = +sz;
-   const nm = X().attr(X().kid(f, 'name'), 'val'); if (nm && !/^(Calibri|맑은 고딕|Malgun Gothic|Arial)$/.test(nm)) o.font = nm;
+   const sz = X().attr(X().kid(f, 'sz'), 'val'); if (sz && +sz !== usual.size) o.size = +sz;
+   const nm = X().attr(X().kid(f, 'name'), 'val'); if (nm && nm !== usual.font) o.font = nm;
    return o;
   });
   const fills = X().kids(X().kid(d, 'fills'), 'fill').map(f => {
@@ -107,12 +115,12 @@
   const sheets = [];
   for (const s of X().kids(X().kid(wb, 'sheets'), 'sheet')) {
    const rel = rels[X().rid(s)];
-   const name = X().attr(s, 'name') || ('시트' + (sheets.length + 1));
+   const name = X().attr(s, 'name') || (WT('시트{0}', sheets.length + 1));
    const hidden = X().attr(s, 'state') && X().attr(s, 'state') !== 'visible';
    if (!rel || rel.type !== 'worksheet') { continue; }
    const xml = await zip.text(rel.target);
    if (!xml) continue;
-   const wsDoc = X().parse(xml).documentElement;
+   const wsDoc = X().plain(X().parse(xml).documentElement);
    const sheet = readSheet(wsDoc, shared, xf, date1904, xml, name);
    sheet.name = name; if (hidden) sheet.hidden = true;
    if (printAreas[sheets.length]) sheet.print = Object.assign(sheet.print || {}, { area: printAreas[sheets.length] });
@@ -123,7 +131,7 @@
     if (/^comments$/i.test(r.type)) {
      const cx = await zip.text(r.target);
      if (cx) for (const cm of X().all(X().parse(cx).documentElement, 'comment')) {
-      const ref = X().attr(cm, 'ref');
+      const ref = String(X().attr(cm, 'ref') || '').replace(/:.*/, ''); // Hancom writes E3:E3
       const txt = X().all(cm, 't').map(t => t.textContent).join('').trim();
       if (ref && txt) { sheet.cells[ref] = sheet.cells[ref] || {}; sheet.cells[ref].note = txt; }
      }
@@ -147,7 +155,7 @@
    }
    sheets.push(sheet);
   }
-  if (!sheets.length) sheets.push({ name: '시트1', cells: {} });
+  if (!sheets.length) sheets.push({ name: WT('시트1'), cells: {} });
   // choices taken from cells: the ones this app put aside itself become a plain list again
   const LS = root.WXlCompat.LISTS, tmp = new (FM().Book)(sheets, names); sheets.forEach((s, i) => (s.dv || []).forEach(d => { if (!d.src) return; d.list = root.WXlCompat.choices(tmp, i, d); if (d.src.replace(/'/g, '').startsWith(LS + '!')) delete d.src; }));
   if (sheets.length > 1 && sheets[sheets.length - 1].name === LS && sheets[sheets.length - 1].hidden) sheets.pop();
@@ -167,10 +175,12 @@
  function readSheet(ws, shared, xf, date1904, rawXml, sheetName) {
   const cells = {}, cols = {}, rows = {}, merges = [];
   const sharedF = {}, arrs = [], out = { row: {}, col: {} }, marks = { row: new Set(), col: new Set() }, high = { row: {}, col: {} }, yes = v => /^(1|true)$/.test(v || ''), filter = readFilter(X().kid(ws, 'autoFilter'));
+  const wide = w => Math.round(w * xf.digit + (xf.old ? 5 : 0)), fp = X().kid(ws, 'sheetFormatPr'), CELL = root.WPaper.CELL, base = +X().attr(fp, 'defaultColWidth'), tall = +X().attr(fp, 'defaultRowHeight');
+  const defW = xf.old || !xf.digit ? CELL.w : base ? wide(base) : Math.ceil(((+X().attr(fp, 'baseColWidth') || 8) * xf.digit + 5) / 8) * 8, defH = xf.old || !tall ? CELL.h : Math.round(tall / .75); // Excel rounds its starting width up to 8 px
   for (const c of X().kids(X().kid(ws, 'cols'), 'col')) {
-   const w = parseFloat(X().attr(c, 'width')), ol = +X().attr(c, 'outlineLevel') || 0; for (let k = +X().attr(c, 'min'); (ol || yes(X().attr(c, 'collapsed'))) && k <= Math.min(+X().attr(c, 'max'), 300); k++) { if (yes(X().attr(c, 'collapsed'))) marks.col.add(k - 1); if (ol) { out.col[FM().colName(k - 1)] = Math.min(ol, 7); if (w) high.col[FM().colName(k - 1)] = Math.round(w * 7 + 5); } }
+   const w = parseFloat(X().attr(c, 'width')), ol = +X().attr(c, 'outlineLevel') || 0; for (let k = +X().attr(c, 'min'); (ol || yes(X().attr(c, 'collapsed'))) && k <= Math.min(+X().attr(c, 'max'), 300); k++) { if (yes(X().attr(c, 'collapsed'))) marks.col.add(k - 1); if (ol) { out.col[FM().colName(k - 1)] = Math.min(ol, 7); if (w) high.col[FM().colName(k - 1)] = wide(w); } }
    if (!w || /^(1|true)$/.test(X().attr(c, 'hidden') || '')) { if (/^(1|true)$/.test(X().attr(c, 'hidden') || '')) for (let k = +X().attr(c, 'min'); k <= Math.min(+X().attr(c, 'max'), 300); k++) cols[FM().colName(k - 1)] = 0; continue; }
-   for (let k = +X().attr(c, 'min'); k <= Math.min(+X().attr(c, 'max'), 300); k++) cols[FM().colName(k - 1)] = Math.round(w * 7 + 5);
+   for (let k = +X().attr(c, 'min'); k <= Math.min(+X().attr(c, 'max'), 300); k++) cols[FM().colName(k - 1)] = wide(w);
   }
   for (const r of X().kids(X().kid(ws, 'sheetData'), 'row')) {
    const ht = parseFloat(X().attr(r, 'ht'));
@@ -278,6 +288,7 @@
     gridlines: !!(po && X().attr(po, 'gridLines') === '1')
    };
   }
+  if (defW !== CELL.w) sheet.defW = defW; if (defH !== CELL.h) sheet.defH = defH;
   return sheet;
  }
 
@@ -296,7 +307,7 @@
    const s = (tag, o) => !o || o.style === 'none' ? `<${tag}/>` : `<${tag} style="${o.style || 'thin'}"><color rgb="FF${o.color || '000000'}"/></${tag}>`;
    return `<border>${s('left', bd.l)}${s('right', bd.r)}${s('top', bd.t)}${s('bottom', bd.b)}<diagonal/></border>`;
   };
-  const styles = { fonts: ['<font><sz val="11"/><name val="Malgun Gothic"/><family val="2"/></font>'], fills: ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'], borders: ['<border><left/><right/><top/><bottom/><diagonal/></border>', '<border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border>'], borderKey: new Map(), dxfs: [], numFmts: [], xfs: ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'], key: new Map([['', 0]]) };
+  const styles = { fonts: [`<font><sz val="${root.WPaper.CELL.size}"/><name val="${root.WPaper.CELL.font}"/><family val="2"/></font>`], fontKey: new Map(), fills: ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'], fillKey: new Map(), borders: ['<border><left/><right/><top/><bottom/><diagonal/></border>', '<border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border>'], borderKey: new Map(), dxfs: [], numFmts: [], xfs: ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'], key: new Map([['', 0]]) };
   const fmtId = code => { const b = Object.keys(BUILTIN).find(k => BUILTIN[k] === code); if (b != null) return +b; let i = styles.numFmts.indexOf(code); if (i < 0) { styles.numFmts.push(code); i = styles.numFmts.length - 1; } return 164 + i; };
   const borderIdOf = s => {
    if (s.borders) {
@@ -312,11 +323,16 @@
    if (styles.key.has(key)) return styles.key.get(key);
    let font = 0;
    if (s.b || s.i || s.u || s.s || s.color || s.size || s.font) {
-    styles.fonts.push(`<font>${s.b ? '<b/>' : ''}${s.i ? '<i/>' : ''}${s.s ? '<strike/>' : ''}${s.u ? '<u/>' : ''}<sz val="${s.size || 11}"/>${s.color ? `<color rgb="FF${s.color}"/>` : ''}<name val="${X().esc(s.font || 'Malgun Gothic')}"/><family val="2"/></font>`);
-    font = styles.fonts.length - 1;
+    const fXml = `<font>${s.b ? '<b/>' : ''}${s.i ? '<i/>' : ''}${s.s ? '<strike/>' : ''}${s.u ? '<u/>' : ''}<sz val="${s.size || root.WPaper.CELL.size}"/>${s.color ? `<color rgb="FF${s.color}"/>` : ''}<name val="${X().esc(s.font || root.WPaper.CELL.font)}"/><family val="2"/></font>`;
+    if (!styles.fontKey.has(fXml)) { styles.fontKey.set(fXml, styles.fonts.length); styles.fonts.push(fXml); }
+    font = styles.fontKey.get(fXml);
    }
    let fill = 0;
-   if (s.bg) { styles.fills.push(`<fill><patternFill patternType="solid"><fgColor rgb="FF${s.bg}"/><bgColor indexed="64"/></patternFill></fill>`); fill = styles.fills.length - 1; }
+   if (s.bg) {
+    const flXml = `<fill><patternFill patternType="solid"><fgColor rgb="FF${s.bg}"/><bgColor indexed="64"/></patternFill></fill>`;
+    if (!styles.fillKey.has(flXml)) { styles.fillKey.set(flXml, styles.fills.length); styles.fills.push(flXml); }
+    fill = styles.fillKey.get(flXml);
+   }
    const bid = borderIdOf(s);
    const nf = s.fmt ? fmtId(s.fmt) : 0;
    const al = (s.align || s.valign || s.wrap) ? `<alignment${s.align ? ` horizontal="${s.align}"` : ''}${s.valign ? ` vertical="${s.valign === 'middle' ? 'center' : s.valign}"` : ''}${s.wrap ? ' wrapText="1"' : ''}/>` : '';
@@ -355,11 +371,11 @@
      if (typeof v === 'string' && v[0] === '=' && v.length > 1) {
       const val = book.value(si, a);
       const f = FX(v.slice(1)), ar = arrs.get(a), fo = ar ? `<f t="array" ref="${ar.ref}">` : '<f>', cm = ar ? ' cm="1"' : ''; if (ar) dynamic = true;
-      if (typeof val === 'number') x += `<c r="${a}"${sAttr}${cm}>${fo}${f}</f><v>${val}</v></c>`;
+      if (typeof val === 'number') { if (isFinite(val)) x += `<c r="${a}"${sAttr}${cm}>${fo}${f}</f><v>${val}</v></c>`; else x += `<c r="${a}"${sAttr} t="e"${cm}>${fo}${f}</f><v>#NUM!</v></c>`; }
       else if (typeof val === 'boolean') x += `<c r="${a}"${sAttr} t="b"${cm}>${fo}${f}</f><v>${val ? 1 : 0}</v></c>`;
       else if (FM().isErr(val)) x += `<c r="${a}"${sAttr} t="e"${cm}>${fo}${f}</f><v>${val === '#CIRC!' ? '#REF!' : val}</v></c>`;
       else x += `<c r="${a}"${sAttr} t="str"${cm}>${fo}${f}</f><v>${X().esc(val == null ? '' : val)}</v></c>`;
-     } else if (typeof v === 'number') x += `<c r="${a}"${sAttr}><v>${v}</v></c>`;
+     } else if (typeof v === 'number') { if (isFinite(v)) x += `<c r="${a}"${sAttr}><v>${v}</v></c>`; else x += `<c r="${a}"${sAttr}/>`; }
      else if (typeof v === 'boolean') x += `<c r="${a}"${sAttr} t="b"><v>${v ? 1 : 0}</v></c>`;
      else if (v == null || v === '') x += `<c r="${a}"${sAttr}/>`;
      else {
@@ -370,7 +386,8 @@
     }
     rowsXml.push(x + '</row>');
    }
-   const colKeys = new Set(Object.keys(sh.cols || {}).concat(Object.keys(deep.col), Array.from(shutAt.col, c => FM().colName(c)))), colXml = Array.from(colKeys).map(k => [FM().colIndex(k), sh.cols && sh.cols[k] != null ? sh.cols[k] : 100]).sort((a, b) => a[0] - b[0]).map(([c, w]) => { const lv = deep.col[FM().colName(c)], own = OL.real(sh, 'col', c) || (lv ? 100 : 0); return `<col min="${c + 1}" max="${c + 1}" width="${w === 0 && !own ? 0 : Math.max(1, ((w || own) - 5) / 7).toFixed(2)}"${w === 0 ? ' hidden="1"' : ''} customWidth="1"${lv ? ` outlineLevel="${lv}"` : ''}${shutAt.col.has(c) ? ' collapsed="1"' : ''}/>`; }).join('');
+   const usualW = sh.defW || root.WPaper.CELL.w, usualH = sh.defH || root.WPaper.CELL.h, chars = px => Math.max(1, px / digitPx(root.WPaper.CELL.font, root.WPaper.CELL.size)).toFixed(4);
+   const colKeys = new Set(Object.keys(sh.cols || {}).concat(Object.keys(deep.col), Array.from(shutAt.col, c => FM().colName(c)))), colXml = Array.from(colKeys).map(k => [FM().colIndex(k), sh.cols && sh.cols[k] != null ? sh.cols[k] : usualW]).sort((a, b) => a[0] - b[0]).map(([c, w]) => { const lv = deep.col[FM().colName(c)], own = OL.real(sh, 'col', c) || (lv ? usualW : 0); return `<col min="${c + 1}" max="${c + 1}" width="${chars(w === 0 && !own ? usualW : w || own)}"${w === 0 ? ' hidden="1"' : ''} customWidth="1"${lv ? ` outlineLevel="${lv}"` : ''}${shutAt.col.has(c) ? ' collapsed="1"' : ''}/>`; }).join('');
    let pane = '';
    if (sh.freeze && (sh.freeze.r || sh.freeze.c)) {
     const tl = FM().addr(sh.freeze.r || 0, sh.freeze.c || 0);
@@ -388,7 +405,7 @@
      if (rule.type === 'colorScale') { const cols = (rule.colors || ['F8B4AE', 'A8DAB5']).slice(0, 3); return wrap(`<cfRule type="colorScale"${p}><colorScale>${cols.map((_, i) => `<cfvo type="${i === 0 ? 'min' : i === cols.length - 1 ? 'max' : 'percentile'}"${i > 0 && i < cols.length - 1 ? ' val="50"' : ''}/>`).join('')}${cols.map(c => `<color rgb="FF${c}"/>`).join('')}</colorScale></cfRule>`); }
      if (rule.type === 'icons') return wrap(`<cfRule type="iconSet"${p}><iconSet iconSet="${{ lights: '3TrafficLights1', marks: '3Symbols2' }[rule.set] || '3Arrows'}"${rule.reverse ? ' reverse="1"' : ''}><cfvo type="percent" val="0"/><cfvo type="percent" val="33"/><cfvo type="percent" val="67"/></iconSet></cfRule>`);
      const dxfId = styles.dxfs.length, d = ` dxfId="${dxfId}"${p}`, F = x => `<formula>${FX(x)}</formula>`, q = v => { const t = String(v == null ? '' : v).trim(), n = t.replace(/,/g, ''); return n !== '' && !isNaN(n) ? n : /^=/.test(t) ? t.slice(1) : /^\$?[A-Z]{1,3}\$?\d+$/.test(t) ? t : '"' + t.replace(/"/g, '""') + '"'; };
-     styles.dxfs.push(`<dxf>${rule.color || rule.b ? `<font>${rule.b ? '<b/>' : ''}${rule.color ? `<color rgb="FF${rule.color}"/>` : ''}</font>` : ''}${rule.bg ? `<fill><patternFill><bgColor rgb="FF${rule.bg}"/></patternFill></fill>` : ''}</dxf>`);
+     styles.dxfs.push(`<dxf>${rule.color || rule.b ? `<font>${rule.b ? '<b/>' : ''}${rule.color ? `<color rgb="FF${rule.color}"/>` : ''}</font>` : ''}${rule.bg ? `<fill><patternFill patternType="solid"><bgColor rgb="FF${rule.bg}"/></patternFill></fill>` : ''}</dxf>`);
      const op = { gt: 'greaterThan', ge: 'greaterThanOrEqual', lt: 'lessThan', le: 'lessThanOrEqual', eq: 'equal', ne: 'notEqual', between: 'between' }[rule.type];
      if (op) wrap(`<cfRule type="cellIs"${d} operator="${op}">${F(q(rule.val))}${rule.type === 'between' ? F(q(rule.val2)) : ''}</cfRule>`);
      else if (rule.type === 'dup' || rule.type === 'uniq') wrap(`<cfRule type="${rule.type === 'dup' ? 'duplicateValues' : 'uniqueValues'}"${d}/>`);
@@ -428,7 +445,7 @@
     const anchors = [];
     sh.charts.forEach((ch, ci) => {
      const cid = ++chartSeq;
-     const chXml = root.WChartXml.xlsxChart(ch, book, si);
+     const chXml = root.WChartXml.xlsxChart(ch, book, si, fileNames);
      files.push({ name: `xl/charts/chart${cid}.xml`, data: chXml });
      extraCt.push(`<Override PartName="/xl/charts/chart${cid}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`);
      dRels.push(`<Relationship Id="rId${ci + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${cid}.xml"/>`);
@@ -444,7 +461,7 @@
    }
    if (notes.length) {
     const cmId = ++commentSeq;
-    const cmXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>사용자</author></authors><commentList>${notes.map(([ref, txt]) => `<comment ref="${ref}" authorId="0"><text><t>${X().esc(txt)}</t></text></comment>`).join('')}</commentList></comments>`;
+    const cmXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>사용자</author></authors><commentList>${notes.map(([ref, txt]) => `<comment ref="${ref}" authorId="0"><text><t xml:space="preserve">${X().esc(txt)}</t></text></comment>`).join('')}</commentList></comments>`;
     files.push({ name: `xl/comments${cmId}.xml`, data: cmXml });
     extraCt.push(`<Override PartName="/xl/comments${cmId}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/>`);
     const rid = 'rId' + (sRels.length + 1);
@@ -452,7 +469,7 @@
     const vid = 'rId' + (sRels.length + 1); sRels.push(`<Relationship Id="${vid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vmlDrawing${cmId}.vml"/>`); files.push({ name: `xl/drawings/vmlDrawing${cmId}.vml`, data: XC.vml(notes, cmId) }); drawingTag += `<legacyDrawing r:id="${vid}"/>`;
    }
    if (sRels.length) files.push({ name: `xl/worksheets/_rels/sheet${si + 1}.xml.rels`, data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sRels.join('')}</Relationships>` });
-   const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${sheetPr}<dimension ref="${dim}"/><sheetViews><sheetView workbookViewId="0"${sh.noGrid ? ' showGridLines="0"' : ''}${si === (model.active || 0) ? ' tabSelected="1"' : ''}>${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="16.5"${OL.top(sh, 'row') ? ` outlineLevelRow="${OL.top(sh, 'row')}"` : ''}${OL.top(sh, 'col') ? ` outlineLevelCol="${OL.top(sh, 'col')}"` : ''}/>${colXml ? '<cols>' + colXml + '</cols>' : ''}<sheetData>${rowsXml.join('')}</sheetData>${sheetProt}${scenXml}${afXml}${merges}${cfXml}${dvXml}${printOpts}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>${pageSetup}${drawingTag}${XC.sparkXml(Object.entries(sparks), fileNames[si])}${sparkComment}</worksheet>`;
+   const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${sheetPr}<dimension ref="${dim}"/><sheetViews><sheetView workbookViewId="0"${sh.noGrid ? ' showGridLines="0"' : ''}${si === (model.active || 0) ? ' tabSelected="1"' : ''}>${pane}</sheetView></sheetViews><sheetFormatPr defaultColWidth="${chars(usualW)}" defaultRowHeight="${usualH * .75}" customHeight="1"${OL.top(sh, 'row') ? ` outlineLevelRow="${OL.top(sh, 'row')}"` : ''}${OL.top(sh, 'col') ? ` outlineLevelCol="${OL.top(sh, 'col')}"` : ''}/>${colXml ? '<cols>' + colXml + '</cols>' : ''}<sheetData>${rowsXml.join('')}</sheetData>${sheetProt}${scenXml}${afXml}${merges}${cfXml}${dvXml}${printOpts}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>${pageSetup}${drawingTag}${XC.sparkXml(Object.entries(sparks), fileNames[si])}${sparkComment}</worksheet>`;
    files.push({ name: `xl/worksheets/sheet${si + 1}.xml`, data: xml });
    sheetEntries.push(sh);
   });
@@ -460,7 +477,7 @@
   const dnItems = [];
   if (model.names) for (const [k, v] of Object.entries(model.names)) dnItems.push(`<definedName name="${X().esc(k)}">${FX(String(v).replace(/^=/, ''))}</definedName>`);
   model.sheets.forEach((sh, i) => { if (sh.print && sh.print.area) dnItems.push(`<definedName name="_xlnm.Print_Area" localSheetId="${i}">${String(sh.print.area).split(',').map(q => q.trim()).filter(Boolean).map(q => `'${X().esc(fileNames[i].replace(/'/g, "''"))}'!${X().esc(q.replace(/\$/g, '').replace(/([A-Z]+)(\d+)/gi, '$$$1$$$2'))}`).join(',')}</definedName>`); });
-  model.sheets.forEach((sh, i) => { if (sh.filter) dnItems.push(`<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${X().esc(safeName(sh.name, i)).replace(/'/g, "''")}'!${sh.filter.range.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>`); });
+  model.sheets.forEach((sh, i) => { if (sh.filter) dnItems.push(`<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${X().esc(safeName(sh.name, i).replace(/'/g, "''"))}'!${sh.filter.range.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>`); });
   const dnXml = dnItems.length ? `<definedNames>${dnItems.join('')}</definedNames>` : '';
   const wb = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="${model.active || 0}"/></bookViews><sheets>${model.sheets.map((s, i) => `<sheet name="${X().esc(safeName(s.name, i))}" sheetId="${i + 1}"${s.hidden ? ' state="hidden"' : ''} r:id="rId${i + 1}"/>`).join('')}</sheets>${dnXml}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
   const n = model.sheets.length;

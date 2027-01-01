@@ -21,7 +21,7 @@
  // d: the Encrypt dictionary with everything already looked up, id: first part of the file's ID. Gives { str(s, n, g), stream(bytes, n, g) } or null for a wrong password.
  function open(d, id, password) {
   d = d || {};
-  const V = d.V || 0, rev = d.R || 2, get = k => bin((d[k] && d[k].s) || ''), kind = n => { if (V < 4) return 'V2'; const f = d.CF && d.CF[n && n.n]; return !n || n.n === 'Identity' || !f ? 'None' : (f.CFM || {}).n || 'None'; }; if (d.Filter && d.Filter.n !== 'Standard' || ![1, 2, 4, 5].includes(V)) { const e = new Error('지원하지 않는 방식으로 잠긴 PDF입니다.'); e.locked = true; throw e; }
+  const V = d.V || 0, rev = d.R || 2, get = k => bin((d[k] && d[k].s) || ''), kind = n => { if (V < 4) return 'V2'; const f = d.CF && d.CF[n && n.n]; return !n || n.n === 'Identity' || !f ? 'None' : (f.CFM || {}).n || 'None'; }; if (d.Filter && d.Filter.n !== 'Standard' || ![1, 2, 4, 5].includes(V)) { const e = new Error(WT('지원하지 않는 방식으로 잠긴 PDF입니다.')); e.locked = true; throw e; }
   let key = null; const O = get('O'), U = get('U'), tries = [password || ''].concat(password ? [''] : []);
   if (V === 5) { for (const t of tries) { const pw = new TextEncoder().encode(t.normalize('NFKC')).subarray(0, 127), u48 = U.subarray(0, 48), none = new Uint8Array(0); if (same(hash(rev, pw, U.subarray(32, 40), none), U, 32)) key = C().aes.cbcDecrypt(get('UE').subarray(0, 32), hash(rev, pw, U.subarray(40, 48), none), Z); else if (same(hash(rev, pw, O.subarray(32, 40), u48), O, 32)) key = C().aes.cbcDecrypt(get('OE').subarray(0, 32), hash(rev, pw, O.subarray(40, 48), u48), Z); if (key) break; } }
   else {

@@ -89,7 +89,7 @@
  }
 
  // ---------- several pages on one sheet ----------
- const PAPER = { A4: [595.28, 841.89], A3: [841.89, 1190.55], B4: [728.5, 1031.81], B5: [515.91, 728.5], Letter: [612, 792] }, GRID = { 2: [[2, 1], [1, 2]], 4: [[2, 2]], 6: [[3, 2], [2, 3]], 8: [[4, 2], [2, 4]], 9: [[3, 3]] };
+ const PT = root.WPaper.PT, PAPER = Object.fromEntries([['A4', PT.A4], ['A3', PT.A3], ['B4', PT.B4], ['B5', PT.JISB5], ['Letter', PT.Letter]].map(([k, s]) => [k, [s.w, s.h]])), GRID = { 2: [[2, 1], [1, 2]], 4: [[2, 2]], 6: [[3, 2], [2, 3]], 8: [[4, 2], [2, 4]], 9: [[3, 3]] };
  // sizes: [[w, h]] → { w, h, slots: [{ x, y, w, h }] from the top left, sheets: [[page number or -1]] }
  function impose(sizes, o) {
   const P = PAPER[o.paper] || PAPER.A4, m = o.margin == null ? 20 : o.margin, gap = o.gap == null ? 10 : o.gap, n = sizes.length, s0 = sizes[0] || P, book = o.kind === 'book', per = book ? 2 : +o.kind; let best = null;

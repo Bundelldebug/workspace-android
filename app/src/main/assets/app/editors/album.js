@@ -14,7 +14,7 @@
  async function pick() {
   if (root.WApp.platform === 'android') { // the phone host hands over one picture at a time
    const f = await root.WHost.call('pickImage', {}); if (!f || !f.data) return [];
-   const ext = (/\.(\w+)$/.exec(f.name) || [])[1]; return [{ name: f.name, blob: new Blob([root.WZip.b64decode(f.data)], { type: 'image/' + (/^(png|gif|webp)$/i.test(ext) ? ext.toLowerCase() : /^svg$/i.test(ext) ? 'svg+xml' : 'jpeg') }) }];
+   return [{ name: f.name, blob: new Blob([root.WZip.b64decode(f.data)], { type: root.WFormats.mimeOf(root.WFormats.extOf(f.name)) }) }];
   }
   return new Promise(ok => { const i = h('input', { type: 'file', accept: 'image/*', multiple: true, style: { display: 'none' } }); i.onchange = () => { ok(Array.from(i.files).map(f => ({ name: f.name, blob: f }))); i.remove(); }; i.oncancel = () => { ok([]); i.remove(); }; document.body.append(i); i.click(); });
  }
@@ -42,27 +42,27 @@
  }
  async function open(ed, files) {
   const pics = [], grid = h('div.al-grid'), info = h('span.t-body-s.muted');
-  const per = h('select', null, [[1, '한 장'], [2, '두 장'], [4, '네 장']].map(([v, l]) => h('option', { value: v, text: l })));
-  const fit = h('select', null, h('option', { value: '', text: '사진 전체가 보이게' }), h('option', { value: '1', text: '칸을 꽉 채우게 (가장자리 잘림)' }));
-  const bg = h('select', null, h('option', { value: '', text: '밝게' }), h('option', { value: '1', text: '어둡게' })), names = h('input', { type: 'checkbox' });
+  const per = h('select', null, [[1, WT('한 장')], [2, WT('두 장')], [4, WT('네 장')]].map(([v, l]) => h('option', { value: v, text: l })));
+  const fit = h('select', null, h('option', { value: '', text: WT('사진 전체가 보이게') }), h('option', { value: '1', text: WT('칸을 꽉 채우게 (가장자리 잘림)') }));
+  const bg = h('select', null, h('option', { value: '', text: WT('밝게') }), h('option', { value: '1', text: WT('어둡게') })), names = h('input', { type: 'checkbox' });
   const draw = () => {
    grid.replaceChildren(...pics.map((p, i) => h('div.al-pic', null, h('img', { src: p.src, alt: p.name }),
-    h('div', null, iconButton('chevron_left', '앞으로', () => { if (i) { pics.splice(i - 1, 0, pics.splice(i, 1)[0]); draw(); } }, 'sm'), iconButton('close', '빼기', () => { pics.splice(i, 1); draw(); }, 'sm')))));
-   grid.hidden = !pics.length; info.textContent = pics.length ? '사진 ' + pics.length + '장 · 슬라이드 ' + Math.ceil(pics.length / per.value) + '장' : '사진을 고르면 여기에 순서대로 보입니다.';
+    h('div', null, iconButton('chevron_left', WT('앞으로'), () => { if (i) { pics.splice(i - 1, 0, pics.splice(i, 1)[0]); draw(); } }, 'sm'), iconButton('close', WT('빼기'), () => { pics.splice(i, 1); draw(); }, 'sm')))));
+   grid.hidden = !pics.length; info.textContent = pics.length ? WT('사진 {0}장 · 슬라이드 {1}장', pics.length, Math.ceil(pics.length / per.value)) : WT('사진을 고르면 여기에 순서대로 보입니다.');
   };
-  const add = async list => { let bad = 0; for (const f of list) { info.textContent = '사진을 읽는 중입니다…'; try { pics.push(await load(f.name, f.blob)); } catch (_) { bad++; } } draw(); if (bad) snackbar(bad + '장은 읽을 수 없는 형식이라 뺐습니다.'); };
+  const add = async list => { let bad = 0; for (const f of list) { info.textContent = WT('사진을 읽는 중입니다…'); try { pics.push(await load(f.name, f.blob)); } catch (_) { bad++; } } draw(); if (bad) snackbar(WT('{0}장은 읽을 수 없는 형식이라 뺐습니다.', bad)); };
   per.addEventListener('change', draw); draw();
   if (files) await add(files);
-  const ok = await dialog({ title: '사진 앨범 만들기', size: 'wide', body: h('div.stack', null, h('div.al-top', null, button('사진 추가', { kind: 'tonal', icon: 'image', onclick: async () => add(await pick().catch(e => { snackbar('사진을 불러오지 못했습니다.'); return []; })) }), info), grid,
-   h('div.al-opts', null, h('div.field', null, h('label', { text: '슬라이드마다' }), per), h('div.field', null, h('label', { text: '맞추기' }), fit), h('div.field', null, h('label', { text: '배경' }), bg)), h('div.sh-checks', null, h('label', null, names, h('span', { text: '사진 아래에 파일 이름 넣기' })))),
-   actions: [{ label: '취소', value: false }, { label: '만들기', value: true, default: true }] });
+  const ok = await dialog({ title: WT('사진 앨범 만들기'), size: 'wide', body: h('div.stack', null, h('div.al-top', null, button(WT('사진 추가'), { kind: 'tonal', icon: 'image', onclick: async () => add(await pick().catch(e => { snackbar(WT('사진을 불러오지 못했습니다.')); return []; })) }), info), grid,
+   h('div.al-opts', null, h('div.field', null, h('label', { text: WT('슬라이드마다') }), per), h('div.field', null, h('label', { text: WT('맞추기') }), fit), h('div.field', null, h('label', { text: WT('배경') }), bg)), h('div.sh-checks', null, h('label', null, names, h('span', { text: WT('사진 아래에 파일 이름 넣기') })))),
+   actions: [{ label: WT('취소'), value: false }, { label: WT('만들기'), value: true, default: true }] });
   if (!ok) return;
-  if (!pics.length) { snackbar('사진을 한 장 이상 골라 주세요.'); return; }
+  if (!pics.length) { snackbar(WT('사진을 한 장 이상 골라 주세요.')); return; }
   const made = await build(pics, ed.size, { per: +per.value, fill: !!fit.value, dark: !!bg.value, names: names.checked });
   const only = ed.slides.length === 1 && !ed.slides[0].items.length && !ed.slides[0].notes && !ed.slides[0].bgImage;
   if (only) ed.slides = made; else ed.slides.splice(ed.cur + 1, 0, ...made);
   ed.cur = only ? 0 : ed.cur + 1; ed.selected.clear(); ed.renderStrip(); ed.renderSlide(); ed.changed(true);
-  snackbar('슬라이드 ' + made.length + '장을 만들었습니다.');
+  snackbar(WT('슬라이드 {0}장을 만들었습니다.', made.length));
  }
  root.WAlbum = { open, build, load };
 })(window);

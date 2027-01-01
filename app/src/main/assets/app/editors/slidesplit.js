@@ -37,15 +37,15 @@
   return out;
  }
  async function open(ed) {
-  ed.stopEdit(); const s = ed.slide, it = long(s, ed.selected); if (!it) { snackbar('나눌 만큼 긴 글이 이 슬라이드에 없습니다. 문단이나 목록이 두 줄 이상 있어야 합니다.'); return; }
+  ed.stopEdit(); const s = ed.slide, it = long(s, ed.selected); if (!it) { snackbar(WT('나눌 만큼 긴 글이 이 슬라이드에 없습니다. 문단이나 목록이 두 줄 이상 있어야 합니다.')); return; }
   const us = units(it.html), auto = fit(it, us), first = auto.length ? auto : [Math.ceil(us.length / 2)], tick = (l, on) => { const x = h('input', { type: 'checkbox', checked: on }); return [x, h('label', null, x, h('span', { text: l }))]; };
-  const [mark, markL] = tick('제목 뒤에 (2), (3) 붙이기', true), [keep, keepL] = tick('그림 · 도형도 함께 옮기기', false), info = h('div.sr-info', { role: 'status' }), boxes = us.map((u, i) => i ? h('input', { type: 'checkbox', checked: first.includes(i), 'aria-label': '여기서부터 다음 슬라이드', onchange: () => count() }) : null), nums = us.map(() => h('b'));
-  const count = () => { let n = 1; us.forEach((_, i) => { if (i && boxes[i].checked) n++; nums[i].textContent = n; nums[i].parentElement && nums[i].parentElement.classList.toggle('new', !!i && boxes[i].checked); }); info.textContent = n > 1 ? '슬라이드 ' + n + '장이 됩니다.' + (auto.length ? '' : ' 지금도 글이 상자 안에 들어갑니다.') : '새 슬라이드가 시작될 줄을 골라 주세요.'; };
-  const list = h('div.ss-list', null, us.map((u, i) => h('label', null, nums[i], h('span', { text: (u.list ? (u.list.tagName === 'OL' ? u.no + '. ' : '• ') : '') + (words(u.node) || '(빈 줄)') }), boxes[i] || h('i')))); count(); setTimeout(() => { const b = boxes[first[0]]; if (b && b.isConnected) list.scrollTop = Math.max(0, b.parentElement.offsetTop - list.offsetTop - list.clientHeight / 2); }, 60);
-  const ok = await dialog({ title: '긴 슬라이드 나누기', body: h('div.stack', null, h('p.t-body-s.muted', { text: '새 슬라이드가 시작될 줄에 표시하세요.', style: { margin: 0 } }), list, h('div.sh-checks', null, markL, keepL), info), actions: [{ label: '취소', value: false }, { label: '나누기', value: true, default: true }] });
-  if (!ok) return; const cuts = us.map((_, i) => i).filter(i => i && boxes[i].checked); if (!cuts.length) { snackbar('나눌 곳을 고르지 않아 그대로 두었습니다.'); return; }
+  const [mark, markL] = tick(WT('제목 뒤에 (2), (3) 붙이기'), true), [keep, keepL] = tick(WT('그림 · 도형도 함께 옮기기'), false), info = h('div.sr-info', { role: 'status' }), boxes = us.map((u, i) => i ? h('input', { type: 'checkbox', checked: first.includes(i), 'aria-label': WT('여기서부터 다음 슬라이드'), onchange: () => count() }) : null), nums = us.map(() => h('b'));
+  const count = () => { let n = 1; us.forEach((_, i) => { if (i && boxes[i].checked) n++; nums[i].textContent = n; nums[i].parentElement && nums[i].parentElement.classList.toggle('new', !!i && boxes[i].checked); }); info.textContent = n > 1 ? WT('슬라이드 {0}장이 됩니다.{1}', n, auto.length ? '' : WT(' 지금도 글이 상자 안에 들어갑니다.')) : WT('새 슬라이드가 시작될 줄을 골라 주세요.'); };
+  const list = h('div.ss-list', null, us.map((u, i) => h('label', null, nums[i], h('span', { text: (u.list ? (u.list.tagName === 'OL' ? u.no + '. ' : '• ') : '') + (words(u.node) || WT('(빈 줄)')) }), boxes[i] || h('i')))); count(); setTimeout(() => { const b = boxes[first[0]]; if (b && b.isConnected) list.scrollTop = Math.max(0, b.parentElement.offsetTop - list.offsetTop - list.clientHeight / 2); }, 60);
+  const ok = await dialog({ title: WT('긴 슬라이드 나누기'), body: h('div.stack', null, h('p.t-body-s.muted', { text: WT('새 슬라이드가 시작될 줄에 표시하세요.'), style: { margin: 0 } }), list, h('div.sh-checks', null, markL, keepL), info), actions: [{ label: WT('취소'), value: false }, { label: WT('나누기'), value: true, default: true }] });
+  if (!ok) return; const cuts = us.map((_, i) => i).filter(i => i && boxes[i].checked); if (!cuts.length) { snackbar(WT('나눌 곳을 고르지 않아 그대로 두었습니다.')); return; }
   const at = ed.slides.indexOf(s), made = split(s, it, cuts, { mark: mark.checked, keep: keep.checked }); ed.slides.splice(at, 1, ...made); ed.cur = at; ed.selected.clear(); ed.renderStrip(); ed.renderSlide(); ed.changed(true);
-  snackbar('슬라이드 ' + made.length + '장으로 나누었습니다.', { action: '실행 취소', onAction: () => ed.undo() });
+  snackbar(WT('슬라이드 {0}장으로 나누었습니다.', made.length), { action: WT('실행 취소'), onAction: () => ed.undo() });
  }
  root.WSlideSplit = { open, split, units, fit };
 })(window);

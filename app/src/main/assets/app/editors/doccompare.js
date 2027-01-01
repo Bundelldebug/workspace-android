@@ -2,7 +2,7 @@
 // what differs is marked as tracked insertions and deletions.
 (function (root) {
  'use strict';
- const { h, dialog, snackbar } = root.WUI, WHO = '비교';
+ const { h, dialog, snackbar } = root.WUI, WHO = WT('비교');
  const pic = im => 'i' + (im.src || '').length + (im.src || '').slice(-80);
  // a paragraph as comparable pieces: words, spaces, signs, pictures, formulas
  function pieces(b) {
@@ -108,28 +108,28 @@
   return { html: F.blocksToHtml(blocks), stat };
  }
  async function show(ed, other, name) {
-  const mine = ed.stripped().innerHTML, order = h('select', null, h('option', { value: 'old', text: '고른 파일이 이전 문서' }), h('option', { value: 'new', text: '고른 파일이 고친 문서' })), only = h('input', { type: 'checkbox', checked: true });
+  const mine = ed.stripped().innerHTML, order = h('select', null, h('option', { value: 'old', text: WT('고른 파일이 이전 문서') }), h('option', { value: 'new', text: WT('고른 파일이 고친 문서') })), only = h('input', { type: 'checkbox', checked: true });
   const page = h('div.dc-edit'), info = h('span.t-body-m'), hint = h('p.t-body-s.muted', { style: { margin: 0 } }); let res;
   const filter = () => { for (const x of page.children) x.hidden = only.checked && !x.querySelector('ins, del'); };
   const draw = () => {
    res = compare(mine, other, order.value === 'old'); page.innerHTML = res.html; filter();
-   const s = res.stat, n = s.add + s.del + s.chg; info.textContent = n ? '바뀐 단락과 표 ' + s.chg + '개 · 추가 ' + s.add + '개 · 삭제 ' + s.del + '개' : '두 문서의 내용이 같습니다.';
-   hint.textContent = '글자와 표, 그림의 차이를 봅니다. 서식만 다른 곳은 표시하지 않습니다. 적용하면 지금 문서에 변경 내용으로 표시되고, 하나씩 수락하거나 거절할 수 있습니다.';
+   const s = res.stat, n = s.add + s.del + s.chg; info.textContent = n ? WT('바뀐 단락과 표 {0}개 · 추가 {1}개 · 삭제 {2}개', s.chg, s.add, s.del) : WT('두 문서의 내용이 같습니다.');
+   hint.textContent = WT('글자와 표, 그림의 차이를 봅니다. 서식만 다른 곳은 표시하지 않습니다. 적용하면 지금 문서에 변경 내용으로 표시되고, 하나씩 수락하거나 거절할 수 있습니다.');
    return n;
   };
-  if (!draw()) { snackbar('두 문서의 내용이 같습니다.'); return; }
+  if (!draw()) { snackbar(WT('두 문서의 내용이 같습니다.')); return; }
   order.addEventListener('change', draw); only.addEventListener('change', filter);
-  const ok = await dialog({ title: '문서 비교: ' + name, size: 'wide', body: h('div.stack', null, h('div.al-top', null, h('div.field', null, h('label', { text: '비교 방향' }), order), h('div.sh-checks', null, h('label', null, only, h('span', { text: '바뀐 곳만 보기' })))), info, h('div.lk-view.cmp', null, page), hint),
-   actions: [{ label: '닫기', value: false }, { label: '변경 내용으로 적용', value: true, default: true }] });
+  const ok = await dialog({ title: WT('문서 비교: {0}', name), size: 'wide', body: h('div.stack', null, h('div.al-top', null, h('div.field', null, h('label', { text: WT('비교 방향') }), order), h('div.sh-checks', null, h('label', null, only, h('span', { text: WT('바뀐 곳만 보기') })))), info, h('div.lk-view.cmp', null, page), hint),
+   actions: [{ label: WT('닫기'), value: false }, { label: WT('변경 내용으로 적용'), value: true, default: true }] });
   if (!ok) return;
   ed.ed.innerHTML = res.html || '<p><br></p>'; ed.renderFootnotes(); ed.dirty(); ed.snapshot(); ed.paginate(); ed.openReviewPanel();
  }
  async function open(ed) {
-  const got = await ed.ctx.host.call('openDialog', { kind: 'docs' }).catch(() => null), f = Array.isArray(got) ? got[0] : got;
+  const got = await ed.ctx.host.call('openDialog', { kind: 'docs' }).catch(e => { ed.ctx.app.errorDialog(WT('파일을 열지 못했습니다'), e); return null; }), f = Array.isArray(got) ? got[0] : got;
   if (!f) return;
   let m;
-  try { m = await root.WFormats.open(f.name, await ed.ctx.host.bytesOf(f)); } catch (e) { ed.ctx.app.errorDialog('비교할 문서를 열지 못했습니다', e); return; }
-  if (!m || m.kind !== 'docs') { snackbar('문서(타이핑) 파일만 비교할 수 있습니다.'); return; }
+  try { m = await root.WFormats.open(f.name, await ed.ctx.host.bytesOf(f)); } catch (e) { ed.ctx.app.errorDialog(WT('비교할 문서를 열지 못했습니다'), e); return; }
+  if (!m || m.kind !== 'docs') { snackbar(WT('문서({0}) 파일만 비교할 수 있습니다.', root.WApp.KIND_NAME.docs)); return; }
   return show(ed, m.html || '', f.name);
  }
  // accepts or refuses one marked change; lines and rows that existed only for the change go with it

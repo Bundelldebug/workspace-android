@@ -11,7 +11,7 @@
   for (const run of root.WSearch.runs(ed.ed)) {
    const el = run.parts[0].node.parentElement; if (el.closest(SKIP)) continue; const taken = [];
    for (const [re, own] of RULES) { re.lastIndex = 0; let m; while ((m = re.exec(run.text))) { let a = m.index, b = a + m[0].length; while (/\s/.test(run.text[a])) a++; if (taken.some(t => a < t[1] && b > t[0])) continue; taken.push([a, b]); const word = squash(m[1] || m[0]); let label = word, key = m[1] ? 'n:' + word : own === 1 ? '' : null;
-     if (own !== 1) { const cut = /[.!?,\/|·{}]|[_○◯]{2,}|\d*-?0{3,4}-0{4}/, before = squash(squash(run.text.slice(0, a)).split(cut).pop()).slice(-14), after = squash(squash(run.text.slice(b)).split(cut)[0]).slice(0, 10), head = side(el); label = /[:：]$/.test(before) ? before.slice(0, -1).trim() : before || after ? (before + ' ○ ' + after).trim() : head || '빈칸'; key = ''; if (own === 2) { a++; b--; } }
+     if (own !== 1) { const cut = /[.!?,\/|·{}]|[_○◯]{2,}|\d*-?0{3,4}-0{4}/, before = squash(squash(run.text.slice(0, a)).split(cut).pop()).slice(-14), after = squash(squash(run.text.slice(b)).split(cut)[0]).slice(0, 10), head = side(el); label = /[:：]$/.test(before) ? before.slice(0, -1).trim() : before || after ? (before + ' ○ ' + after).trim() : head || WT('빈칸'); key = ''; if (own === 2) { a++; b--; } }
      add(label, key, { at: out.length, range: root.WSearch.rangeOf(run, a, b), a, node: run.parts[0].node }); } }
   }
   // an empty cell right of a cell that looks like a heading
@@ -29,11 +29,11 @@
   return n;
  }
  async function open(ed) {
-  const all = find(ed), found = all.slice(0, MAX); if (!found.length) { snackbar('채울 빈칸을 찾지 못했습니다. ○○○, ____, [이름]처럼 비워 둔 곳을 찾습니다.'); return; }
-  const ins = found.map(f => h('input', { 'aria-label': f.label, autocomplete: 'off', placeholder: '비워 두면 그대로 둡니다' })), rows = found.map((f, i) => h('div.field', null, h('label', { text: f.label + (f.spots.length > 1 ? ' (' + f.spots.length + '곳)' : '') }), ins[i]));
+  const all = find(ed), found = all.slice(0, MAX); if (!found.length) { snackbar(WT('채울 빈칸을 찾지 못했습니다. ○○○, ____, [이름]처럼 비워 둔 곳을 찾습니다.')); return; }
+  const ins = found.map(f => h('input', { 'aria-label': f.label, autocomplete: 'off', placeholder: WT('비워 두면 그대로 둡니다') })), rows = found.map((f, i) => h('div.field', null, h('label', { text: f.label + (f.spots.length > 1 ? WT(' ({0}곳)', f.spots.length) : '') }), ins[i]));
   ins.forEach((x, i) => x.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && ins[i + 1]) { e.preventDefault(); e.stopPropagation(); ins[i + 1].focus(); } }));
-  const ok = await dialog({ title: '빈칸 채우기', body: h('div.stack', null, h('p.t-body-m', { text: '비워 둔 곳 ' + all.length + '가지를 찾았습니다.' + (all.length > MAX ? ' 앞의 ' + MAX + '가지를 먼저 채웁니다.' : '') + ' 적은 것만 문서에 들어갑니다.', style: { margin: 0 } }), h('div.fi-list', null, rows)), actions: [{ label: '취소', value: false }, { label: '채우기', value: true, default: true }] });
-  if (!ok) return; const values = ins.map(x => x.value.trim()); if (!values.some(Boolean)) return; ed.snapshot(); const n = fill(ed, found, values); ed.ed.normalize(); ed.dirty(); ed.snapshot(); const left = all.length - values.filter(Boolean).length; snackbar(n + '곳을 채웠습니다.' + (left ? ' 남은 빈칸이 ' + left + '가지 있습니다.' : ''), { action: '실행 취소', onAction: () => ed.undo() });
+  const ok = await dialog({ title: WT('빈칸 채우기'), body: h('div.stack', null, h('p.t-body-m', { text: WT('비워 둔 곳 {0}가지를 찾았습니다.{1} 적은 것만 문서에 들어갑니다.', all.length, all.length > MAX ? WT(' 앞의 {0}가지를 먼저 채웁니다.', MAX) : ''), style: { margin: 0 } }), h('div.fi-list', null, rows)), actions: [{ label: WT('취소'), value: false }, { label: WT('채우기'), value: true, default: true }] });
+  if (!ok) return; const values = ins.map(x => x.value.trim()); if (!values.some(Boolean)) return; ed.snapshot(); const n = fill(ed, found, values); ed.ed.normalize(); ed.dirty(); ed.snapshot(); const left = all.length - values.filter(Boolean).length; snackbar(WT('{0}곳을 채웠습니다.{1}', n, left ? WT(' 남은 빈칸이 {0}가지 있습니다.', left) : ''), { action: WT('실행 취소'), onAction: () => ed.undo() });
  }
  root.WFillIn = { open, find, fill };
 })(window);

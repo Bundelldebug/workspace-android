@@ -5,16 +5,16 @@
  const uid = () => 'i' + Math.random().toString(36).slice(2, 9);
  const clone = o => (root.structuredClone ? structuredClone(o) : JSON.parse(JSON.stringify(o)));
  const SHAPES = [
-  ['rect', '직사각형'], ['roundRect', '둥근 직사각형'], ['ellipse', '타원'], ['triangle', '삼각형'],
-  ['diamond', '마름모'], ['pentagon', '오각형'], ['hexagon', '육각형'], ['chevron', '갈매기형'],
-  ['arrow', '오른쪽 화살표'], ['arrowLeft', '왼쪽 화살표'], ['arrowUp', '위쪽 화살표'], ['arrowDown', '아래쪽 화살표'],
-  ['star', '별'], ['cloud', '구름'], ['heart', '하트'], ['plus', '더하기'],
-  ['callout', '말풍선'], ['roundCallout', '둥근 말풍선'], ['connector', '꺾인 연결선']
+  ['rect', WT('직사각형')], ['roundRect', WT('둥근 직사각형')], ['ellipse', WT('타원')], ['triangle', WT('삼각형')],
+  ['diamond', WT('마름모')], ['pentagon', WT('오각형')], ['hexagon', WT('육각형')], ['chevron', WT('갈매기형')],
+  ['arrow', WT('오른쪽 화살표')], ['arrowLeft', WT('왼쪽 화살표')], ['arrowUp', WT('위쪽 화살표')], ['arrowDown', WT('아래쪽 화살표')],
+  ['star', WT('별')], ['cloud', WT('구름')], ['heart', WT('하트')], ['plus', WT('더하기')],
+  ['callout', WT('말풍선')], ['roundCallout', WT('둥근 말풍선')], ['connector', WT('꺾인 연결선')]
  ];
  const FONTS = ['맑은 고딕', '나눔고딕', '돋움', '바탕', 'Arial', 'Calibri', 'Georgia', 'Times New Roman', 'Verdana'];
  const SIZES = [10, 12, 14, 18, 20, 24, 28, 32, 36, 40, 48, 60, 72, 96];
- const TRANSITIONS = [['', '없음'], ['fade', '페이드'], ['slide', '밀어내기'], ['zoom', '확대'], ['morph', '모프 (변형)']];
- const ANIMS = [['', '없음'], ['fade', '페이드 인'], ['slideUp', '아래에서 올라오기'], ['slideLeft', '오른쪽에서 들어오기'], ['zoom', '확대']];
+ const TRANSITIONS = [['', WT('없음')], ['fade', WT('페이드')], ['slide', WT('밀어내기')], ['zoom', WT('확대')], ['morph', WT('모프 (변형)')]];
+ const ANIMS = [['', WT('없음')], ['fade', WT('페이드 인')], ['slideUp', WT('아래에서 올라오기')], ['slideLeft', WT('오른쪽에서 들어오기')], ['zoom', WT('확대')]];
  const lum = c => { const v = [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
  // after a theme change, recolour only the text that can no longer be read on what is behind it
@@ -39,34 +39,38 @@
   }
  }
  const THEMES = [
-  { name: '라이트', bg: 'FFFFFF', fg: '1D1B20', accent: '6750A4', sub: '49454F' },
-  { name: '다크', bg: '141218', fg: 'E6E0E9', accent: 'D0BCFF', sub: 'CAC4D0' },
-  { name: '클래식 네이비', bg: 'F5F7FA', fg: '102A43', accent: '1D4ED8', sub: '486581' },
-  { name: '포레스트', bg: 'F4F8F5', fg: '143624', accent: '188038', sub: '3D5A4B' },
-  { name: '웜 샌드', bg: 'FAF6F0', fg: '2D231C', accent: 'B45309', sub: '6B5344' },
-  { name: '모노크롬', bg: 'F8F9FA', fg: '1F1F1F', accent: '3C4043', sub: '5F6368' }
+  { name: WT('라이트'), bg: 'FFFFFF', fg: '1D1B20', accent: '6750A4', sub: '49454F' },
+  { name: WT('다크'), bg: '141218', fg: 'E6E0E9', accent: 'D0BCFF', sub: 'CAC4D0' },
+  { name: WT('클래식 네이비'), bg: 'F5F7FA', fg: '102A43', accent: '1D4ED8', sub: '486581' },
+  { name: WT('포레스트'), bg: 'F4F8F5', fg: '143624', accent: '188038', sub: '3D5A4B' },
+  { name: WT('웜 샌드'), bg: 'FAF6F0', fg: '2D231C', accent: 'B45309', sub: '6B5344' },
+  { name: WT('모노크롬'), bg: 'F8F9FA', fg: '1F1F1F', accent: '3C4043', sub: '5F6368' }
  ];
  const SNAP = 6;
 
+ document.documentElement.style.setProperty('--sl-step', root.WPaper.SLIDE.step + 'em');
+ // line widths are points in the model, as in the files; the page is drawn in pixels
+ const penOf = it => Math.max(1, (it.strokeW || root.WPaper.SLIDE.line) * root.WPaper.PER_PT);
  function shapeSvg(it, w, hh) {
-  const f = it.fill ? '#' + it.fill : 'none', s = it.stroke ? '#' + it.stroke : 'none', sw = it.stroke ? Math.max(1, it.strokeW || 2) : 0;
-  const dash = it.strokeDash === 'dash' ? ' stroke-dasharray="8 4"' : it.strokeDash === 'dot' ? ' stroke-dasharray="2 3"' : '';
+  const D = root.WPaper.SHAPE, edge = (1 - D.shaft) / 2;
+  const f = it.fill ? '#' + it.fill : 'none', s = it.stroke ? '#' + it.stroke : 'none', pen = penOf(it), sw = it.stroke ? pen : 0, steps = root.WPaper.SLIDE[it.strokeDash];
+  const dash = /^(dash|dot)$/.test(it.strokeDash) ? ' stroke-dasharray="' + steps.map(n => (n * pen).toFixed(1)).join(' ') + '"' : '';
   const i = sw / 2, W = Math.max(1, w), H = Math.max(1, hh);
   let body;
   switch (it.shape) {
-   case 'line': return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" overflow="visible"><line x1="0" y1="0" x2="' + W + '" y2="' + H + '" stroke="' + (it.stroke ? '#' + it.stroke : '#000') + '" stroke-width="' + Math.max(1.5, it.strokeW || 2) + '"' + dash + ' vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>';
-   case 'connector': return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" overflow="visible"><polyline points="0,0 ' + (W / 2) + ',0 ' + (W / 2) + ',' + H + ' ' + W + ',' + H + '" fill="none" stroke="' + (it.stroke ? '#' + it.stroke : '#000') + '" stroke-width="' + Math.max(1.5, it.strokeW || 2) + '"' + dash + ' vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+   case 'line': return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" overflow="visible"><line x1="0" y1="0" x2="' + W + '" y2="' + H + '" stroke="' + (it.stroke ? '#' + it.stroke : '#000') + '" stroke-width="' + pen + '"' + dash + ' vector-effect="non-scaling-stroke" stroke-linecap="' + (dash ? 'butt' : 'round') + '"/></svg>';
+   case 'connector': return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" overflow="visible"><polyline points="0,0 ' + (W / 2) + ',0 ' + (W / 2) + ',' + H + ' ' + W + ',' + H + '" fill="none" stroke="' + (it.stroke ? '#' + it.stroke : '#000') + '" stroke-width="' + pen + '"' + dash + ' vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
    case 'ellipse': body = '<ellipse cx="' + W / 2 + '" cy="' + H / 2 + '" rx="' + Math.max(0, W / 2 - i) + '" ry="' + Math.max(0, H / 2 - i) + '"/>'; break;
-   case 'roundRect': { const r = Math.min(W, H) * 0.16; body = '<rect x="' + i + '" y="' + i + '" width="' + Math.max(0, W - sw) + '" height="' + Math.max(0, H - sw) + '" rx="' + r + '"/>'; break; }
+   case 'roundRect': { const r = Math.min(W, H) * D.corner; body = '<rect x="' + i + '" y="' + i + '" width="' + Math.max(0, W - sw) + '" height="' + Math.max(0, H - sw) + '" rx="' + r + '"/>'; break; }
    case 'triangle': body = '<polygon points="' + W / 2 + ',' + i + ' ' + (W - i) + ',' + (H - i) + ' ' + i + ',' + (H - i) + '"/>'; break;
    case 'diamond': body = '<polygon points="' + W / 2 + ',' + i + ' ' + (W - i) + ',' + H / 2 + ' ' + W / 2 + ',' + (H - i) + ' ' + i + ',' + H / 2 + '"/>'; break;
-   case 'pentagon': body = '<polygon points="' + i + ',' + i + ' ' + (W * 0.72) + ',' + i + ' ' + (W - i) + ',' + (H / 2) + ' ' + (W * 0.72) + ',' + (H - i) + ' ' + i + ',' + (H - i) + '"/>'; break;
-   case 'hexagon': { const d = W * 0.25; body = '<polygon points="' + d + ',' + i + ' ' + (W - d) + ',' + i + ' ' + (W - i) + ',' + H / 2 + ' ' + (W - d) + ',' + (H - i) + ' ' + d + ',' + (H - i) + ' ' + i + ',' + H / 2 + '"/>'; break; }
-   case 'chevron': { const d = W * 0.24; body = '<polygon points="' + i + ',' + i + ' ' + (W - d) + ',' + i + ' ' + (W - i) + ',' + (H / 2) + ' ' + (W - d) + ',' + (H - i) + ' ' + i + ',' + (H - i) + ' ' + d + ',' + (H / 2) + '"/>'; break; }
-   case 'arrow': { const hx = W * 0.62, t = H * 0.25; body = '<polygon points="' + i + ',' + t + ' ' + hx + ',' + t + ' ' + hx + ',' + i + ' ' + (W - i) + ',' + H / 2 + ' ' + hx + ',' + (H - i) + ' ' + hx + ',' + (H - t) + ' ' + i + ',' + (H - t) + '"/>'; break; }
-   case 'arrowLeft': { const hx = W * 0.38, t = H * 0.25; body = '<polygon points="' + (W - i) + ',' + t + ' ' + hx + ',' + t + ' ' + hx + ',' + i + ' ' + i + ',' + H / 2 + ' ' + hx + ',' + (H - i) + ' ' + hx + ',' + (H - t) + ' ' + (W - i) + ',' + (H - t) + '"/>'; break; }
-   case 'arrowUp': { const hy = H * 0.38, t = W * 0.25; body = '<polygon points="' + t + ',' + (H - i) + ' ' + t + ',' + hy + ' ' + i + ',' + hy + ' ' + W / 2 + ',' + i + ' ' + (W - i) + ',' + hy + ' ' + (W - t) + ',' + hy + ' ' + (W - t) + ',' + (H - i) + '"/>'; break; }
-   case 'arrowDown': { const hy = H * 0.62, t = W * 0.25; body = '<polygon points="' + t + ',' + i + ' ' + t + ',' + hy + ' ' + i + ',' + hy + ' ' + W / 2 + ',' + (H - i) + ' ' + (W - i) + ',' + hy + ' ' + (W - t) + ',' + hy + ' ' + (W - t) + ',' + i + '"/>'; break; }
+   case 'pentagon': body = '<polygon points="' + i + ',' + i + ' ' + (W * (1 - D.pentagon)) + ',' + i + ' ' + (W - i) + ',' + (H / 2) + ' ' + (W * (1 - D.pentagon)) + ',' + (H - i) + ' ' + i + ',' + (H - i) + '"/>'; break;
+   case 'hexagon': { const d = W * D.hexagon; body = '<polygon points="' + d + ',' + i + ' ' + (W - d) + ',' + i + ' ' + (W - i) + ',' + H / 2 + ' ' + (W - d) + ',' + (H - i) + ' ' + d + ',' + (H - i) + ' ' + i + ',' + H / 2 + '"/>'; break; }
+   case 'chevron': { const d = W * D.chevron; body = '<polygon points="' + i + ',' + i + ' ' + (W - d) + ',' + i + ' ' + (W - i) + ',' + (H / 2) + ' ' + (W - d) + ',' + (H - i) + ' ' + i + ',' + (H - i) + ' ' + d + ',' + (H / 2) + '"/>'; break; }
+   case 'arrow': { const hx = W * (1 - D.head), t = H * edge; body = '<polygon points="' + i + ',' + t + ' ' + hx + ',' + t + ' ' + hx + ',' + i + ' ' + (W - i) + ',' + H / 2 + ' ' + hx + ',' + (H - i) + ' ' + hx + ',' + (H - t) + ' ' + i + ',' + (H - t) + '"/>'; break; }
+   case 'arrowLeft': { const hx = W * D.head, t = H * edge; body = '<polygon points="' + (W - i) + ',' + t + ' ' + hx + ',' + t + ' ' + hx + ',' + i + ' ' + i + ',' + H / 2 + ' ' + hx + ',' + (H - i) + ' ' + hx + ',' + (H - t) + ' ' + (W - i) + ',' + (H - t) + '"/>'; break; }
+   case 'arrowUp': { const hy = H * D.head, t = W * edge; body = '<polygon points="' + t + ',' + (H - i) + ' ' + t + ',' + hy + ' ' + i + ',' + hy + ' ' + W / 2 + ',' + i + ' ' + (W - i) + ',' + hy + ' ' + (W - t) + ',' + hy + ' ' + (W - t) + ',' + (H - i) + '"/>'; break; }
+   case 'arrowDown': { const hy = H * (1 - D.head), t = W * edge; body = '<polygon points="' + t + ',' + i + ' ' + t + ',' + hy + ' ' + i + ',' + hy + ' ' + W / 2 + ',' + (H - i) + ' ' + (W - i) + ',' + hy + ' ' + (W - t) + ',' + hy + ' ' + (W - t) + ',' + i + '"/>'; break; }
    case 'plus': { const a = W * 0.33, b = W * 0.67, c = H * 0.33, d = H * 0.67; body = '<polygon points="' + a + ',' + i + ' ' + b + ',' + i + ' ' + b + ',' + c + ' ' + (W - i) + ',' + c + ' ' + (W - i) + ',' + d + ' ' + b + ',' + d + ' ' + b + ',' + (H - i) + ' ' + a + ',' + (H - i) + ' ' + a + ',' + d + ' ' + i + ',' + d + ' ' + i + ',' + c + ' ' + a + ',' + c + '"/>'; break; }
    case 'cloud': body = '<path d="M' + (W * 0.22) + ',' + (H * 0.78) + ' C' + (W * 0.04) + ',' + (H * 0.78) + ' ' + (W * 0.04) + ',' + (H * 0.44) + ' ' + (W * 0.22) + ',' + (H * 0.42) + ' C' + (W * 0.22) + ',' + (H * 0.16) + ' ' + (W * 0.56) + ',' + (H * 0.10) + ' ' + (W * 0.66) + ',' + (H * 0.30) + ' C' + (W * 0.86) + ',' + (H * 0.28) + ' ' + (W * 0.96) + ',' + (H * 0.46) + ' ' + (W * 0.90) + ',' + (H * 0.66) + ' C' + (W * 0.94) + ',' + (H * 0.78) + ' ' + (W * 0.80) + ',' + (H * 0.82) + ' ' + (W * 0.22) + ',' + (H * 0.78) + ' Z"/>'; break;
    case 'heart': body = '<path d="M' + (W * 0.5) + ',' + (H * 0.9) + ' C' + (W * 0.1) + ',' + (H * 0.62) + ' ' + (W * 0.04) + ',' + (H * 0.28) + ' ' + (W * 0.26) + ',' + (H * 0.14) + ' C' + (W * 0.38) + ',' + (H * 0.06) + ' ' + (W * 0.48) + ',' + (H * 0.18) + ' ' + (W * 0.5) + ',' + (H * 0.28) + ' C' + (W * 0.52) + ',' + (H * 0.18) + ' ' + (W * 0.62) + ',' + (H * 0.06) + ' ' + (W * 0.74) + ',' + (H * 0.14) + ' C' + (W * 0.96) + ',' + (H * 0.28) + ' ' + (W * 0.9) + ',' + (H * 0.62) + ' ' + (W * 0.5) + ',' + (H * 0.9) + ' Z"/>'; break;
@@ -78,7 +82,7 @@
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"><g fill="' + f + '" stroke="' + s + '" stroke-width="' + sw + '"' + dash + ' stroke-linejoin="round">' + body + '</g></svg>';
  }
  function chartBookOf(chart) {
-  const rows = (chart && chart.data) || [['항목', '값'], ['1분기', 40], ['2분기', 65], ['3분기', 52]];
+  const rows = (chart && chart.data) || [[WT('항목'), WT('값')], [WT('1분기'), 40], [WT('2분기'), 65], [WT('3분기'), 52]];
   const cells = {};
   rows.forEach((r, ri) => r.forEach((v, ci) => {
    const num = ri > 0 && ci > 0 ? root.WChartBox.numeric(v) : null, n = num == null ? v : num;
@@ -99,10 +103,20 @@
    if (!all || !most || most >= 18) continue; if (p.dataset.fs == null) p.dataset.fs = p.getAttribute('style') || ''; p.style.fontSize = most + 'pt';
   }
  }
- // the html to keep: without what strut() added
+ // the html to keep: without what strut() added or browser-leaked tiny letter-spacing
  function plainHtml(el) {
-  if (!el.querySelector('[data-fs]')) return el.innerHTML; const c = el.cloneNode(true), norm = s => { const t = document.createElement('p'); t.style.cssText = s; return t.style.cssText; };
-  c.querySelectorAll('[data-fs]').forEach(p => { const was = p.dataset.fs; delete p.dataset.fs; p.style.fontSize = ''; const now = p.style.cssText; if (now === norm(was)) { if (was) p.setAttribute('style', was); else p.removeAttribute('style'); } else if (!now) p.removeAttribute('style'); }); return c.innerHTML;
+  if (!el.querySelector('[data-fs], [style*="letter-spacing"]')) return el.innerHTML;
+  const c = el.cloneNode(true), norm = s => { const t = document.createElement('p'); t.style.cssText = s; return t.style.cssText; };
+  c.querySelectorAll('[data-fs]').forEach(p => { const was = p.dataset.fs; delete p.dataset.fs; p.style.fontSize = ''; const now = p.style.cssText; if (now === norm(was)) { if (was) p.setAttribute('style', was); else p.removeAttribute('style'); } else if (!now) p.removeAttribute('style'); });
+  c.querySelectorAll('[style*="letter-spacing"]').forEach(sp => {
+   const v = sp.style && sp.style.letterSpacing; if (!v) return;
+   const pt = root.WXml && root.WXml.toPt(v);
+   if (v === 'normal' || (pt != null && Math.abs(pt) < 0.15)) {
+    sp.style.removeProperty('letter-spacing');
+    if (!sp.getAttribute('style')) { sp.removeAttribute('style'); if (sp.tagName === 'SPAN' && !sp.attributes.length) sp.replaceWith(...sp.childNodes); }
+   }
+  });
+  return c.innerHTML;
  }
  const LINES = { solid: 'solid', dash: 'dashed', dot: 'dotted' };
  function itemNode(it, editable) {
@@ -114,7 +128,7 @@
   if (it.type === 'image') {
    const im = h('img', { src: it.src, alt: '', draggable: 'false' });
    if (it.radius > 0) { im.style.borderRadius = it.radius + 'px'; el.style.borderRadius = it.radius + 'px'; }
-   if (it.stroke) { el.style.border = Math.max(1, it.strokeW || 2) + 'px ' + (LINES[it.strokeDash] || 'solid') + ' #' + it.stroke; el.style.overflow = 'hidden'; }
+   if (it.stroke) { el.style.border = penOf(it) + 'px ' + (LINES[it.strokeDash] || 'solid') + ' #' + it.stroke; el.style.overflow = 'hidden'; }
    el.append(im);
   }
   if (it.type === 'chart') {
@@ -123,13 +137,13 @@
     const chCfg = Object.assign({ type: 'col', title: '', legend: true }, it.chart || {}, { range: cb.range, w: Math.max(220, Math.round(it.w)), h: Math.max(160, Math.round(it.h)) });
     el.innerHTML = root.WCharts.renderSvg(chCfg, cb.book, 0, false);
    } else if (it.src) {
-    el.append(h('img', { src: it.src, alt: '차트', draggable: 'false' }));
+    el.append(h('img', { src: it.src, alt: WT('차트'), draggable: 'false' }));
    }
   }
-  if (it.type === 'text') { if (it.fill) el.style.background = '#' + it.fill; if (it.stroke) { el.style.outline = Math.max(1, it.strokeW || 1.5) + 'px ' + LINES[it.strokeDash || 'solid'] + ' #' + it.stroke; el.style.outlineOffset = '-1px'; } }
+  if (it.type === 'text') { if (it.fill) el.style.background = '#' + it.fill; if (it.stroke) { el.style.outline = penOf(it) + 'px ' + LINES[it.strokeDash || 'solid'] + ' #' + it.stroke; el.style.outlineOffset = '-1px'; } }
   if (it.type === 'shape') el.innerHTML = shapeSvg(it, it.w, it.h);
   if (it.type === 'table') {
-   const tbl = h('table.sl-tbl');
+   const tbl = h('table.sl-tbl', { style: { fontSize: WPaper.SLIDE.table + 'pt' } });
    const rows = it.rows || [[{ html: '<p><br></p>' }]];
    if (it.colW && it.colW.length) {
     const cg = h('colgroup');
@@ -153,17 +167,17 @@
   } else if (it.type !== 'image' && it.type !== 'chart' && it.shape !== 'line' && it.shape !== 'connector') {
    const tx = h('div.tx', { html: it.html || '' }); strut(tx);
    tx.style.justifyContent = it.valign === 'middle' || (it.type === 'shape' && !it.valign) ? 'center' : it.valign === 'bottom' ? 'flex-end' : 'flex-start';
-   if (editable && !tx.textContent.trim() && it.placeholder) tx.dataset.ph = it.placeholder === 'title' ? '제목을 추가하려면 클릭하세요' : it.placeholder === 'subtitle' ? '부제목을 추가하려면 클릭하세요' : '텍스트를 추가하려면 클릭하세요';
+   if (editable && !tx.textContent.trim() && it.placeholder) tx.dataset.ph = it.placeholder === 'title' ? WT('제목을 추가하려면 클릭하세요') : it.placeholder === 'subtitle' ? WT('부제목을 추가하려면 클릭하세요') : WT('텍스트를 추가하려면 클릭하세요');
    el.append(tx);
   }
-  if (editable && it.link) el.append(h('span.sl-link', { html: icon('link'), 'data-tip': '링크 있음' }));
+  if (editable && it.link) el.append(h('span.sl-link', { html: icon('link'), 'data-tip': WT('링크 있음') }));
   return el;
  }
  function placeNode(el, it) {
   Object.assign(el.style, { left: it.x + 'px', top: it.y + 'px', width: Math.max(1, it.w) + 'px', height: Math.max(1, it.h) + 'px', transform: it.rot ? 'rotate(' + it.rot + 'deg)' : '' });
  }
  function slideNode(slide, size, editable) {
-  const el = h('div.sl-slide', { style: { width: size.w + 'px', height: size.h + 'px', background: slide.bg ? '#' + slide.bg : '#ffffff' } });
+  const el = h('div.sl-slide', { style: { width: size.w + 'px', height: size.h + 'px', background: slide.bg ? '#' + slide.bg : root.WPaper.INK.white } });
   if (slide.bgImage) { el.style.backgroundImage = 'url("' + slide.bgImage + '")'; el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center'; }
   for (const it of slide.items) {
    // empty placeholders are editing aids: thumbnails, the slideshow and print leave them out
@@ -176,7 +190,7 @@
  class SlidesEditor {
   constructor(ctx, model) {
    this.ctx = ctx;
-   this.size = Object.assign({ w: 960, h: 540 }, model.size || {});
+   this.size = Object.assign({}, root.WPaper.DECK, model.size || {});
    this.slides = (model.slides && model.slides.length ? model.slides : [{ id: uid(), bg: 'FFFFFF', items: [], notes: '' }]).map(s => Object.assign({ id: uid(), items: [], notes: '' }, s, { items: (s.items || []).map(it => Object.assign({ id: uid() }, it)) }));
    this.source = model.source;
    this.theme = model.theme ? clone(model.theme) : null;
@@ -197,11 +211,11 @@
   mount({ toolbar, body }) {
    this.toolbarEl = toolbar;
    this.buildToolbar(toolbar);
-   this.strip = h('nav.sl-strip', { 'aria-label': '슬라이드 목록' });
+   this.strip = h('nav.sl-strip', { 'aria-label': WT('슬라이드 목록') });
    this.stage = h('div.sl-stage');
    this.holder = h('div.sl-holder');
    this.stage.append(this.holder);
-   this.notes = h('textarea.sl-notes', { placeholder: '발표자 노트를 입력하세요', 'aria-label': '발표자 노트' });
+   this.notes = h('textarea.sl-notes', { placeholder: WT('발표자 노트를 입력하세요'), 'aria-label': WT('발표자 노트') });
    this.notesWrap = h('div.sl-noteswrap', { hidden: !this.showNotes }, this.notes);
    this.sorter = h('div.sl-sorter', { hidden: true });
    this.side = h('aside.side.sl-side', { hidden: true });
@@ -230,50 +244,50 @@
   buildToolbar(t) {
    const sep = () => h('span.vsep');
    const x = this.tbEls = {};
-   x.newSlide = this.tb('new_slide', '새 슬라이드', (e, b) => this.layoutMenu(b), 'Ctrl+M');
-   x.undo = this.tb('undo', '실행 취소', () => this.undo(), 'Ctrl+Z');
-   x.redo = this.tb('redo', '다시 실행', () => this.redo(), 'Ctrl+Y');
-   x.print = this.tb('print', '인쇄', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true })), 'Ctrl+P');
-   x.zoom = this.sel_('맞춤', 64, b => menu(b, ['fit', 50, 75, 100, 150, 200].map(z => ({ label: z === 'fit' ? '맞춤' : z + '%', check: this.zoom === z, value: z }))).then(v => { if (v != null) { this.zoom = v; this.fit(); } }));
+   x.newSlide = this.tb('new_slide', WT('새 슬라이드'), (e, b) => this.layoutMenu(b), 'Ctrl+M');
+   x.undo = this.tb('undo', WT('실행 취소'), () => this.undo(), 'Ctrl+Z');
+   x.redo = this.tb('redo', WT('다시 실행'), () => this.redo(), 'Ctrl+Y');
+   x.print = this.tb('print', WT('인쇄'), () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true })), 'Ctrl+P');
+   x.zoom = this.sel_(WT('맞춤'), 64, b => menu(b, ['fit', 50, 75, 100, 150, 200].map(z => ({ label: z === 'fit' ? WT('맞춤') : z + '%', check: this.zoom === z, value: z }))).then(v => { if (v != null) { this.zoom = v; this.fit(); } }));
    x.zoom.classList.add('tb-zoom');
-   x.text = this.tb('text_box', '텍스트 상자', () => this.addText());
-   x.image = this.tb('image', '이미지 삽입', () => this.addImage());
-   x.table = this.tb('table', '표 삽입', () => this.addTable());
-   x.chart = this.tb('chart', '차트 삽입', () => this.addChart());
-   x.shape = this.tb('shapes', '도형', (e, b) => menu(b, SHAPES.map(([k, l]) => ({ label: l, value: k }))).then(k => k && this.addShape(k)));
-   x.line = this.tb('line', '선', () => this.addShape('line'));
-   x.sorter = this.tb('sorter', '슬라이드 여러 장 보기', () => this.toggleSorter());
-   x.grid = this.tb('grid_on', '정렬 눈금선', () => this.toggleGrid());
-   x.layersBtn = this.tb('layers_list', '개체 목록', () => this.layersPanel());
+   x.text = this.tb('text_box', WT('텍스트 상자'), () => this.addText());
+   x.image = this.tb('image', WT('이미지 삽입'), () => this.addImage());
+   x.table = this.tb('table', WT('표 삽입'), () => this.addTable());
+   x.chart = this.tb('chart', WT('차트 삽입'), () => this.addChart());
+   x.shape = this.tb('shapes', WT('도형'), (e, b) => menu(b, SHAPES.map(([k, l]) => ({ label: l, value: k }))).then(k => k && this.addShape(k)));
+   x.line = this.tb('line', WT('선'), () => this.addShape('line'));
+   x.sorter = this.tb('sorter', WT('슬라이드 여러 장 보기'), () => this.toggleSorter());
+   x.grid = this.tb('grid_on', WT('정렬 눈금선'), () => this.toggleGrid());
+   x.layersBtn = this.tb('layers_list', WT('개체 목록'), () => this.layersPanel());
    // text formatting (shown while a text box is being edited or selected)
    x.font = this.sel_('맑은 고딕', 96, b => menu(b, FONTS.map(f => ({ label: f, style: 'font-family:"' + f + '"', value: f }))).then(f => f && this.textCmd('fontName', f)));
    x.size = this.sel_('18', 44, b => menu(b, SIZES.map(s => ({ label: String(s), value: s }))).then(s => s && this.textSize(s)));
-   x.bold = this.tb('bold', '굵게', () => this.textCmd('bold'), 'Ctrl+B');
-   x.italic = this.tb('italic', '기울임꼴', () => this.textCmd('italic'), 'Ctrl+I');
-   x.underline = this.tb('underline', '밑줄', () => this.textCmd('underline'), 'Ctrl+U');
-   x.color = this.tb('text_color', '글자 색', (e, b) => { const r = this.saveRange(); colorPicker(b, '').then(c => { if (c != null) { this.restoreRange(r); this.textCmd('foreColor', c || '#000000'); } }); });
+   x.bold = this.tb('bold', WT('굵게'), () => this.textCmd('bold'), 'Ctrl+B');
+   x.italic = this.tb('italic', WT('기울임꼴'), () => this.textCmd('italic'), 'Ctrl+I');
+   x.underline = this.tb('underline', WT('밑줄'), () => this.textCmd('underline'), 'Ctrl+U');
+   x.color = this.tb('text_color', WT('글자 색'), (e, b) => { const r = this.saveRange(); colorPicker(b, '').then(c => { if (c != null) { this.restoreRange(r); this.textCmd('foreColor', c || root.WPaper.INK.black); } }); });
    x.color.classList.add('swatch-ic');
-   x.align = this.tb('align_left', '정렬', (e, b) => menu(b, [['justifyLeft', '왼쪽', 'align_left'], ['justifyCenter', '가운데', 'align_center'], ['justifyRight', '오른쪽', 'align_right'], ['justifyFull', '양쪽', 'align_justify']].map(([c, l, i]) => ({ label: l, icon: i, value: c }))).then(c => c && this.textCmd(c)));
-   x.valign = this.tb('valign', '세로 맞춤', (e, b) => menu(b, [['top', '위'], ['middle', '가운데'], ['bottom', '아래']].map(([v, l]) => ({ label: l, value: v }))).then(v => v && this.setProp('valign', v)));
-   x.bullets = this.tb('list_bullet', '글머리 기호', () => this.textCmd('insertUnorderedList'));
-   x.numbers = this.tb('list_number', '번호 매기기', () => this.textCmd('insertOrderedList'));
+   x.align = this.tb('align_left', WT('정렬'), (e, b) => menu(b, [['justifyLeft', WT('왼쪽'), 'align_left'], ['justifyCenter', WT('가운데'), 'align_center'], ['justifyRight', WT('오른쪽'), 'align_right'], ['justifyFull', WT('양쪽'), 'align_justify']].map(([c, l, i]) => ({ label: l, icon: i, value: c }))).then(c => c && this.textCmd(c)));
+   x.valign = this.tb('valign', WT('세로 맞춤'), (e, b) => menu(b, [['top', WT('위')], ['middle', WT('가운데')], ['bottom', WT('아래')]].map(([v, l]) => ({ label: l, value: v }))).then(v => v && this.setProp('valign', v)));
+   x.bullets = this.tb('list_bullet', WT('글머리 기호'), () => this.textCmd('insertUnorderedList'));
+   x.numbers = this.tb('list_number', WT('번호 매기기'), () => this.textCmd('insertOrderedList'));
    // object
-   x.fill = this.tb('fill', '채우기 색상', (e, b) => colorPicker(b, '', { none: '투명' }).then(c => { if (c != null) this.setProp('fill', c ? c.replace('#', '').toUpperCase() : ''); }));
+   x.fill = this.tb('fill', WT('채우기 색상'), (e, b) => colorPicker(b, '', { none: WT('투명') }).then(c => { if (c != null) this.setProp('fill', c ? c.replace('#', '').toUpperCase() : ''); }));
    x.fill.classList.add('swatch-ic');
-   x.stroke = this.tb('borders', '테두리 색상', (e, b) => colorPicker(b, '', { none: '없음' }).then(c => { if (c != null) this.setProp('stroke', c ? c.replace('#', '').toUpperCase() : ''); }));
-   x.arrange = this.tb('layers', '정렬', (e, b) => menu(b, this.arrangeItems()));
-   x.del = this.tb('delete', '삭제', () => this.deleteItems(), 'Delete');
+   x.stroke = this.tb('borders', WT('테두리 색상'), (e, b) => colorPicker(b, '', { none: WT('없음') }).then(c => { if (c != null) this.setProp('stroke', c ? c.replace('#', '').toUpperCase() : ''); }));
+   x.arrange = this.tb('layers', WT('정렬'), (e, b) => menu(b, this.arrangeItems()));
+   x.del = this.tb('delete', WT('삭제'), () => this.deleteItems(), 'Delete');
    // slide
-   x.styleBtn = this.tb('palette', '도형 스타일', () => this.stylePanel());
-   x.animBtn = this.tb('animate', '애니메이션', () => this.animPanel());
-   x.bg = button('배경', { kind: 'text xs', onclick: () => this.backgroundPanel() });
-   x.theme = button('테마', { kind: 'text xs', onclick: () => this.themePanel() });
-   x.trans = button('전환', { kind: 'text xs', onclick: () => this.transitionPanel() });
+   x.styleBtn = this.tb('palette', WT('도형 스타일'), () => this.stylePanel());
+   x.animBtn = this.tb('animate', WT('애니메이션'), () => this.animPanel());
+   x.bg = button(WT('배경'), { kind: 'text xs', onclick: () => this.backgroundPanel() });
+   x.theme = button(WT('테마'), { kind: 'text xs', onclick: () => this.themePanel() });
+   x.trans = button(WT('전환'), { kind: 'text xs', onclick: () => this.transitionPanel() });
    x.groupText = h('span.tb-group', null, sep(), x.font, sep(), x.size, sep(), x.bold, x.italic, x.underline, x.color, sep(), x.align, x.valign, x.bullets, x.numbers);
    x.groupObj = h('span.tb-group', null, sep(), x.fill, x.stroke, x.styleBtn, x.animBtn, x.arrange, x.del);
    x.groupSlide = h('span.tb-group', null, sep(), x.bg, x.theme, x.trans);
    t.append(x.newSlide, x.undo, x.redo, x.print, sep(), x.zoom, x.sorter, x.grid, x.layersBtn, sep(), x.text, x.image, x.table, x.chart, x.shape, x.line, x.groupText, x.groupObj, x.groupSlide);
-   const present = button('슬라이드쇼', { kind: 'tonal xs', icon: 'play', onclick: () => this.present(this.cur) });
+   const present = button(WT('슬라이드쇼'), { kind: 'tonal xs', icon: 'play', onclick: () => this.present(this.cur) });
    present.classList.add('sl-present-btn');
    this.ctx.app.ui.actions.append(present);
   }
@@ -302,7 +316,7 @@
    this.slides.forEach((s, i) => {
     if (typeof s.section === 'string') strip.append(SEC.head(this, i));
     const thumb = h('div.sl-thumb');
-    const card = h('button.sl-card' + (i === this.cur ? '.on' : '') + (s.skip ? '.skip' : ''), { type: 'button', draggable: 'true', 'aria-label': (i + 1) + '번 슬라이드' }, h('span.num', { text: String(i + 1) }), thumb);
+    const card = h('button.sl-card' + (i === this.cur ? '.on' : '') + (s.skip ? '.skip' : ''), { type: 'button', draggable: 'true', 'aria-label': WT('{0}번 슬라이드', i + 1) }, h('span.num', { text: String(i + 1) }), thumb);
     const mini = slideNode(s, this.size, false);
     thumb.append(mini);
     requestAnimationFrame(() => this.scaleThumb(thumb));
@@ -316,7 +330,7 @@
     card.hidden = SEC.hidden(this, i);
     strip.append(card);
    });
-   const add = h('button.sl-add.sl', { type: 'button', 'aria-label': '새 슬라이드', html: icon('add') });
+   const add = h('button.sl-add.sl', { type: 'button', 'aria-label': WT('새 슬라이드'), html: icon('add') });
    add.addEventListener('click', () => this.addSlide(this.cur === 0 && this.slides.length === 1 ? 'body' : (this.slide.layout || 'body')));
    strip.append(add);
    const on = strip.querySelector('.sl-card.on'); if (on) on.scrollIntoView({ block: 'nearest' });
@@ -357,7 +371,7 @@
    this.holder.style.margin = pad + 'px';
    this.holder.style.width = this.size.w * z + 'px'; this.holder.style.height = this.size.h * z + 'px';
    this.slideEl.style.transform = 'scale(' + z + ')';
-   this.tbEls.zoom.set(this.zoom === 'fit' ? '맞춤' : this.zoom + '%');
+   this.tbEls.zoom.set(this.zoom === 'fit' ? WT('맞춤') : this.zoom + '%');
    this.drawSelection();
    this.strip.querySelectorAll('.sl-thumb').forEach(t => this.scaleThumb(t));
   }
@@ -440,14 +454,14 @@
    if (prev !== i) root.WMotion.animate(this.slideEl, [{ opacity: .4 }, { opacity: 1 }], 'fast-effects');
   }
   layoutMenu(anchor) {
-   menu(anchor, [{ header: '레이아웃' },
-    { label: '제목', value: 'title' }, { label: '제목 및 본문', value: 'body' }, { label: '제목만', value: 'titleOnly' }, { label: '두 열', value: 'two' }, { label: '비교', value: 'compare' }, { label: '글과 그림', value: 'picture' }, { label: '구역 제목', value: 'section' }, { label: '빈 슬라이드', value: 'blank' }]).then(v => v && this.addSlide(v));
+   menu(anchor, [{ header: WT('레이아웃') },
+    { label: WT('제목'), value: 'title' }, { label: WT('제목 및 본문'), value: 'body' }, { label: WT('제목만'), value: 'titleOnly' }, { label: WT('두 열'), value: 'two' }, { label: WT('비교'), value: 'compare' }, { label: WT('글과 그림'), value: 'picture' }, { label: WT('구역 제목'), value: 'section' }, { label: WT('빈 슬라이드'), value: 'blank' }]).then(v => v && this.addSlide(v));
   }
   layout(kind) {
    const more = root.WSlideLayout.boxes(this, kind); if (more) return more;
    const W = this.size.w, H = this.size.h, m = Math.round(W * 0.07);
    const t = (x, y, w, hh, html, ph) => ({ id: uid(), type: 'text', x, y, w, h: hh, html, placeholder: ph });
-   if (kind === 'title') return [t(m, H * 0.3, W - 2 * m, H * 0.22, '<p style="text-align:center"><span style="font-size:40pt"></span></p>', 'title'), t(m, H * 0.55, W - 2 * m, H * 0.12, '<p style="text-align:center"><span style="font-size:20pt;color:#5F6368"></span></p>', 'subtitle')];
+   if (kind === 'title') return [t(m, H * 0.3, W - 2 * m, H * 0.22, '<p style="text-align:center"><span style="font-size:40pt"></span></p>', 'title'), t(m, H * 0.55, W - 2 * m, H * 0.12, '<p style="text-align:center"><span style="font-size:20pt;color:' + root.WPaper.INK.sub + '"></span></p>', 'subtitle')];
    if (kind === 'body') return [t(m, H * 0.08, W - 2 * m, H * 0.16, '<p><span style="font-size:32pt"></span></p>', 'title'), t(m, H * 0.28, W - 2 * m, H * 0.62, '<ul><li><span style="font-size:20pt"></span></li></ul>', 'body')];
    if (kind === 'titleOnly') return [t(m, H * 0.08, W - 2 * m, H * 0.16, '<p><span style="font-size:32pt"></span></p>', 'title')];
    if (kind === 'two') { const cw = (W - 3 * m) / 2; return [t(m, H * 0.08, W - 2 * m, H * 0.16, '<p><span style="font-size:32pt"></span></p>', 'title'), t(m, H * 0.28, cw, H * 0.62, '<ul><li><span style="font-size:18pt"></span></li></ul>', 'body'), t(m * 2 + cw, H * 0.28, cw, H * 0.62, '<ul><li><span style="font-size:18pt"></span></li></ul>', 'body')]; }
@@ -473,19 +487,19 @@
   moveSlide(from, to, join) { const S = root.WSections; S.leave(this.slides, from); const [s] = this.slides.splice(from, 1); this.slides.splice(to, 0, s); if (join || to === 0) S.enter(this.slides, to); S.norm(this.slides); this.cur = to; this.renderStrip(); this.renderSlide(); this.changed(true); }
   slideItems() {
    return [
-    { label: '새 슬라이드', icon: 'new_slide', key: 'Ctrl+M', run: () => this.addSlide('body') },
-    { label: '슬라이드 복제', icon: 'duplicate', run: () => this.duplicateSlide() },
-    { label: '레이아웃 바꾸기…', icon: 'grid_view', run: () => root.WSlideLayout.open(this) },
-    { label: '긴 슬라이드 나누기…', icon: 'page_break', run: () => root.WSlideSplit.open(this) },
-    { label: '슬라이드 삭제', icon: 'delete', run: () => this.deleteSlide() },
-    { label: this.slide.skip ? '슬라이드 건너뛰기 해제' : '슬라이드 건너뛰기', icon: 'eye', run: () => { this.slide.skip = !this.slide.skip || undefined; if (!this.slide.skip) delete this.slide.skip; this.renderStrip(); this.changed(); } },
+    { label: WT('새 슬라이드'), icon: 'new_slide', key: 'Ctrl+M', run: () => this.addSlide('body') },
+    { label: WT('슬라이드 복제'), icon: 'duplicate', run: () => this.duplicateSlide() },
+    { label: WT('레이아웃 바꾸기…'), icon: 'grid_view', run: () => root.WSlideLayout.open(this) },
+    { label: WT('긴 슬라이드 나누기…'), icon: 'page_break', run: () => root.WSlideSplit.open(this) },
+    { label: WT('슬라이드 삭제'), icon: 'delete', run: () => this.deleteSlide() },
+    { label: this.slide.skip ? WT('슬라이드 건너뛰기 해제') : WT('슬라이드 건너뛰기'), icon: 'eye', run: () => { this.slide.skip = !this.slide.skip || undefined; if (!this.slide.skip) delete this.slide.skip; this.renderStrip(); this.changed(); } },
     '-',
-    { label: '위로 이동', icon: 'move_up', disabled: this.cur === 0, run: () => this.moveSlide(this.cur, this.cur - 1) },
-    { label: '아래로 이동', icon: 'move_down', disabled: this.cur === this.slides.length - 1, run: () => this.moveSlide(this.cur, this.cur + 1) },
-    { label: '구역', icon: 'layers_list', sub: () => root.WSections.items(this, this.cur) },
+    { label: WT('위로 이동'), icon: 'move_up', disabled: this.cur === 0, run: () => this.moveSlide(this.cur, this.cur - 1) },
+    { label: WT('아래로 이동'), icon: 'move_down', disabled: this.cur === this.slides.length - 1, run: () => this.moveSlide(this.cur, this.cur + 1) },
+    { label: WT('구역'), icon: 'layers_list', sub: () => root.WSections.items(this, this.cur) },
     '-',
-    { label: '배경 변경…', icon: 'palette', run: () => this.backgroundPanel() },
-    { label: '전환…', icon: 'transition', run: () => this.transitionPanel() }];
+    { label: WT('배경 변경…'), icon: 'palette', run: () => this.backgroundPanel() },
+    { label: WT('전환…'), icon: 'transition', run: () => this.transitionPanel() }];
   }
 
   // ---------- items ----------
@@ -509,9 +523,9 @@
   addTable() {
    const W = this.size.w, H = this.size.h;
    const rows = [
-    [{ html: '<p><b>항목</b></p>', bg: 'E8F0FE' }, { html: '<p><b>1분기</b></p>', bg: 'E8F0FE' }, { html: '<p><b>2분기</b></p>', bg: 'E8F0FE' }],
-    [{ html: '<p>매출</p>' }, { html: '<p>120</p>' }, { html: '<p>145</p>' }],
-    [{ html: '<p>비용</p>' }, { html: '<p>80</p>' }, { html: '<p>92</p>' }]
+    [{ html: WT('<p><b>항목</b></p>'), bg: 'E8F0FE' }, { html: WT('<p><b>1분기</b></p>'), bg: 'E8F0FE' }, { html: WT('<p><b>2분기</b></p>'), bg: 'E8F0FE' }],
+    [{ html: WT('<p>매출</p>') }, { html: '<p>120</p>' }, { html: '<p>145</p>' }],
+    [{ html: WT('<p>비용</p>') }, { html: '<p>80</p>' }, { html: '<p>92</p>' }]
    ];
    this.addItem({ id: uid(), type: 'table', x: Math.round(W * 0.18), y: Math.round(H * 0.30), w: Math.round(W * 0.64), h: Math.round(H * 0.36), rows });
   }
@@ -523,9 +537,9 @@
   }
   async addImage(src) {
    if (!src) {
-    const img = await this.ctx.host.call('pickImage', {}).catch(e => { this.ctx.app.errorDialog('이미지를 넣지 못했습니다', e); return null; });
+    const img = await this.ctx.host.call('pickImage', {}).catch(e => { this.ctx.app.errorDialog(WT('이미지를 넣지 못했습니다'), e); return null; });
     if (!img || !img.data) return;
-    const mime = /\.png$/i.test(img.name) ? 'image/png' : /\.gif$/i.test(img.name) ? 'image/gif' : /\.webp$/i.test(img.name) ? 'image/webp' : /\.svg$/i.test(img.name) ? 'image/svg+xml' : 'image/jpeg';
+    const mime = root.WFormats.mimeOf(root.WFormats.extOf(img.name));
     src = 'data:' + mime + ';base64,' + img.data;
    }
    const p = new Image();
@@ -535,7 +549,7 @@
     const w = Math.round(p.naturalWidth * k), hh = Math.round(p.naturalHeight * k);
     this.addItem({ id: uid(), type: 'image', x: Math.round((W - w) / 2), y: Math.round((H - hh) / 2), w, h: hh, src });
    };
-   p.onerror = () => snackbar('이미지를 읽지 못했습니다.');
+   p.onerror = () => snackbar(WT('이미지를 읽지 못했습니다.'));
    p.src = src;
   }
   deleteItems() {
@@ -565,7 +579,7 @@
     f.align = cs.textAlign;
    }
    this.formatClip = f;
-   snackbar('서식을 복사했습니다. 다른 개체를 고르고 Ctrl+Shift+V를 누르세요.');
+   snackbar(WT('서식을 복사했습니다. 다른 개체를 고르고 Ctrl+Shift+V를 누르세요.'));
   }
   pasteFormat() {
    const f = this.formatClip, sel = this.items(); if (!f || !sel.length) return;
@@ -636,30 +650,30 @@
    };
    const hasGroup = sel.some(i => i.groupId);
    return [
-    { label: '그룹화', icon: 'group', key: 'Ctrl+G', disabled: sel.length < 2, run: () => this.groupSelected() },
-    { label: '그룹 해제', icon: 'ungroup', key: 'Ctrl+Shift+G', disabled: !hasGroup, run: () => this.ungroupSelected() }, '-',
-    { label: '맨 앞으로 가져오기', icon: 'bring_front', key: 'Ctrl+Shift+↑', run: z((rest, s) => rest.concat(s)) },
-    { label: '앞으로 가져오기', icon: 'move_up', key: 'Ctrl+↑', run: nudge(1) },
-    { label: '뒤로 보내기', icon: 'move_down', key: 'Ctrl+↓', run: nudge(-1) },
-    { label: '맨 뒤로 보내기', icon: 'send_back', key: 'Ctrl+Shift+↓', run: z((rest, s) => s.concat(rest)) },
+    { label: WT('그룹화'), icon: 'group', key: 'Ctrl+G', disabled: sel.length < 2, run: () => this.groupSelected() },
+    { label: WT('그룹 해제'), icon: 'ungroup', key: 'Ctrl+Shift+G', disabled: !hasGroup, run: () => this.ungroupSelected() }, '-',
+    { label: WT('맨 앞으로 가져오기'), icon: 'bring_front', key: 'Ctrl+Shift+↑', run: z((rest, s) => rest.concat(s)) },
+    { label: WT('앞으로 가져오기'), icon: 'move_up', key: 'Ctrl+↑', run: nudge(1) },
+    { label: WT('뒤로 보내기'), icon: 'move_down', key: 'Ctrl+↓', run: nudge(-1) },
+    { label: WT('맨 뒤로 보내기'), icon: 'send_back', key: 'Ctrl+Shift+↓', run: z((rest, s) => s.concat(rest)) },
     '-',
-    { label: '슬라이드 가로 가운데', icon: 'align_center', run: alignTo('cx') },
-    { label: '슬라이드 세로 가운데', icon: 'valign', run: alignTo('cy') },
-    { label: '선택 맞춤', sub: () => [['왼쪽', 'l'], ['가운데', 'c'], ['오른쪽', 'r'], ['위', 't'], ['중간', 'm'], ['아래', 'b']].map(([l, k]) => ({ label: l, disabled: sel.length < 2, run: alignSel(k) })) },
-    { label: '균등 배치', sub: () => [{ label: '가로 균등 배치', disabled: sel.length < 3, run: distribute('h') }, { label: '세로 균등 배치', disabled: sel.length < 3, run: distribute('v') }] },
+    { label: WT('슬라이드 가로 가운데'), icon: 'align_center', run: alignTo('cx') },
+    { label: WT('슬라이드 세로 가운데'), icon: 'valign', run: alignTo('cy') },
+    { label: WT('선택 맞춤'), sub: () => [[WT('왼쪽'), 'l'], [WT('가운데'), 'c'], [WT('오른쪽'), 'r'], [WT('위'), 't'], [WT('중간'), 'm'], [WT('아래'), 'b']].map(([l, k]) => ({ label: l, disabled: sel.length < 2, run: alignSel(k) })) },
+    { label: WT('균등 배치'), sub: () => [{ label: WT('가로 균등 배치'), disabled: sel.length < 3, run: distribute('h') }, { label: WT('세로 균등 배치'), disabled: sel.length < 3, run: distribute('v') }] },
     '-',
-    { label: '회전 초기화', icon: 'rotate', disabled: !sel.some(i => i.rot), run: () => { sel.forEach(i => { delete i.rot; this.refreshItem(i); }); this.drawSelection(); this.changed(); } }];
+    { label: WT('회전 초기화'), icon: 'rotate', disabled: !sel.some(i => i.rot), run: () => { sel.forEach(i => { delete i.rot; this.refreshItem(i); }); this.drawSelection(); this.changed(); } }];
   }
   groupSelected() {
    const sel = this.items(); if (sel.length < 2) return;
    const gid = 'g' + uid();
    sel.forEach(i => i.groupId = gid);
-   this.changed(); snackbar(sel.length + '개 개체를 그룹으로 묶었습니다.');
+   this.changed(); snackbar(WT('{0}개 개체를 그룹으로 묶었습니다.', sel.length));
   }
   ungroupSelected() {
    const sel = this.items(); if (!sel.length) return;
    sel.forEach(i => delete i.groupId);
-   this.changed(); snackbar('그룹을 해제했습니다.');
+   this.changed(); snackbar(WT('그룹을 해제했습니다.'));
   }
 
   // ---------- text editing ----------
@@ -928,21 +942,21 @@
    if (node && !this.selected.has(node.dataset.id)) { this.selected = new Set([node.dataset.id]); this.drawSelection(); this.syncToolbar(); }
    const sel = this.items();
    const td = e.target.closest('table.sl-tbl td');
-   const tableExtra = (sel.length === 1 && sel[0].type === 'table' && td) ? ['-', { label: '표 편집', icon: 'table', sub: () => this.tableContextItems(sel[0], td) }] : [];
-   const chartExtra = (sel.length === 1 && sel[0].type === 'chart') ? ['-', { label: '차트 데이터 편집…', icon: 'chart', run: () => this.editChartData(sel[0]) }] : [];
-   const imgExtra = sel.length === 1 && sel[0].type === 'image' ? ['-', sel[0].qr ? { label: 'QR 코드 고치기…', icon: 'grid_view', run: () => root.WQrCode.slides(this, sel[0]) } : { label: '이미지 자르기…', icon: 'crop', run: () => this.cropImage(sel[0]) }] : [];
-   const diaExtra = sel.length && sel[0].dia ? ['-', { label: '도해 고치기…', icon: 'shapes', run: () => root.WDiagrams.open(this) }] : [];
+   const tableExtra = (sel.length === 1 && sel[0].type === 'table' && td) ? ['-', { label: WT('표 편집'), icon: 'table', sub: () => this.tableContextItems(sel[0], td) }] : [];
+   const chartExtra = (sel.length === 1 && sel[0].type === 'chart') ? ['-', { label: WT('차트 데이터 편집…'), icon: 'chart', run: () => this.editChartData(sel[0]) }] : [];
+   const imgExtra = sel.length === 1 && sel[0].type === 'image' ? ['-', sel[0].qr ? { label: WT('QR 코드 고치기…'), icon: 'grid_view', run: () => root.WQrCode.slides(this, sel[0]) } : { label: WT('이미지 자르기…'), icon: 'crop', run: () => this.cropImage(sel[0]) }] : [];
+   const diaExtra = sel.length && sel[0].dia ? ['-', { label: WT('도해 고치기…'), icon: 'shapes', run: () => root.WDiagrams.open(this) }] : [];
    const items = sel.length ? [
-    { label: '잘라내기', icon: 'cut', key: 'Ctrl+X', run: () => { this.clip = clone(sel); this.deleteItems(); } },
-    { label: '복사', icon: 'copy', key: 'Ctrl+C', run: () => { this.clip = clone(sel); } },
-    { label: '붙여넣기', icon: 'paste', key: 'Ctrl+V', disabled: !this.clip, run: () => { const copies = this.clip.map(i => Object.assign(clone(i), { id: uid(), x: i.x + 16, y: i.y + 16 })); this.clip = copies; this.slide.items.push(...copies); this.selected = new Set(copies.map(c => c.id)); this.renderSlide(); this.changed(); } },
-    { label: '복제', icon: 'duplicate', key: 'Ctrl+D', run: () => this.duplicateItems() },
-    { label: '서식 복사', icon: 'paint', key: 'Ctrl+Shift+C', run: () => this.copyFormat() },
-    { label: '서식 붙여넣기', icon: 'paint', key: 'Ctrl+Shift+V', disabled: !this.formatClip, run: () => this.pasteFormat() },
-    { label: '삭제', icon: 'delete', key: 'Delete', run: () => this.deleteItems() }, '-',
-    { label: sel[0].link ? '링크 고치기…' : '링크 걸기…', icon: 'link', run: () => root.WSlideLink.open(this) },
-    { label: '정렬', icon: 'layers', sub: () => this.arrangeItems() }].concat(tableExtra, chartExtra, imgExtra, diaExtra) : [
-    { label: '붙여넣기', icon: 'paste', key: 'Ctrl+V', disabled: !this.clip, run: () => { const copies = this.clip.map(i => Object.assign(clone(i), { id: uid() })); this.slide.items.push(...copies); this.selected = new Set(copies.map(c => c.id)); this.renderSlide(); this.changed(); } }, '-'].concat(this.slideItems());
+    { label: WT('잘라내기'), icon: 'cut', key: 'Ctrl+X', run: () => { this.clip = clone(sel); this.deleteItems(); } },
+    { label: WT('복사'), icon: 'copy', key: 'Ctrl+C', run: () => { this.clip = clone(sel); } },
+    { label: WT('붙여넣기'), icon: 'paste', key: 'Ctrl+V', disabled: !this.clip, run: () => { const copies = this.clip.map(i => Object.assign(clone(i), { id: uid(), x: i.x + 16, y: i.y + 16 })); this.clip = copies; this.slide.items.push(...copies); this.selected = new Set(copies.map(c => c.id)); this.renderSlide(); this.changed(); } },
+    { label: WT('복제'), icon: 'duplicate', key: 'Ctrl+D', run: () => this.duplicateItems() },
+    { label: WT('서식 복사'), icon: 'paint', key: 'Ctrl+Shift+C', run: () => this.copyFormat() },
+    { label: WT('서식 붙여넣기'), icon: 'paint', key: 'Ctrl+Shift+V', disabled: !this.formatClip, run: () => this.pasteFormat() },
+    { label: WT('삭제'), icon: 'delete', key: 'Delete', run: () => this.deleteItems() }, '-',
+    { label: sel[0].link ? WT('링크 고치기…') : WT('링크 걸기…'), icon: 'link', run: () => root.WSlideLink.open(this) },
+    { label: WT('정렬'), icon: 'layers', sub: () => this.arrangeItems() }].concat(tableExtra, chartExtra, imgExtra, diaExtra) : [
+    { label: WT('붙여넣기'), icon: 'paste', key: 'Ctrl+V', disabled: !this.clip, run: () => { const copies = this.clip.map(i => Object.assign(clone(i), { id: uid() })); this.slide.items.push(...copies); this.selected = new Set(copies.map(c => c.id)); this.renderSlide(); this.changed(); } }, '-'].concat(this.slideItems());
    menu({ x: e.clientX, y: e.clientY }, items);
   }
 
@@ -950,7 +964,7 @@
   panel(title, content) {
    const p = this.side;
    p.hidden = false; p.innerHTML = '';
-   p.append(h('header', null, h('h3', { text: title }), iconButton('close', '닫기', () => { p.hidden = true; this.fit(); })), h('div.scroll', null, content));
+   p.append(h('header', null, h('h3', { text: title }), iconButton('close', WT('닫기'), () => { p.hidden = true; this.fit(); })), h('div.scroll', null, content));
    root.WMotion.animate(p, [{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], 'default-spatial');
    setTimeout(() => this.fit(), 0);
   }
@@ -976,9 +990,9 @@
    const sel = this.items(); if (!sel.length) return;
    const it = sel[0];
    const box = h('div.stack', { style: { gap: '12px' } });
-   const sw = h('input', { type: 'range', min: '1', max: '8', value: String(it.strokeW || 2) });
+   const sw = h('input', { type: 'range', min: '0.5', max: '8', step: '0.5', value: String(it.strokeW || root.WPaper.SLIDE.line) });
    sw.oninput = () => { sel.forEach(x => { x.strokeW = +sw.value; this.refreshItem(x); }); this.changed(); };
-   const dash = h('select', null, [['solid', '실선'], ['dash', '파선'], ['dot', '점선']].map(([v, l]) => h('option', { value: v, text: l, selected: (it.strokeDash || 'solid') === v || null })));
+   const dash = h('select', null, [['solid', WT('실선')], ['dash', WT('파선')], ['dot', WT('점선')]].map(([v, l]) => h('option', { value: v, text: l, selected: (it.strokeDash || 'solid') === v || null })));
    dash.onchange = () => { sel.forEach(x => { x.strokeDash = dash.value === 'solid' ? undefined : dash.value; this.refreshItem(x); }); this.changed(); };
    const op = h('input', { type: 'range', min: '20', max: '100', value: String(Math.round((it.opacity != null ? it.opacity : 1) * 100)) });
    op.oninput = () => { sel.forEach(x => { x.opacity = +op.value / 100; if (x.opacity >= 1) delete x.opacity; this.refreshItem(x); }); this.changed(); };
@@ -989,13 +1003,13 @@
    const bdCol = h('input', { type: 'color', value: '#' + (it.stroke || '1F1F1F'), style: { width: '48px', height: '28px', border: '0', padding: '0' } });
    bdCol.oninput = () => { sel.forEach(x => { x.stroke = bdCol.value.replace('#', '').toUpperCase(); this.refreshItem(x); }); this.changed(); };
    box.append(
-    h('div.field', null, h('label', { text: '모서리 둥글기 (이미지)' }), rad),
-    h('div.row', null, h('span', { text: '테두리 색' }), bdCol),
-    h('div.field', null, h('label', { text: '선 굵기' }), sw),
-    h('div.field', null, h('label', { text: '선 종류' }), dash),
-    h('div.field', null, h('label', { text: '불투명도' }), op),
-    h('label.row', null, shd, h('span', { text: '그림자 효과' })));
-   this.panel('도형·이미지 스타일', box);
+    h('div.field', null, h('label', { text: WT('모서리 둥글기 (이미지)') }), rad),
+    h('div.row', null, h('span', { text: WT('테두리 색') }), bdCol),
+    h('div.field', null, h('label', { text: WT('선 굵기') }), sw),
+    h('div.field', null, h('label', { text: WT('선 종류') }), dash),
+    h('div.field', null, h('label', { text: WT('불투명도') }), op),
+    h('label.row', null, shd, h('span', { text: WT('그림자 효과') })));
+   this.panel(WT('도형·이미지 스타일'), box);
   }
   animPanel() {
    const sel = this.items(); if (!sel.length) return;
@@ -1012,8 +1026,8 @@
     };
     group.append(b);
    });
-   box.append(h('p.t-body-m', { text: '선택한 개체가 슬라이드쇼에서 클릭할 때 나타나는 효과입니다.' }), group);
-   this.panel('애니메이션', box);
+   box.append(h('p.t-body-m', { text: WT('선택한 개체가 슬라이드쇼에서 클릭할 때 나타나는 효과입니다.') }), group);
+   this.panel(WT('애니메이션'), box);
   }
   themePanel() {
    const box = h('div.sl-themes');
@@ -1025,16 +1039,16 @@
      this.theme = clone(th);
      this.slides.forEach(s => { s.bg = th.bg; delete s.bgImage; readable(s, th); });
      this.renderStrip(); this.renderSlide(); this.changed(true);
-     snackbar('‘' + th.name + '’ 테마를 적용했습니다.');
+     snackbar(WT('‘{0}’ 테마를 적용했습니다.', th.name));
     };
     box.append(card);
    });
-   const masterBtn = button(this.editingMaster ? '마스터 편집 끝내기' : '슬라이드 마스터 편집', { kind: 'outlined', onclick: () => { this.toggleMaster(); } });
-   this.panel('테마 및 마스터', h('div.stack', { style: { gap: '12px' } }, box, masterBtn));
+   const masterBtn = button(this.editingMaster ? WT('마스터 편집 끝내기') : WT('슬라이드 마스터 편집'), { kind: 'outlined', onclick: () => { this.toggleMaster(); } });
+   this.panel(WT('테마 및 마스터'), h('div.stack', { style: { gap: '12px' } }, box, masterBtn));
   }
   toggleMaster() {
    this.editingMaster = !this.editingMaster;
-   if (this.editingMaster) snackbar('마스터 모드: 추가/수정한 로고·바닥글을 종료 시 전체 슬라이드에 복제합니다.');
+   if (this.editingMaster) snackbar(WT('마스터 모드: 추가/수정한 로고·바닥글을 종료 시 전체 슬라이드에 복제합니다.'));
    else {
     const footer = this.slide.items.filter(it => it.role === 'masterFooter');
     if (footer.length) this.slides.forEach((s, i) => { if (i !== this.cur) { s.items = s.items.filter(x => x.role !== 'masterFooter').concat(clone(footer).map(x => Object.assign(x, { id: uid() }))); } });
@@ -1044,26 +1058,26 @@
   }
   backgroundPanel() {
    const sw = h('div', { style: { display: 'grid', gap: '12px' } });
-   const colorBtn = button('색상 선택', { kind: 'tonal', icon: 'palette' });
-   colorBtn.onclick = () => colorPicker(colorBtn, this.slide.bg ? '#' + this.slide.bg : '#FFFFFF').then(c => { if (c != null) { this.slide.bg = c ? c.replace('#', '').toUpperCase() : 'FFFFFF'; this.slideEl.style.background = '#' + this.slide.bg; this.changed(); } });
-   const imgBtn = button('이미지 선택', { kind: 'tonal', icon: 'image' });
-   imgBtn.onclick = async () => { const img = await this.ctx.host.call('pickImage', {}).catch(() => null); if (!img || !img.data) return; const mime = /\.png$/i.test(img.name) ? 'image/png' : 'image/jpeg'; this.slide.bgImage = 'data:' + mime + ';base64,' + img.data; this.renderSlide(); this.changed(); };
-   const reset = button('배경 초기화', { kind: 'text', onclick: () => { this.slide.bg = 'FFFFFF'; delete this.slide.bgImage; this.renderSlide(); this.changed(); } });
-   const all = button('모든 슬라이드에 적용', { kind: 'outlined', onclick: () => { for (const s of this.slides) { s.bg = this.slide.bg; if (this.slide.bgImage) s.bgImage = this.slide.bgImage; else delete s.bgImage; } this.renderStrip(); this.changed(true); snackbar('모든 슬라이드에 배경을 적용했습니다.'); } });
-   sw.append(h('p.t-body-m', { text: '이 슬라이드의 배경을 바꿉니다. 배경 이미지는 PPTX로 저장할 때 색상으로 바뀔 수 있습니다.' }), colorBtn, imgBtn, reset, all);
-   this.panel('배경', sw);
+   const colorBtn = button(WT('색상 선택'), { kind: 'tonal', icon: 'palette' });
+   colorBtn.onclick = () => colorPicker(colorBtn, this.slide.bg ? '#' + this.slide.bg : root.WPaper.INK.white).then(c => { if (c != null) { this.slide.bg = c ? c.replace('#', '').toUpperCase() : 'FFFFFF'; this.slideEl.style.background = '#' + this.slide.bg; this.changed(); } });
+   const imgBtn = button(WT('이미지 선택'), { kind: 'tonal', icon: 'image' });
+   imgBtn.onclick = async () => { const img = await this.ctx.host.call('pickImage', {}).catch(e => { this.ctx.app.errorDialog(WT('이미지를 넣지 못했습니다'), e); return null; }); if (!img || !img.data) return; const mime = root.WFormats.mimeOf(root.WFormats.extOf(img.name)); this.slide.bgImage = 'data:' + mime + ';base64,' + img.data; this.renderSlide(); this.changed(); };
+   const reset = button(WT('배경 초기화'), { kind: 'text', onclick: () => { this.slide.bg = 'FFFFFF'; delete this.slide.bgImage; this.renderSlide(); this.changed(); } });
+   const all = button(WT('모든 슬라이드에 적용'), { kind: 'outlined', onclick: () => { for (const s of this.slides) { s.bg = this.slide.bg; if (this.slide.bgImage) s.bgImage = this.slide.bgImage; else delete s.bgImage; } this.renderStrip(); this.changed(true); snackbar(WT('모든 슬라이드에 배경을 적용했습니다.')); } });
+   sw.append(h('p.t-body-m', { text: WT('이 슬라이드의 배경을 바꿉니다. 배경 이미지는 PPTX로 저장할 때 색상으로 바뀔 수 있습니다.') }), colorBtn, imgBtn, reset, all);
+   this.panel(WT('배경'), sw);
   }
   transitionPanel() {
    const box = h('div', { style: { display: 'grid', gap: '8px' } });
    const group = h('div.seg');
    TRANSITIONS.forEach(([v, l]) => { const b = h('button.sl', { type: 'button', text: l, 'aria-pressed': String((this.slide.transition || '') === v) }); b.onclick = () => { this.slide.transition = v; group.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); this.changed(); if (v) this.previewTransition(); }; group.append(b); });
-   const secs = h('input', { type: 'number', min: '0', max: '3600', step: '1', value: this.slide.advance || '', placeholder: '사용 안 함', 'aria-label': '자동으로 넘기기 (초)' });
+   const secs = h('input', { type: 'number', min: '0', max: '3600', step: '1', value: this.slide.advance || '', placeholder: WT('사용 안 함'), 'aria-label': WT('자동으로 넘기기 (초)') });
    secs.oninput = () => { const v = Math.min(3600, Math.max(0, +secs.value || 0)); if (v) this.slide.advance = v; else delete this.slide.advance; this.ctx.changed(); this.snapLater(); };
-   box.append(h('p.t-body-m', { text: '이 슬라이드가 나타날 때의 효과입니다.' }), group,
-    h('div.field', null, h('label', { text: '자동으로 넘기기 (초)' }), secs),
-    button('모든 슬라이드에 적용', { kind: 'outlined', onclick: () => { this.slides.forEach(s => { s.transition = this.slide.transition || ''; if (this.slide.advance) s.advance = this.slide.advance; else delete s.advance; }); this.changed(); snackbar('모든 슬라이드에 전환 효과와 자동 넘기기를 적용했습니다.'); } }),
-    button('재생', { kind: 'text', icon: 'play', onclick: () => this.previewTransition() }));
-   this.panel('슬라이드 전환', box);
+   box.append(h('p.t-body-m', { text: WT('이 슬라이드가 나타날 때의 효과입니다.') }), group,
+    h('div.field', null, h('label', { text: WT('자동으로 넘기기 (초)') }), secs),
+    button(WT('모든 슬라이드에 적용'), { kind: 'outlined', onclick: () => { this.slides.forEach(s => { s.transition = this.slide.transition || ''; if (this.slide.advance) s.advance = this.slide.advance; else delete s.advance; }); this.changed(); snackbar(WT('모든 슬라이드에 전환 효과와 자동 넘기기를 적용했습니다.')); } }),
+    button(WT('재생'), { kind: 'text', icon: 'play', onclick: () => this.previewTransition() }));
+   this.panel(WT('슬라이드 전환'), box);
   }
   previewTransition() { const t = this.slide.transition; if (t) transitionIn(this.slideEl, t, false); }
 
@@ -1071,7 +1085,7 @@
   present(start, loop, rehearse, only) {
    if (this.editingEl) this.stopEdit();
    const order = this.slides.map((s, i) => i).filter(i => !this.slides[i].skip && (!only || only(i)));
-   if (!order.length) { snackbar('건너뛰지 않는 슬라이드가 없습니다.'); return; }
+   if (!order.length) { snackbar(WT('건너뛰지 않는 슬라이드가 없습니다.')); return; }
    let pos = Math.max(0, order.indexOf(start)); if (order.indexOf(start) < 0) pos = 0;
    const veil = h('div.sl-show', { tabindex: '0' });
    const frame = h('div.sl-showframe');
@@ -1087,26 +1101,26 @@
    const times = {}; let since = 0; // rehearsal: seconds spent on each slide
    const lap = () => { if (!rehearse || paused) return; const now = performance.now(), i = order[pos]; if (since && !frame.querySelector('.sl-end')) times[i] = (times[i] || 0) + (now - since) / 1000; since = now; };
    const waits = () => { if (rehearse) return 0; const s = this.slides[order[pos]], left = (s.items.filter(i => i.anim && !i.hidden).length + 1); return (s.advance || (loop ? 5 : 0)) / left; };
-   const timerIv = setInterval(() => { if (rehearse && paused) return; tSec++; slideSec++; if (reh) rehT.textContent = fmtT(slideSec) + ' · 전체 ' + fmtT(tSec); const w = waits(); if (w && !paused && !black && !tool && !kit.busy() && !frame.querySelector('.sl-end') && slideSec >= Math.max(1, Math.round(w * (animIdx + 1)))) step(1); timerEl.textContent = fmtT(tSec); sTimerEl.textContent = fmtT(slideSec); }, 1000);
-   const autoBtn = auto ? iconButton('pause', '자동 넘기기 멈춤 (S)', () => pause(), 'sm') : null;
-   const rehT = h('span', { text: '00:00 · 전체 00:00' }), rehB = rehearse ? iconButton('pause', '연습 멈춤 (S)', () => pause(), 'sm') : null, reh = rehearse ? h('div.sl-hud.sl-rehearse', { style: { opacity: '1', bottom: 'auto', left: '50%' } }, rehT, rehB) : null;
+   const timerIv = setInterval(() => { if (rehearse && paused) return; tSec++; slideSec++; if (reh) rehT.textContent = WT('{0} · 전체 {1}', fmtT(slideSec), fmtT(tSec)); const w = waits(); if (w && !paused && !black && !tool && !kit.busy() && !frame.querySelector('.sl-end') && slideSec >= Math.max(1, Math.round(w * (animIdx + 1)))) step(1); timerEl.textContent = fmtT(tSec); sTimerEl.textContent = fmtT(slideSec); }, 1000);
+   const autoBtn = auto ? iconButton('pause', WT('자동 넘기기 멈춤 (S)'), () => pause(), 'sm') : null;
+   const rehT = h('span', { text: WT('00:00 · 전체 00:00') }), rehB = rehearse ? iconButton('pause', WT('연습 멈춤 (S)'), () => pause(), 'sm') : null, reh = rehearse ? h('div.sl-hud.sl-rehearse', { style: { opacity: '1', bottom: 'auto', left: '50%' } }, rehT, rehB) : null;
    const hud = h('div.sl-hud', null,
-    iconButton('chevron_left', '이전', () => step(-1)),
+    iconButton('chevron_left', WT('이전'), () => step(-1)),
     h('span.cnt'),
-    iconButton('chevron_right', '다음', () => step(1)),
+    iconButton('chevron_right', WT('다음'), () => step(1)),
     autoBtn,
-    iconButton('laser', '레이저 포인터 (L)', () => setTool(tool === 'laser' ? '' : 'laser'), 'sm'),
-    iconButton('edit', '펜 (D)', () => setTool(tool === 'pen' ? '' : 'pen'), 'sm'),
-    iconButton('highlight', '형광펜 (H)', () => setTool(tool === 'hl' ? '' : 'hl'), 'sm'),
-    iconButton('undo', '마지막 필기 취소 (Z)', () => undoInk(), 'sm'), iconButton('clear', '이 슬라이드의 필기 지우기 (E)', () => clearInk(), 'sm'),
-    iconButton('zoom_in', '확대 (+, 마우스 휠)', () => zoomTo(zm.z >= 4 ? 1 : zm.z * 1.6), 'sm'),
-    iconButton('notes', '발표자 보기 (V)', () => togglePresenter(), 'sm'),
-    iconButton('history', '타이머 (T)', () => kit.open('time'), 'sm'),
-    iconButton('compare', '뽑기 (R)', () => kit.open('lots'), 'sm'),
-    iconButton('close', '끝내기', () => end()));
+    iconButton('laser', WT('레이저 포인터 (L)'), () => setTool(tool === 'laser' ? '' : 'laser'), 'sm'),
+    iconButton('edit', WT('펜 (D)'), () => setTool(tool === 'pen' ? '' : 'pen'), 'sm'),
+    iconButton('highlight', WT('형광펜 (H)'), () => setTool(tool === 'hl' ? '' : 'hl'), 'sm'),
+    iconButton('undo', WT('마지막 필기 취소 (Z)'), () => undoInk(), 'sm'), iconButton('clear', WT('이 슬라이드의 필기 지우기 (E)'), () => clearInk(), 'sm'),
+    iconButton('zoom_in', WT('확대 (+, 마우스 휠)'), () => zoomTo(zm.z >= 4 ? 1 : zm.z * 1.6), 'sm'),
+    iconButton('notes', WT('발표자 보기 (V)'), () => togglePresenter(), 'sm'),
+    iconButton('history', WT('타이머 (T)'), () => kit.open('time'), 'sm'),
+    iconButton('compare', WT('뽑기 (R)'), () => kit.open('lots'), 'sm'),
+    iconButton('close', WT('끝내기'), () => end()));
    veil.append(frame, ink, laser, presenter, hud); if (reh) veil.append(reh);
    document.body.append(veil); const kit = root.WShowTools.attach(veil);
-   const pause = () => { if (rehearse) { if (!paused) lap(); paused = !paused; since = performance.now(); rehB.innerHTML = icon(paused ? 'play' : 'pause'); rehB.setAttribute('aria-label', paused ? '연습 계속 (S)' : '연습 멈춤 (S)'); return; } if (!auto) return; paused = !paused; const b = autoBtn; b.innerHTML = icon(paused ? 'play' : 'pause'); b.setAttribute('aria-label', paused ? '자동 넘기기 계속 (S)' : '자동 넘기기 멈춤 (S)'); b.dataset.tip = b.getAttribute('aria-label'); };
+   const pause = () => { if (rehearse) { if (!paused) lap(); paused = !paused; since = performance.now(); rehB.innerHTML = icon(paused ? 'play' : 'pause'); rehB.setAttribute('aria-label', paused ? WT('연습 계속 (S)') : WT('연습 멈춤 (S)')); return; } if (!auto) return; paused = !paused; const b = autoBtn; b.innerHTML = icon(paused ? 'play' : 'pause'); b.setAttribute('aria-label', paused ? WT('자동 넘기기 계속 (S)') : WT('자동 넘기기 멈춤 (S)')); b.dataset.tip = b.getAttribute('aria-label'); };
    const setTool = t => {
     tool = t;
     ink.style.pointerEvents = (t === 'pen' || t === 'hl') ? 'auto' : 'none';
@@ -1146,13 +1160,13 @@
     const nxt = this.slides[order[pos + 1]];
     const nxtWrap = h('div.sl-pnext');
     if (nxt) { const m = slideNode(nxt, this.size, false); const sc = 220 / this.size.w; m.style.transform = 'scale(' + sc + ')'; m.style.transformOrigin = '0 0'; nxtWrap.style.height = Math.round(this.size.h * sc) + 'px'; nxtWrap.append(m); }
-    else nxtWrap.textContent = '마지막 슬라이드';
-    const resetTimers = button('초기화', { kind: 'text xs', onclick: () => { tSec = 0; slideSec = 0; timerEl.textContent = '00:00'; sTimerEl.textContent = '00:00'; } });
+    else nxtWrap.textContent = WT('마지막 슬라이드');
+    const resetTimers = button(WT('초기화'), { kind: 'text xs', onclick: () => { tSec = 0; slideSec = 0; timerEl.textContent = '00:00'; sTimerEl.textContent = '00:00'; } });
     presenter.append(
-     h('div.sl-prow', null, h('b', { text: '발표자 보기' }), resetTimers),
-     h('div.sl-timers', null, h('span', { text: '전체' }), timerEl, h('span', { text: '· 현재 슬라이드' }), sTimerEl),
-     h('div.t-label-m.muted', { text: '다음 슬라이드' }), nxtWrap,
-     h('div.t-label-m.muted', { text: '노트' }), h('div.sl-pnotes', { text: s.notes || '발표자 노트가 없습니다.' }));
+     h('div.sl-prow', null, h('b', { text: WT('발표자 보기') }), resetTimers),
+     h('div.sl-timers', null, h('span', { text: WT('전체') }), timerEl, h('span', { text: WT('· 현재 슬라이드') }), sTimerEl),
+     h('div.t-label-m.muted', { text: WT('다음 슬라이드') }), nxtWrap,
+     h('div.t-label-m.muted', { text: WT('노트') }), h('div.sl-pnotes', { text: s.notes || WT('발표자 노트가 없습니다.') }));
    };
    const togglePresenter = () => { presenterOn = !presenterOn; renderPresenter(); };
    const enterFs = document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen().catch(() => {}) : null;
@@ -1191,7 +1205,7 @@
     }
     let n = pos + d; if (n < 0) return;
     if (loop && n >= order.length) { pos = 0; show(0); return; }
-    if (n >= order.length) { if (frame.querySelector('.sl-end')) return end(); lap(); frame.append(h('div.sl-end', { text: rehearse ? '연습이 끝났습니다. 클릭하면 걸린 시간을 보여 줍니다.' : '슬라이드쇼가 끝났습니다. 클릭하면 나갑니다.' })); return; }
+    if (n >= order.length) { if (frame.querySelector('.sl-end')) return end(); lap(); frame.append(h('div.sl-end', { text: rehearse ? WT('연습이 끝났습니다. 클릭하면 걸린 시간을 보여 줍니다.') : WT('슬라이드쇼가 끝났습니다. 클릭하면 나갑니다.') })); return; }
     const endCard = frame.querySelector('.sl-end'); if (endCard) { endCard.remove(); since = performance.now(); if (d < 0) return; }
     lap(); pos = n; show(d);
    };
@@ -1216,10 +1230,10 @@
    const seen = []; // slides left through a link, for "the slide seen last"
    const follow = t => {
     const a = t.closest('.sl-showslide a[href]'), node = t.closest('.sl-showslide .sl-item'), it = node && this.slides[order[pos]].items.find(i => i.id === node.dataset.id), link = a ? a.getAttribute('href') : it && it.link; if (!link || node && node.style.opacity === '0') return false;
-    if (link[0] !== '#') { const u = root.WSlideLink.address(link); if (u) this.ctx.host.call('openUrl', { url: u }).catch(() => snackbar('주소를 열지 못했습니다.')); return true; }
+    if (link[0] !== '#') { const u = root.WSlideLink.address(link); if (u) this.ctx.host.call('openUrl', { url: u }).catch(() => snackbar(WT('주소를 열지 못했습니다.'))); return true; }
     if (link === '#end') { end(); return true; }
     const id = (/^#slide:(.+)$/.exec(link) || [])[1], n = id ? order.findIndex(i => this.slides[i].id === id) : link === '#next' ? pos + 1 : link === '#prev' ? pos - 1 : link === '#first' ? 0 : link === '#last' ? order.length - 1 : link === '#back' ? seen.length ? order.indexOf(seen.pop()) : -1 : -1;
-    if (n < 0 || n >= order.length) { if (id) snackbar('건너뛰거나 지운 슬라이드입니다.'); return true; }
+    if (n < 0 || n >= order.length) { if (id) snackbar(WT('건너뛰거나 지운 슬라이드입니다.')); return true; }
     if (link !== '#back') seen.push(order[pos]); lap(); pos = n; show(0); since = performance.now(); return true;
    };
    const resize = () => { frame.querySelectorAll('.sl-showslide').forEach(fitShow); sizeInk(); place(); };
@@ -1258,18 +1272,18 @@
   }
   renderSorter() {
    if (!this.sorter || !this.sorterOn) return;
-   const trNames = { fade: '페이드', slide: '밀어내기', zoom: '확대', morph: '모프' };
+   const trNames = { fade: WT('페이드'), slide: WT('밀어내기'), zoom: WT('확대'), morph: WT('모프') };
    this.sorter.innerHTML = '';
    this.slides.forEach((s, i) => {
     const thumb = h('div.sl-thumb');
     thumb.append(slideNode(s, this.size, false));
     requestAnimationFrame(() => this.scaleThumb(thumb));
     const tools = h('div.sl-scard-tools', null,
-     iconButton('duplicate', '복제', e => { e.stopPropagation(); this.cur = i; this.duplicateSlide(); this.renderSorter(); }, 'sm'),
-     iconButton('delete', '삭제', e => { e.stopPropagation(); this.cur = i; this.deleteSlide(); this.renderSorter(); }, 'sm'));
+     iconButton('duplicate', WT('복제'), e => { e.stopPropagation(); this.cur = i; this.duplicateSlide(); this.renderSorter(); }, 'sm'),
+     iconButton('delete', WT('삭제'), e => { e.stopPropagation(); this.cur = i; this.deleteSlide(); this.renderSorter(); }, 'sm'));
     const card = h('div.sl-scard' + (i === this.cur ? '.on' : '') + (s.skip ? '.skip' : ''), { draggable: 'true', 'data-si': i },
      thumb,
-     h('div.sl-scard-meta', null, h('b', { text: String(i + 1) }), s.transition ? h('span.sl-scard-badge', { text: trNames[s.transition] || s.transition }) : null, s.skip ? h('span.sl-scard-badge', { text: '건너뛰기' }) : null, tools));
+     h('div.sl-scard-meta', null, h('b', { text: String(i + 1) }), s.transition ? h('span.sl-scard-badge', { text: trNames[s.transition] || s.transition }) : null, s.skip ? h('span.sl-scard-badge', { text: WT('건너뛰기') }) : null, tools));
     card.addEventListener('click', () => { this.cur = i; this.sorter.querySelectorAll('.sl-scard').forEach((x, k) => x.classList.toggle('on', k === i)); });
     card.addEventListener('dblclick', () => { this.cur = i; this.toggleSorter(); this.renderStrip(); this.renderSlide(); });
     card.addEventListener('dragstart', e => { this.dragFrom = i; e.dataTransfer.effectAllowed = 'move'; });
@@ -1290,13 +1304,13 @@
    const emptyRow = () => Array.from({ length: nCols }, () => ({ html: '<p><br></p>' }));
    const upd = () => { this.refreshItem(it); this.drawSelection(); this.changed(); };
    return [
-    { label: '위에 행 삽입', run: () => { it.rows.splice(r, 0, emptyRow()); upd(); } },
-    { label: '아래에 행 삽입', run: () => { it.rows.splice(r + 1, 0, emptyRow()); upd(); } },
-    { label: '왼쪽에 열 삽입', run: () => { it.rows.forEach(row => row.splice(c, 0, { html: '<p><br></p>' })); upd(); } },
-    { label: '오른쪽에 열 삽입', run: () => { it.rows.forEach(row => row.splice(c + 1, 0, { html: '<p><br></p>' })); upd(); } }, '-',
-    { label: '행 삭제', disabled: it.rows.length <= 1, run: () => { it.rows.splice(r, 1); upd(); } },
-    { label: '열 삭제', disabled: nCols <= 1, run: () => { it.rows.forEach(row => row.splice(c, 1)); upd(); } }, '-',
-    { label: '셀 배경색…', icon: 'fill', run: () => colorPicker(td, it.rows[r][c].bg || '', { none: '기본' }).then(col => { if (col != null) { if (col) it.rows[r][c].bg = col.replace('#', '').toUpperCase(); else delete it.rows[r][c].bg; upd(); } }) }
+    { label: WT('위에 행 삽입'), run: () => { it.rows.splice(r, 0, emptyRow()); upd(); } },
+    { label: WT('아래에 행 삽입'), run: () => { it.rows.splice(r + 1, 0, emptyRow()); upd(); } },
+    { label: WT('왼쪽에 열 삽입'), run: () => { it.rows.forEach(row => row.splice(c, 0, { html: '<p><br></p>' })); upd(); } },
+    { label: WT('오른쪽에 열 삽입'), run: () => { it.rows.forEach(row => row.splice(c + 1, 0, { html: '<p><br></p>' })); upd(); } }, '-',
+    { label: WT('행 삭제'), disabled: it.rows.length <= 1, run: () => { it.rows.splice(r, 1); upd(); } },
+    { label: WT('열 삭제'), disabled: nCols <= 1, run: () => { it.rows.forEach(row => row.splice(c, 1)); upd(); } }, '-',
+    { label: WT('셀 배경색…'), icon: 'fill', run: () => colorPicker(td, it.rows[r][c].bg || '', { none: WT('기본') }).then(col => { if (col != null) { if (col) it.rows[r][c].bg = col.replace('#', '').toUpperCase(); else delete it.rows[r][c].bg; upd(); } }) }
    ];
   }
   cacheChartPng(it) {
@@ -1316,7 +1330,7 @@
    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
   async addChart() {
-   if (!root.WCharts) return snackbar('차트 모듈을 불러오지 못했습니다.');
+   if (!root.WCharts) return snackbar(WT('차트 모듈을 불러오지 못했습니다.'));
    const chart = await root.WChartBox.ask(); if (!chart) return;
    const W = this.size.w, H = this.size.h;
    const it = { id: uid(), type: 'chart', x: Math.round(W * 0.2), y: Math.round(H * 0.22), w: Math.round(W * 0.6), h: Math.round(H * 0.56), chart };
@@ -1329,28 +1343,28 @@
   }
   layersPanel() {
    const box = h('div.stack', { style: { gap: '6px' } });
-   const typeLbl = { text: '텍스트', shape: '도형', image: '이미지', table: '표', chart: '차트' };
+   const typeLbl = { text: WT('텍스트'), shape: WT('도형'), image: WT('이미지'), table: WT('표'), chart: WT('차트') };
    const render = () => {
     box.innerHTML = '';
     const arr = this.slide.items;
-    if (!arr.length) { box.append(h('div.t-body-s.muted', { text: '개체가 없습니다.' })); return; }
+    if (!arr.length) { box.append(h('div.t-body-s.muted', { text: WT('개체가 없습니다.') })); return; }
     for (let i = arr.length - 1; i >= 0; i--) {
      const it = arr[i];
-     const raw = it.type === 'text' ? String(it.html || '').replace(/<[^>]+>/g, '').trim() : it.type === 'chart' ? ((it.chart && it.chart.title) || '차트') : (it.shape || '');
+     const raw = it.type === 'text' ? String(it.html || '').replace(/<[^>]+>/g, '').trim() : it.type === 'chart' ? ((it.chart && it.chart.title) || WT('차트')) : (it.shape || '');
      const lbl = (typeLbl[it.type] || it.type) + (raw ? ' · ' + raw.slice(0, 14) : '');
      const row = h('div.sl-layer-row' + (this.selected.has(it.id) ? '.on' : ''), null,
       h('span.lbl', { text: lbl }),
-      iconButton('chevron_up', '앞으로', e => { e.stopPropagation(); if (i < arr.length - 1) { [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]]; this.renderSlide(); render(); this.changed(); } }, 'sm'),
-      iconButton('chevron_down', '뒤로', e => { e.stopPropagation(); if (i > 0) { [arr[i], arr[i - 1]] = [arr[i - 1], arr[i]]; this.renderSlide(); render(); this.changed(); } }, 'sm'),
-      iconButton('eye', it.hidden ? '표시' : '숨기기', e => { e.stopPropagation(); it.hidden = !it.hidden || undefined; if (!it.hidden) delete it.hidden; this.refreshItem(it); render(); this.changed(); }, 'sm'),
-      iconButton('lock_sheet', it.locked ? '잠금 해제' : '잠그기', e => { e.stopPropagation(); it.locked = !it.locked || undefined; if (!it.locked) delete it.locked; render(); this.changed(); }, 'sm'),
-      iconButton('delete', '삭제', e => { e.stopPropagation(); this.slide.items = arr.filter(x => x !== it); this.selected.delete(it.id); this.renderSlide(); render(); this.changed(); }, 'sm'));
+      iconButton('chevron_up', WT('앞으로'), e => { e.stopPropagation(); if (i < arr.length - 1) { [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]]; this.renderSlide(); render(); this.changed(); } }, 'sm'),
+      iconButton('chevron_down', WT('뒤로'), e => { e.stopPropagation(); if (i > 0) { [arr[i], arr[i - 1]] = [arr[i - 1], arr[i]]; this.renderSlide(); render(); this.changed(); } }, 'sm'),
+      iconButton('eye', it.hidden ? WT('표시') : WT('숨기기'), e => { e.stopPropagation(); it.hidden = !it.hidden || undefined; if (!it.hidden) delete it.hidden; this.refreshItem(it); render(); this.changed(); }, 'sm'),
+      iconButton('lock_sheet', it.locked ? WT('잠금 해제') : WT('잠그기'), e => { e.stopPropagation(); it.locked = !it.locked || undefined; if (!it.locked) delete it.locked; render(); this.changed(); }, 'sm'),
+      iconButton('delete', WT('삭제'), e => { e.stopPropagation(); this.slide.items = arr.filter(x => x !== it); this.selected.delete(it.id); this.renderSlide(); render(); this.changed(); }, 'sm'));
      row.onclick = () => { this.selected = new Set([it.id]); this.drawSelection(); this.syncToolbar(); render(); };
      box.append(row);
     }
    };
    render();
-   this.panel('개체 목록 (레이어)', box);
+   this.panel(WT('개체 목록 (레이어)'), box);
   }
   // the slide is drawn from the same markup as on screen, so fonts, colours and tables stay as they are
   async slideCanvas(s, sc) {
@@ -1360,34 +1374,34 @@
    const root_ = getComputedStyle(document.documentElement), vars = Array.from(new Set((css + node.outerHTML).match(/--[\w-]+/g) || [])).map(v => v + ':' + root_.getPropertyValue(v)).join(';');
    const body = new XMLSerializer().serializeToString(node);
    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W * sc + '" height="' + H * sc + '" viewBox="0 0 ' + W + ' ' + H + '"><foreignObject x="0" y="0" width="' + W + '" height="' + H + '"><div xmlns="http://www.w3.org/1999/xhtml" style="' + root.WXml.escHtml(vars) + '"><style>*{box-sizing:border-box}' + css.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</style>' + body + '</div></foreignObject></svg>';
-   const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('슬라이드를 그림으로 만들지 못했습니다.')); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+   const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(WT('슬라이드를 그림으로 만들지 못했습니다.'))); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
    const cv = document.createElement('canvas'); cv.width = W * sc; cv.height = H * sc;
    cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
    return cv;
   }
   async exportSlidePng() {
    let cv;
-   try { cv = await this.slideCanvas(this.slide, 2); } catch (e) { this.ctx.app.errorDialog('PNG로 저장하지 못했습니다', e); return; }
+   try { cv = await this.slideCanvas(this.slide, 2); } catch (e) { this.ctx.app.errorDialog(WT('PNG로 저장하지 못했습니다'), e); return; }
    const url = cv.toDataURL('image/png');
    const b64 = url.slice(url.indexOf(',') + 1);
-   await this.ctx.host.call('saveFile', { path: '', name: ((this.ctx.doc && this.ctx.doc.name) || 'slide') + '_' + (this.cur + 1) + '.png', ext: 'png', kind: 'image', saveAs: true, data: b64, formats: ['png'] });
-   snackbar('현재 슬라이드를 PNG로 저장했습니다.');
+   const got = await this.ctx.host.call('saveFile', { path: '', name: ((this.ctx.doc && this.ctx.doc.name) || 'slide') + '_' + (this.cur + 1) + '.png', ext: 'png', kind: 'image', saveAs: true, data: b64, formats: ['png'] }).catch(e => { this.ctx.app.errorDialog(WT('PNG로 저장하지 못했습니다'), e); });
+   if (got) snackbar(WT('현재 슬라이드를 PNG로 저장했습니다.'));
   }
 
   async exportAllPng() {
-   this.stopEdit(); const pad = Math.max(2, String(this.slides.length).length), files = [], base = (this.ctx.doc && this.ctx.doc.name) || 'slide'; snackbar('슬라이드 ' + this.slides.length + '장을 그림으로 만드는 중입니다…');
-   try { for (let i = 0; i < this.slides.length; i++) { const cv = await this.slideCanvas(this.slides[i], 2), b = await new Promise(r => cv.toBlob(r, 'image/png')); files.push({ name: base.replace(/[\\/:*?"<>|]/g, ' ') + '_' + String(i + 1).padStart(pad, '0') + '.png', data: new Uint8Array(await b.arrayBuffer()), store: true }); } } catch (e) { this.ctx.app.errorDialog('PNG로 저장하지 못했습니다', e); return; }
-   const got = await this.ctx.host.call('saveFile', { path: '', name: base + '_슬라이드.zip', ext: 'zip', kind: 'image', saveAs: true, data: root.WZip.b64encode(await root.WZip.writeZip(files)), formats: ['zip'] });
-   if (got) snackbar('슬라이드 ' + files.length + '장을 ZIP 파일로 저장했습니다.');
+   this.stopEdit(); const pad = Math.max(2, String(this.slides.length).length), files = [], base = (this.ctx.doc && this.ctx.doc.name) || 'slide'; snackbar(WT('슬라이드 {0}장을 그림으로 만드는 중입니다…', this.slides.length));
+   try { for (let i = 0; i < this.slides.length; i++) { const cv = await this.slideCanvas(this.slides[i], 2), b = await new Promise(r => cv.toBlob(r, 'image/png')); files.push({ name: base.replace(/[\\/:*?"<>|]/g, ' ') + '_' + String(i + 1).padStart(pad, '0') + '.png', data: new Uint8Array(await b.arrayBuffer()), store: true }); } } catch (e) { this.ctx.app.errorDialog(WT('PNG로 저장하지 못했습니다'), e); return; }
+   const got = await this.ctx.host.call('saveFile', { path: '', name: WT('{0}_슬라이드.zip', base), ext: 'zip', kind: 'image', saveAs: true, data: root.WZip.b64encode(await root.WZip.writeZip(files)), formats: ['zip'] }).catch(e => { this.ctx.app.errorDialog(WT('그림을 저장하지 못했습니다'), e); });
+   if (got) snackbar(WT('슬라이드 {0}장을 ZIP 파일로 저장했습니다.', files.length));
   }
 
   // ---------- find and replace (every slide: text boxes, shapes, tables, notes) ----------
   openFind() {
    this.stopEdit();
-   const q = h('input', { placeholder: '찾을 내용', 'aria-label': '찾을 내용' }), rep = h('input', { placeholder: '바꿀 내용', 'aria-label': '바꿀 내용' });
+   const q = h('input', { placeholder: WT('찾을 내용'), 'aria-label': WT('찾을 내용') }), rep = h('input', { placeholder: WT('바꿀 내용'), 'aria-label': WT('바꿀 내용') });
    const count = h('span.t-body-s.muted');
    const sw = label => { const s = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-label': label }); s.onclick = () => { s.setAttribute('aria-checked', String(s.getAttribute('aria-checked') !== 'true')); refresh(); }; return s; };
-   const caseS = sw('대소문자 구분'), wordS = sw('단어 전체 일치');
+   const caseS = sw(WT('대소문자 구분')), wordS = sw(WT('단어 전체 일치'));
    const opts = () => ({ matchCase: caseS.getAttribute('aria-checked') === 'true', wholeWord: wordS.getAttribute('aria-checked') === 'true' });
    let hits = [], cur = -1;
    // each place that holds text, with a way to write it back
@@ -1396,7 +1410,7 @@
     : it.html ? [{ si, it, get: () => it.html, set: v => { it.html = v; } }] : [])
     .concat(s.notes ? [{ si, notes: true, get: () => root.WXml.escHtml(s.notes).replace(/\n/g, '<br>'), set: v => { const t = document.createElement('div'); t.innerHTML = v.replace(/<br>/g, '\n'); s.notes = t.textContent; } }] : []));
    const scan = () => { hits = []; if (q.value) for (const p of places()) { const { n } = root.WSearch.inHtml(p.get(), t => root.WSearch.find(t, q.value, opts()).length); for (let i = 0; i < n; i++) hits.push({ p, i }); } };
-   const label = () => { count.textContent = !q.value ? '' : hits.length ? (cur >= 0 ? (cur + 1) + ' / ' : '') + hits.length + (cur >= 0 ? '' : '개') : '결과 없음'; };
+   const label = () => { count.textContent = !q.value ? '' : hits.length ? (cur >= 0 ? (cur + 1) + ' / ' : '') + hits.length + (cur >= 0 ? '' : WT('개')) : WT('결과 없음'); };
    const paint = () => {
     if (!root.CSS || !CSS.highlights) return;
     const x = hits[cur], node = x && x.p.it && this.nodeOf(x.p.it.id);
@@ -1414,14 +1428,14 @@
    const put = (p, only) => { const r = root.WSearch.inHtml(p.get(), t => { const list = root.WSearch.find(t, q.value, opts()); for (let i = list.length - 1; i >= 0; i--) if (only == null || only === i) root.WSearch.replaceRange(list[i], rep.value); return only == null ? list.length : 1; }); p.set(r.html); return r.n; };
    const done = () => { this.renderSlide(); this.changed(true); };
    const one = () => { if (cur < 0 || !hits[cur]) { go(1); return; } put(hits[cur].p, hits[cur].i); done(); scan(); cur = Math.min(cur, hits.length - 1); if (hits.length) show(); else { label(); paint(); } };
-   const all = () => { scan(); if (!hits.length) { label(); return; } const n = Array.from(new Set(hits.map(x => x.p))).reduce((s, p) => s + put(p), 0); done(); refresh(); snackbar(n + '개를 바꿨습니다.', { action: '실행 취소', onAction: () => this.undo() }); };
+   const all = () => { scan(); if (!hits.length) { label(); return; } const n = Array.from(new Set(hits.map(x => x.p))).reduce((s, p) => s + put(p), 0); done(); refresh(); snackbar(WT('{0}개를 바꿨습니다.', n), { action: WT('실행 취소'), onAction: () => this.undo() }); };
    q.addEventListener('input', refresh);
    q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1); q.focus(); } });
-   this.panel('찾기 및 바꾸기', h('div.stack', { style: { display: 'grid', gap: '12px' } },
-    h('div.field.compact', null, q), h('div', { style: { display: 'flex', alignItems: 'center', gap: '4px' } }, count, h('span', { style: { flex: 1 } }), iconButton('chevron_up', '이전', () => go(-1), 'sm'), iconButton('chevron_down', '다음', () => go(1), 'sm')),
-    h('div.row', null, h('span', { text: '대소문자 구분' }), caseS), h('div.row', null, h('span', { text: '단어 전체 일치' }), wordS),
+   this.panel(WT('찾기 및 바꾸기'), h('div.stack', { style: { display: 'grid', gap: '12px' } },
+    h('div.field.compact', null, q), h('div', { style: { display: 'flex', alignItems: 'center', gap: '4px' } }, count, h('span', { style: { flex: 1 } }), iconButton('chevron_up', WT('이전'), () => go(-1), 'sm'), iconButton('chevron_down', WT('다음'), () => go(1), 'sm')),
+    h('div.row', null, h('span', { text: WT('대소문자 구분') }), caseS), h('div.row', null, h('span', { text: WT('단어 전체 일치') }), wordS),
     h('div.field.compact', null, rep),
-    h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, button('바꾸기', { kind: 'tonal xs', onclick: one }), button('모두 바꾸기', { kind: 'filled xs', onclick: all }))));
+    h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, button(WT('바꾸기'), { kind: 'tonal xs', onclick: one }), button(WT('모두 바꾸기'), { kind: 'filled xs', onclick: all }))));
    setTimeout(() => q.focus(), 30);
   }
 
@@ -1429,61 +1443,61 @@
   menus() {
    const sel = this.items();
    return [
-    { label: '수정', items: () => [
-     { label: '실행 취소', icon: 'undo', key: 'Ctrl+Z', disabled: this.history.length < 2, run: () => this.undo() },
-     { label: '다시 실행', icon: 'redo', key: 'Ctrl+Y', disabled: !this.future.length, run: () => this.redo() }, '-',
-     { label: '복제', icon: 'duplicate', key: 'Ctrl+D', disabled: !this.selected.size, run: () => this.duplicateItems() },
-     { label: '삭제', icon: 'delete', key: 'Delete', disabled: !this.selected.size, run: () => this.deleteItems() },
-     { label: '모두 선택', key: 'Ctrl+A', run: () => { this.selected = new Set(this.slide.items.map(i => i.id)); this.drawSelection(); this.syncToolbar(); } }, '-',
-     { label: '찾기 및 바꾸기', icon: 'find_replace', key: 'Ctrl+H', run: () => this.openFind() },
-     { label: '모든 글 고치기…', icon: 'text_size', run: () => root.WSlideText.open(this) }] },
-    { label: '보기', items: () => [
-     { label: '슬라이드쇼', icon: 'play', key: 'Ctrl+Enter', run: () => this.present(this.cur) },
-     { label: '처음부터 슬라이드쇼', icon: 'play', run: () => this.present(0) },
-     { label: '계속 반복하기 (키오스크)', icon: 'rotate', run: () => this.present(0, true) },
-     { label: '사진 용량 줄이기…', icon: 'image', run: () => root.WSlimPics.open(this) },
-     { label: '슬라이드 점검', icon: 'check_circle', run: () => root.WSlideCheck.open(this) },
-     { label: '글꼴 · 색 바꾸기', icon: 'palette', run: () => root.WSlideLook.open(this) },
-     { label: '개인정보 가리기…', icon: 'lock', run: () => root.WPrivacy.open(this, 'slides') },
-     { label: '다른 파일과 비교…', icon: 'compare', run: () => root.WSlideDiff.open(this) },
-     { label: '발표 연습', icon: 'history', run: () => this.present(0, false, true) }, '-',
-     { label: '발표자 노트 표시', icon: 'notes', check: !this.notesWrap.hidden, run: () => { this.notesWrap.hidden = !this.notesWrap.hidden; this.fit(); } },
-     { label: '슬라이드 여러 장 보기', icon: 'sorter', check: !!this.sorterOn, run: () => this.toggleSorter() },
-     { label: '정렬 눈금선', icon: 'grid_on', check: !!this.gridOn, run: () => this.toggleGrid() },
-     { label: '개체 목록 (레이어)', icon: 'layers_list', run: () => this.layersPanel() },
-     { label: '현재 슬라이드 PNG 저장…', icon: 'image', run: () => this.exportSlidePng() },
-     { label: '대본 문서 만들기…', icon: 'doc', run: () => root.WScriptDoc.open(this) },
-     { label: '공유용 그림 만들기 (GIF · 긴 그림)…', icon: 'image', run: () => root.WSlideGif.open(this) },
-     { label: '모든 슬라이드 PNG 저장 (ZIP)…', icon: 'image', run: () => this.exportAllPng() },
-     { label: '확대/축소', icon: 'zoom_in', sub: () => ['fit', 50, 75, 100, 150, 200].map(z => ({ label: z === 'fit' ? '맞춤' : z + '%', check: this.zoom === z, run: () => { this.zoom = z; this.fit(); } })) }] },
-    { label: '삽입', items: () => [
-     { label: '텍스트 상자', icon: 'text_box', run: () => this.addText() },
-     { label: '이미지', icon: 'image', run: () => this.addImage() },
-     { label: '표', icon: 'table', run: () => this.addTable() },
-     { label: '차트…', icon: 'chart', run: () => this.addChart() },
-     { label: '링크…', icon: 'link', disabled: !this.items().length, run: () => root.WSlideLink.open(this) },
-     { label: '차례 슬라이드', icon: 'toc', run: () => root.WSlideLink.agenda(this) },
-     { label: '개요로 슬라이드 만들기…', icon: 'list_bullet', run: () => root.WOutliner.open(this) },
-     { label: '다른 파일의 슬라이드…', icon: 'slides', run: () => root.WSlidePick.open(this) },
-     { label: '명단으로 슬라이드 만들기…', icon: 'group', run: () => root.WSlideMerge.open(this) },
-     { label: '사진 앨범…', icon: 'image', run: () => root.WAlbum.open(this) },
-     { label: 'QR 코드…', icon: 'grid_view', run: () => root.WQrCode.slides(this) },
-     { label: '서명 · 도장…', icon: 'stamp', run: () => root.WSeal.slides(this) },
-     { label: '도해…', icon: 'shapes', run: () => root.WDiagrams.open(this) },
-     { label: '도형', icon: 'shapes', sub: () => SHAPES.map(([k, l]) => ({ label: l, run: () => this.addShape(k) })) },
-     { label: '선', icon: 'line', run: () => this.addShape('line') }, '-',
-     { label: '새 슬라이드', icon: 'new_slide', key: 'Ctrl+M', run: () => this.addSlide('body') },
-     { label: '모든 슬라이드에 로고 · 문구…', icon: 'stamp', run: () => root.WSlideStamp.open(this) },
-     { label: '긴 슬라이드 나누기…', icon: 'page_break', run: () => root.WSlideSplit.open(this) },
-     { label: '슬라이드 번호', icon: 'list_number', run: () => this.slideNumbers() }] },
-    { label: '서식', items: () => [
-     { label: '텍스트', icon: 'bold', disabled: !sel.length && !this.editingEl, sub: () => [{ label: '굵게', key: 'Ctrl+B', run: () => this.textCmd('bold') }, { label: '기울임꼴', key: 'Ctrl+I', run: () => this.textCmd('italic') }, { label: '밑줄', key: 'Ctrl+U', run: () => this.textCmd('underline') }, { label: '취소선', run: () => this.textCmd('strikeThrough') }] },
-     { label: '정렬 및 들여쓰기', icon: 'align_left', disabled: !sel.length && !this.editingEl, sub: () => [['justifyLeft', '왼쪽'], ['justifyCenter', '가운데'], ['justifyRight', '오른쪽'], ['justifyFull', '양쪽']].map(([c, l]) => ({ label: l, run: () => this.textCmd(c) })) },
-     { label: '정렬', icon: 'layers', disabled: !sel.length, sub: () => this.arrangeItems() }, '-',
-     { label: '서식 복사', icon: 'paint', key: 'Ctrl+Shift+C', disabled: !sel.length, run: () => this.copyFormat() },
-     { label: '서식 붙여넣기', icon: 'paint', key: 'Ctrl+Shift+V', disabled: !sel.length || !this.formatClip, run: () => this.pasteFormat() },
-     { label: '서식 지우기', icon: 'format_clear', disabled: !sel.length && !this.editingEl, run: () => this.textCmd('removeFormat') }] },
-    { label: '슬라이드', items: () => this.slideItems().concat(['-', { label: '슬라이드 크기', icon: 'page_setup', sub: () => [['16:9 (와이드)', 960, 540], ['4:3 (표준)', 720, 540], ['16:10', 960, 600]].map(([l, w, hh]) => ({ label: l, check: this.size.w === w && this.size.h === hh, run: () => this.setSize(w, hh) })) }]) }
+    { label: WT('수정'), items: () => [
+     { label: WT('실행 취소'), icon: 'undo', key: 'Ctrl+Z', disabled: this.history.length < 2, run: () => this.undo() },
+     { label: WT('다시 실행'), icon: 'redo', key: 'Ctrl+Y', disabled: !this.future.length, run: () => this.redo() }, '-',
+     { label: WT('복제'), icon: 'duplicate', key: 'Ctrl+D', disabled: !this.selected.size, run: () => this.duplicateItems() },
+     { label: WT('삭제'), icon: 'delete', key: 'Delete', disabled: !this.selected.size, run: () => this.deleteItems() },
+     { label: WT('모두 선택'), key: 'Ctrl+A', run: () => { this.selected = new Set(this.slide.items.map(i => i.id)); this.drawSelection(); this.syncToolbar(); } }, '-',
+     { label: WT('찾기 및 바꾸기'), icon: 'find_replace', key: 'Ctrl+H', run: () => this.openFind() },
+     { label: WT('모든 글 고치기…'), icon: 'text_size', run: () => root.WSlideText.open(this) }] },
+    { label: WT('보기'), items: () => [
+     { label: WT('슬라이드쇼'), icon: 'play', key: 'Ctrl+Enter', run: () => this.present(this.cur) },
+     { label: WT('처음부터 슬라이드쇼'), icon: 'play', run: () => this.present(0) },
+     { label: WT('계속 반복하기 (키오스크)'), icon: 'rotate', run: () => this.present(0, true) },
+     { label: WT('사진 용량 줄이기…'), icon: 'image', run: () => root.WSlimPics.open(this) },
+     { label: WT('슬라이드 점검'), icon: 'check_circle', run: () => root.WSlideCheck.open(this) },
+     { label: WT('글꼴 · 색 바꾸기'), icon: 'palette', run: () => root.WSlideLook.open(this) },
+     { label: WT('개인정보 가리기…'), icon: 'lock', run: () => root.WPrivacy.open(this, 'slides') },
+     { label: WT('다른 파일과 비교…'), icon: 'compare', run: () => root.WSlideDiff.open(this) },
+     { label: WT('발표 연습'), icon: 'history', run: () => this.present(0, false, true) }, '-',
+     { label: WT('발표자 노트 표시'), icon: 'notes', check: !this.notesWrap.hidden, run: () => { this.notesWrap.hidden = !this.notesWrap.hidden; this.fit(); } },
+     { label: WT('슬라이드 여러 장 보기'), icon: 'sorter', check: !!this.sorterOn, run: () => this.toggleSorter() },
+     { label: WT('정렬 눈금선'), icon: 'grid_on', check: !!this.gridOn, run: () => this.toggleGrid() },
+     { label: WT('개체 목록 (레이어)'), icon: 'layers_list', run: () => this.layersPanel() },
+     { label: WT('현재 슬라이드 PNG 저장…'), icon: 'image', run: () => this.exportSlidePng() },
+     { label: WT('대본 문서 만들기…'), icon: 'doc', run: () => root.WScriptDoc.open(this) },
+     { label: WT('공유용 그림 만들기 (GIF · 긴 그림)…'), icon: 'image', run: () => root.WSlideGif.open(this) },
+     { label: WT('모든 슬라이드 PNG 저장 (ZIP)…'), icon: 'image', run: () => this.exportAllPng() },
+     { label: WT('확대/축소'), icon: 'zoom_in', sub: () => ['fit', 50, 75, 100, 150, 200].map(z => ({ label: z === 'fit' ? WT('맞춤') : z + '%', check: this.zoom === z, run: () => { this.zoom = z; this.fit(); } })) }] },
+    { label: WT('삽입'), items: () => [
+     { label: WT('텍스트 상자'), icon: 'text_box', run: () => this.addText() },
+     { label: WT('이미지'), icon: 'image', run: () => this.addImage() },
+     { label: WT('표'), icon: 'table', run: () => this.addTable() },
+     { label: WT('차트…'), icon: 'chart', run: () => this.addChart() },
+     { label: WT('링크…'), icon: 'link', disabled: !this.items().length, run: () => root.WSlideLink.open(this) },
+     { label: WT('차례 슬라이드'), icon: 'toc', run: () => root.WSlideLink.agenda(this) },
+     { label: WT('개요로 슬라이드 만들기…'), icon: 'list_bullet', run: () => root.WOutliner.open(this) },
+     { label: WT('다른 파일의 슬라이드…'), icon: 'slides', run: () => root.WSlidePick.open(this) },
+     { label: WT('명단으로 슬라이드 만들기…'), icon: 'group', run: () => root.WSlideMerge.open(this) },
+     { label: WT('사진 앨범…'), icon: 'image', run: () => root.WAlbum.open(this) },
+     { label: WT('QR 코드…'), icon: 'grid_view', run: () => root.WQrCode.slides(this) },
+     { label: WT('서명 · 도장…'), icon: 'stamp', run: () => root.WSeal.slides(this) },
+     { label: WT('도해…'), icon: 'shapes', run: () => root.WDiagrams.open(this) },
+     { label: WT('도형'), icon: 'shapes', sub: () => SHAPES.map(([k, l]) => ({ label: l, run: () => this.addShape(k) })) },
+     { label: WT('선'), icon: 'line', run: () => this.addShape('line') }, '-',
+     { label: WT('새 슬라이드'), icon: 'new_slide', key: 'Ctrl+M', run: () => this.addSlide('body') },
+     { label: WT('모든 슬라이드에 로고 · 문구…'), icon: 'stamp', run: () => root.WSlideStamp.open(this) },
+     { label: WT('긴 슬라이드 나누기…'), icon: 'page_break', run: () => root.WSlideSplit.open(this) },
+     { label: WT('슬라이드 번호'), icon: 'list_number', run: () => this.slideNumbers() }] },
+    { label: WT('서식'), items: () => [
+     { label: WT('텍스트'), icon: 'bold', disabled: !sel.length && !this.editingEl, sub: () => [{ label: WT('굵게'), key: 'Ctrl+B', run: () => this.textCmd('bold') }, { label: WT('기울임꼴'), key: 'Ctrl+I', run: () => this.textCmd('italic') }, { label: WT('밑줄'), key: 'Ctrl+U', run: () => this.textCmd('underline') }, { label: WT('취소선'), run: () => this.textCmd('strikeThrough') }] },
+     { label: WT('정렬 및 들여쓰기'), icon: 'align_left', disabled: !sel.length && !this.editingEl, sub: () => [['justifyLeft', WT('왼쪽')], ['justifyCenter', WT('가운데')], ['justifyRight', WT('오른쪽')], ['justifyFull', WT('양쪽')]].map(([c, l]) => ({ label: l, run: () => this.textCmd(c) })) },
+     { label: WT('정렬'), icon: 'layers', disabled: !sel.length, sub: () => this.arrangeItems() }, '-',
+     { label: WT('서식 복사'), icon: 'paint', key: 'Ctrl+Shift+C', disabled: !sel.length, run: () => this.copyFormat() },
+     { label: WT('서식 붙여넣기'), icon: 'paint', key: 'Ctrl+Shift+V', disabled: !sel.length || !this.formatClip, run: () => this.pasteFormat() },
+     { label: WT('서식 지우기'), icon: 'format_clear', disabled: !sel.length && !this.editingEl, run: () => this.textCmd('removeFormat') }] },
+    { label: WT('슬라이드'), items: () => this.slideItems().concat(['-', { label: WT('슬라이드 크기'), icon: 'page_setup', sub: () => [[WT('16:9 (와이드)'), 960, 540], [WT('4:3 (표준)'), 720, 540], ['16:10', 960, 600]].map(([l, w, hh]) => ({ label: l, check: this.size.w === w && this.size.h === hh, run: () => this.setSize(w, hh) })) }]) }
    ];
   }
   setSize(w, hh) {
@@ -1497,10 +1511,10 @@
    this.slides.forEach((s, i) => {
     s.items = s.items.filter(it => it.role !== 'slideNumber');
     if (i === 0) return;
-    s.items.push({ id: uid(), type: 'text', role: 'slideNumber', x: this.size.w - 110, y: this.size.h - 44, w: 80, h: 30, html: '<p style="text-align:right"><span style="font-size:12pt;color:#5F6368">' + (i + 1) + '</span></p>' });
+    s.items.push({ id: uid(), type: 'text', role: 'slideNumber', x: this.size.w - 110, y: this.size.h - 44, w: 80, h: 30, html: '<p style="text-align:right"><span style="font-size:12pt;color:' + root.WPaper.INK.sub + '">' + (i + 1) + '</span></p>' });
    });
    this.renderStrip(); this.renderSlide(); this.changed(true);
-   snackbar('첫 슬라이드를 뺀 모든 슬라이드에 번호를 넣었습니다.');
+   snackbar(WT('첫 슬라이드를 뺀 모든 슬라이드에 번호를 넣었습니다.'));
   }
 
   // ---------- output ----------
@@ -1510,15 +1524,15 @@
    if (this.theme) out.theme = clone(this.theme);
    return out;
   }
-  pageSize() { return this.handout ? { w: 794, h: 1123 } : { w: this.size.w, h: this.size.h }; }
+  pageSize() { return this.handout ? root.WPaper.PX.A4 : { w: this.size.w, h: this.size.h }; }
   // asks how to lay the slides out before printing; false cancels
   async printSetup() {
    this.handout = null;
-   const kinds = [['1', '슬라이드', '한 장에 하나씩 꽉 차게'], ['2', '유인물 2장', 'A4 한 쪽에 두 장'], ['3', '유인물 3장 + 메모 줄', '오른쪽에 적을 자리'], ['6', '유인물 6장', 'A4 한 쪽에 여섯 장'], ['n', '발표자 노트', '슬라이드와 노트를 함께']];
+   const kinds = [['1', WT('슬라이드'), WT('한 장에 하나씩 꽉 차게')], ['2', WT('유인물 2장'), WT('A4 한 쪽에 두 장')], ['3', WT('유인물 3장 + 메모 줄'), WT('오른쪽에 적을 자리')], ['6', WT('유인물 6장'), WT('A4 한 쪽에 여섯 장')], ['n', WT('발표자 노트'), WT('슬라이드와 노트를 함께')]];
    let pick = '1';
    const cards = kinds.map(([v, name, sub]) => h('button.sl-hand', { type: 'button', role: 'radio', 'aria-checked': String(v === pick), onclick: () => { pick = v; cards.forEach((c, i) => c.setAttribute('aria-checked', String(kinds[i][0] === v))); } }, h('span.pv.p' + v, null, Array.from({ length: v === 'n' ? 1 : +v }, () => h('i'))), h('b', { text: name }), h('small', { text: sub })));
    const frame = h('input', { type: 'checkbox', checked: true });
-   const ok = await dialog({ title: '인쇄 모양', body: h('div.stack', null, h('div.sl-hands', { role: 'radiogroup', 'aria-label': '인쇄 모양' }, cards), h('div.sl-handopt', null, h('label', null, frame, h('span', { text: '유인물에 테두리와 쪽 번호 넣기' })))), actions: [{ label: '취소', value: false }, { label: '인쇄', value: true, default: true }] });
+   const ok = await dialog({ title: WT('인쇄 모양'), body: h('div.stack', null, h('div.sl-hands', { role: 'radiogroup', 'aria-label': WT('인쇄 모양') }, cards), h('div.sl-handopt', null, h('label', null, frame, h('span', { text: WT('유인물에 테두리와 쪽 번호 넣기') })))), actions: [{ label: WT('취소'), value: false }, { label: WT('인쇄'), value: true, default: true }] });
    if (!ok) return false;
    if (pick !== '1') this.handout = { kind: pick, frame: frame.checked };
    return true;
@@ -1544,7 +1558,7 @@
    for (const s of this.slides) { const el = slideNode(s, this.size, false); el.classList.add('sl-printslide'); wrap.append(el); }
    return wrap;
   }
-  stats() { const n = t => String(t || '').replace(/<[^>]+>|&nbsp;|\s/g, '').length, all = this.slides.reduce((s, x) => s + x.items.reduce((k, it) => k + (it.type === 'table' ? (it.rows || []).flat().reduce((q, c) => q + n(c && c.html), 0) : n(it.html)), 0), 0), notes = this.slides.reduce((s, x) => s + n(x.notes), 0), out = [['슬라이드', this.slides.length + '장'], ['글자 (공백 제외)', all.toLocaleString() + '자']]; if (notes) out.push(['발표자 노트', notes.toLocaleString() + '자, 읽으면 약 ' + Math.max(1, Math.round(notes / 300)) + '분']); return out; }
+  stats() { const n = t => String(t || '').replace(/<[^>]+>|&nbsp;|\s/g, '').length, all = this.slides.reduce((s, x) => s + x.items.reduce((k, it) => k + (it.type === 'table' ? (it.rows || []).flat().reduce((q, c) => q + n(c && c.html), 0) : n(it.html)), 0), 0), notes = this.slides.reduce((s, x) => s + n(x.notes), 0), out = [[WT('슬라이드'), WT('{0}장', this.slides.length)], [WT('글자 (공백 제외)'), WT('{0}자', all.toLocaleString())]]; if (notes) out.push([WT('발표자 노트'), WT('{0}자, 읽으면 약 {1}분', notes.toLocaleString(), Math.max(1, Math.round(notes / 300)))]); return out; }
   acceptsDrop(e) {
    const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter(f => /^image\//.test(f.type));
    if (!files.length || !this.stage.contains(e.target)) return false;

@@ -15,7 +15,7 @@
 .sl-center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sl-stage { flex: 1; min-height: 0; position: relative; overflow: auto; display: grid; place-items: center; background: var(--surface-container); border-radius: var(--r-lgi); margin: 0 16px 0 0; outline: none; }
 .sl-holder { position: relative; margin: 40px; flex: none; }
-.sl-slide { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; color: #1f1f1f; font: 18pt/1.25 "맑은 고딕", "Malgun Gothic", Arial, sans-serif; }
+.sl-slide { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; color: #1f1f1f; font: 18pt/1.25 "맑은 고딕", "Malgun Gothic", Arial, sans-serif; letter-spacing: normal; }
 .sl-holder > .sl-slide { box-shadow: 0 1px 3px rgba(60,64,67,.3), 0 4px 8px 3px rgba(60,64,67,.15); }
 .sl-item { position: absolute; box-sizing: border-box; transform-origin: center; }
 .sl-item > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -24,7 +24,7 @@
 .sl-item .tx { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 7px 10px; overflow: hidden; outline: none; word-wrap: break-word; }
 .sl-item .tx > * { flex: none; }
 .sl-item .tx p { margin: 0; }
-.sl-item .tx ul, .sl-item .tx ol { margin: 0; padding-left: 1.3em; }
+.sl-item .tx ul, .sl-item .tx ol { margin: 0; padding-left: var(--sl-step); /* WPaper.SLIDE.step */ }
 .sl-item.t-shape .tx { text-align: center; }
 .sl-slide.editing .sl-item.t-text .tx[data-ph]::after { content: attr(data-ph); color: #80868b; font-size: 18pt; }
 .sl-slide.editing .sl-item.t-text:hover { outline: 1px dashed #9aa0a6; }
@@ -74,7 +74,7 @@
  .sl-noteswrap { display: none; }
 }
 .sl-item .tx[data-ph] > ul, .sl-item .tx[data-ph] > ol { display: none; }
-.sl-tbl { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13pt; }
+.sl-tbl { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
 .sl-tbl td { border: 1px solid #c4c7c5; padding: 6px 8px; vertical-align: middle; outline: none; color: #1f1f1f; }
 .sl-tbl td.hdr { background: #e8f0fe; font-weight: 600; }
 .sl-tbl td p { margin: 0; }

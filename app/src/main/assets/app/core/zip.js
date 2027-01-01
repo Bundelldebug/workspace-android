@@ -37,7 +37,7 @@
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
   if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   if (typeof data === 'string') return enc.encode(data);
-  throw new Error('지원하지 않는 데이터 형식입니다.');
+  throw new Error(WT('지원하지 않는 데이터 형식입니다.'));
  }
 
  function isZip(u8) {
@@ -52,7 +52,7 @@
   for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
    if (dv.getUint32(i, true) === 0x06054B50) { eocd = i; break; }
   }
-  if (eocd < 0) throw new Error('ZIP 구조가 손상되었습니다.');
+  if (eocd < 0) throw new Error(WT('ZIP 구조가 손상되었습니다.'));
   let count = dv.getUint16(eocd + 10, true);
   let cdOffset = dv.getUint32(eocd + 16, true);
   // ZIP64 locator
@@ -63,7 +63,7 @@
     cdOffset = Number(dv.getBigUint64(z64 + 48, true));
    }
   }
-  if (count > MAX_ENTRIES) throw new Error('ZIP 항목이 너무 많습니다.');
+  if (count > MAX_ENTRIES) throw new Error(WT('ZIP 항목이 너무 많습니다.'));
   const entries = new Map();
   const lower = new Map();
   let p = cdOffset, total = 0;
@@ -90,7 +90,7 @@
     x += 4 + sz;
    }
    total += usize;
-   if (total > MAX_TOTAL) throw new Error('압축 해제 크기가 너무 큽니다.');
+   if (total > MAX_TOTAL) throw new Error(WT('압축 해제 크기가 너무 큽니다.'));
    if (!name.endsWith('/')) {
     const e = { name, method, csize, usize, local, encrypted: !!(flags & 1) };
     entries.set(name, e);
@@ -102,9 +102,9 @@
   async function bytes(name) {
    const e = find(name);
    if (!e) return null;
-   if (e.encrypted) throw new Error('암호가 걸린 파일은 열 수 없습니다.');
+   if (e.encrypted) throw new Error(WT('암호가 걸린 파일은 열 수 없습니다.'));
    const lp = e.local;
-   if (dv.getUint32(lp, true) !== 0x04034B50) throw new Error('ZIP 항목이 손상되었습니다: ' + e.name);
+   if (dv.getUint32(lp, true) !== 0x04034B50) throw new Error(WT('ZIP 항목이 손상되었습니다: {0}', e.name));
    const start = lp + 30 + dv.getUint16(lp + 26, true) + dv.getUint16(lp + 28, true);
    const raw = u8.subarray(start, start + e.csize);
    if (e.method === 0) return raw.slice();
@@ -112,7 +112,7 @@
     const out = await inflateRaw(raw);
     return out;
    }
-   throw new Error('지원하지 않는 압축 방식입니다 (' + e.method + ').');
+   throw new Error(WT('지원하지 않는 압축 방식입니다 ({0}).', e.method));
   }
   async function text(name) {
    const b = await bytes(name);

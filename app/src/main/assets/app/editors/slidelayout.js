@@ -2,12 +2,12 @@
 (function (root) {
  'use strict';
  const { h, dialog, snackbar } = root.WUI, uid = () => Math.random().toString(36).slice(2, 9);
- const KINDS = [['title', '제목'], ['section', '구역 제목'], ['body', '제목 및 본문'], ['two', '두 열'], ['compare', '비교'], ['picture', '글과 그림'], ['titleOnly', '제목만'], ['blank', '빈 슬라이드']];
+ const KINDS = [['title', WT('제목')], ['section', WT('구역 제목')], ['body', WT('제목 및 본문')], ['two', WT('두 열')], ['compare', WT('비교')], ['picture', WT('글과 그림')], ['titleOnly', WT('제목만')], ['blank', WT('빈 슬라이드')]];
  const text = i => String(i.html || '').replace(/<[^>]+>|&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(), size = i => Math.max(0, ...Array.from(String(i.html || '').matchAll(/font-size:\s*([\d.]+)pt/g), m => +m[1]));
  // the layouts the first version did not have; the others come from the editor
  function boxes(ed, kind) {
   const W = ed.size.w, H = ed.size.h, m = Math.round(W * .07), cw = (W - 3 * m) / 2, t = (x, y, w, hh, pt, ph, list, more) => ({ id: uid(), type: 'text', x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(hh), html: (list ? '<ul><li>' : '<p>') + '<span style="font-size:' + pt + 'pt' + (more || '') + '"></span>' + (list ? '</li></ul>' : '</p>'), placeholder: ph }), head = () => t(m, H * .08, W - 2 * m, H * .16, 32, 'title');
-  if (kind === 'section') return [t(m, H * .36, W - 2 * m, H * .2, 40, 'title'), t(m, H * .57, W - 2 * m, H * .14, 20, 'subtitle', false, ';color:#5F6368')];
+  if (kind === 'section') return [t(m, H * .36, W - 2 * m, H * .2, 40, 'title'), t(m, H * .57, W - 2 * m, H * .14, 20, 'subtitle', false, ';color:' + root.WPaper.INK.sub + '')];
   if (kind === 'compare') return [head(), t(m, H * .26, cw, H * .1, 20, 'body', false, ';font-weight:bold'), t(m, H * .37, cw, H * .53, 18, 'body', true), t(m * 2 + cw, H * .26, cw, H * .1, 20, 'body', false, ';font-weight:bold'), t(m * 2 + cw, H * .37, cw, H * .53, 18, 'body', true)];
   if (kind === 'picture') return [head(), t(m, H * .28, cw, H * .62, 18, 'body', true)];
   return null;
@@ -40,9 +40,9 @@
  // small drawing of a layout
  function mini(ed, kind) { const l = kind === 'blank' ? [] : boxes(ed, kind) || ed.layout(kind), W = ed.size.w, H = ed.size.h, p = (x, y, w, hh, c) => h('i', { class: c, style: { left: x / W * 100 + '%', top: y / H * 100 + '%', width: w / W * 100 + '%', height: hh / H * 100 + '%' } }), m = W * .07, cw = (W - 3 * m) / 2; return h('span.ly-pic', { style: { aspectRatio: W + '/' + H } }, l.map(b => p(b.x, b.y, b.w, b.h, b.placeholder === 'title' ? 'tt' : 'tx')), kind === 'picture' ? p(m * 2 + cw, H * .28, cw, H * .62, 'pc') : null); }
  async function open(ed) {
-  ed.stopEdit(); let kind = 'body'; const box = h('div.ly-grid', { role: 'radiogroup', 'aria-label': '레이아웃' }), draw = () => box.replaceChildren(...KINDS.map(([k, l]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === kind), 'data-k': k, class: k === kind ? 'on' : '', onclick: () => { kind = k; draw(); box.querySelector('.on').focus(); } }, mini(ed, k), h('b', { text: l })))); draw();
-  const ok = await dialog({ title: '레이아웃 바꾸기', body: h('div.stack', null, box, h('p.t-body-s.muted', { text: '이 슬라이드의 제목 · 글 · 그림을 새 자리로 옮깁니다. 글은 지워지지 않고, 도형과 회전한 개체는 그대로 둡니다.', style: { margin: 0 } })), actions: [{ label: '취소', value: false }, { label: '적용', value: true, default: true }] });
-  if (!ok) return; apply(ed, ed.slide, kind); ed.selected.clear(); ed.renderStrip(); ed.renderSlide(); ed.changed(true); snackbar('레이아웃을 바꿨습니다.', { action: '실행 취소', onAction: () => ed.undo() });
+  ed.stopEdit(); let kind = 'body'; const box = h('div.ly-grid', { role: 'radiogroup', 'aria-label': WT('레이아웃') }), draw = () => box.replaceChildren(...KINDS.map(([k, l]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === kind), 'data-k': k, class: k === kind ? 'on' : '', onclick: () => { kind = k; draw(); box.querySelector('.on').focus(); } }, mini(ed, k), h('b', { text: l })))); draw();
+  const ok = await dialog({ title: WT('레이아웃 바꾸기'), body: h('div.stack', null, box, h('p.t-body-s.muted', { text: WT('이 슬라이드의 제목 · 글 · 그림을 새 자리로 옮깁니다. 글은 지워지지 않고, 도형과 회전한 개체는 그대로 둡니다.'), style: { margin: 0 } })), actions: [{ label: WT('취소'), value: false }, { label: WT('적용'), value: true, default: true }] });
+  if (!ok) return; apply(ed, ed.slide, kind); ed.selected.clear(); ed.renderStrip(); ed.renderSlide(); ed.changed(true); snackbar(WT('레이아웃을 바꿨습니다.'), { action: WT('실행 취소'), onAction: () => ed.undo() });
  }
  root.WSlideLayout = { open, apply, boxes, KINDS };
 })(window);

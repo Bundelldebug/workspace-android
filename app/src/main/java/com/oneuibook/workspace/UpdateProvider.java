@@ -1,7 +1,11 @@
 package com.oneuibook.workspace;
 
 import android.content.ContentProvider;
+import android.content.ComponentName;
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
@@ -16,15 +20,21 @@ import java.io.FileNotFoundException;
  * (no AndroidX FileProvider). Not exported: access comes solely from per-URI read grants.
  */
 public final class UpdateProvider extends ContentProvider {
-    static final String AUTHORITY = "com.oneuibook.workspace.updates";
+    private String authority;
 
-    static Uri uriFor(String fileName) {
-        return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("updates").appendPath(fileName).build();
+    @Override public void attachInfo(Context context, ProviderInfo info) { super.attachInfo(context, info); authority = info.authority; }
+
+    /** The manifest holds the authority; it is read back from there. */
+    static Uri uriFor(Context c, String fileName) {
+        String authority;
+        try { authority = c.getPackageManager().getProviderInfo(new ComponentName(c, UpdateProvider.class), 0).authority; }
+        catch (PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); } // declared by this app
+        return new Uri.Builder().scheme("content").authority(authority).appendPath("updates").appendPath(fileName).build();
     }
 
     private File resolve(Uri uri) throws FileNotFoundException {
         try {
-            if (getContext() == null || uri == null || !AUTHORITY.equals(uri.getAuthority())) throw new FileNotFoundException();
+            if (getContext() == null || uri == null || !authority.equals(uri.getAuthority())) throw new FileNotFoundException();
             java.util.List<String> seg = uri.getPathSegments();
             if (seg.size() != 2 || !"updates".equals(seg.get(0))) throw new FileNotFoundException();
             String name = seg.get(1);

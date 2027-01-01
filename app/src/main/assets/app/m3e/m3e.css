@@ -250,7 +250,7 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .dialog .stack { display: grid; gap: 16px; padding-top: 8px; }
 .settings-body { display: grid; gap: 12px; padding-top: 4px; }
 .settings-list .row { padding: 12px 16px; min-height: 54px; }
-.settings-list .row > span { display: grid; gap: 2px; }
+.settings-list .row { flex-wrap: wrap; justify-content: flex-end; } .settings-list .row > span { display: grid; gap: 2px; flex: 1 1 8em; } /* a wide button group goes below its name on a phone */
 .settings-foot { padding: 4px 4px 0; text-align: center; }
 
 /* snackbar */

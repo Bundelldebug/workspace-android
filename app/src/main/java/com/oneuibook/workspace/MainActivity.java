@@ -1,6 +1,7 @@
 package com.oneuibook.workspace;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
@@ -56,14 +57,14 @@ import java.util.concurrent.Executors;
 /**
  * 워크스페이스 (안드로이드). 화면과 모든 문서 형식 처리는 assets/app(PC와 같은 웹 앱)이 맡고,
  * 이 호스트는 파일 열기·저장·인쇄·PDF 페이지 그리기만 한다.
- * web → WorkspaceAndroid.postMessage({ id, method, args }), host → window.__wsHost({ id, result | error } | { event, data }).
+ * web → WorkspaceAndroid.postMessage({ id, method, args }), host → window.__wsHost({ id, result } | { id, error, code } | { event, data }).
  */
 public final class MainActivity extends Activity {
-    static final String VERSION = "@VERSION@";
     static final String APP_HOST = "appassets.workspace.local", FILE_HOST = "files.workspace.local";
     static final String ORIGIN = "https://" + APP_HOST;
     private static final int REQ_OPEN = 5101, REQ_CREATE = 5102, REQ_IMAGE = 5103, REQ_PDF = 5104;
-    private static final long MAX_INLINE = 300L * 1024 * 1024;
+    private static final int PDF_MIN_WIDTH = 100, PDF_MAX_WIDTH = 2600, PDF_QUALITY = 88; // one page picture
+    private static final long RANGE_CHUNK = 4L * 1024 * 1024; // how much of a video one open-ended request returns
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -105,7 +106,7 @@ public final class MainActivity extends Activity {
         s.setSupportMultipleWindows(false);
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setAlgorithmicDarkeningAllowed(false);
-        web.setBackgroundColor(dark() ? 0xFF131314 : 0xFFF8FAFD);
+        web.setBackgroundColor(surface(dark()));
         web.addJavascriptInterface(new Bridge(), "WorkspaceAndroid");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -139,6 +140,13 @@ public final class MainActivity extends Activity {
 
     private boolean dark() {
         return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** The page's own background for a theme the user may have picked against the system. */
+    private int surface(boolean darkUi) {
+        Configuration c = new Configuration(getResources().getConfiguration());
+        c.uiMode = c.uiMode & ~Configuration.UI_MODE_NIGHT_MASK | (darkUi ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+        return createConfigurationContext(c).getColor(R.color.m3_surface);
     }
 
     private void applyBars(boolean darkUi) {
@@ -196,7 +204,7 @@ public final class MainActivity extends Activity {
             pendingOpen = u;
         }
         String nk = i.getStringExtra("new_kind");
-        if (nk != null) pendingNewKind = "graphs".equals(nk) ? "sheets" : "present".equals(nk) ? "slides" : "docs";
+        if (nk != null) pendingNewKind = nk;
         if (i.getBooleanExtra("open_picker", false)) pendingPicker = true;
         i.removeExtra("new_kind"); i.removeExtra("open_picker"); i.removeExtra("open_path");
     }
@@ -207,7 +215,7 @@ public final class MainActivity extends Activity {
             Uri u = pendingOpen; pendingOpen = null;
             io.execute(() -> {
                 try { JSONArray arr = new JSONArray(); arr.put(fileObject(u)); main.post(() -> event("open", arr)); }
-                catch (Exception e) { main.post(() -> event("error", e.getMessage())); }
+                catch (Exception e) { main.post(() -> event("error", messageOf(e))); }
             });
         } else if (pendingPicker) { pendingPicker = false; event("openDialog", null); }
         else if (pendingNewKind != null) { String k = pendingNewKind; pendingNewKind = null; event("newDocument", k); }
@@ -231,9 +239,19 @@ public final class MainActivity extends Activity {
     private void reply(String id, Object result) {
         try { send(new JSONObject().put("id", id).put("result", result == null ? JSONObject.NULL : result)); } catch (Exception ignored) {}
     }
+    /** Files that moved away and files that lost their permission look the same from here. */
+    private static String codeOf(Exception e) {
+        return e instanceof HostError ? ((HostError) e).code : e instanceof FileNotFoundException || e instanceof SecurityException ? "NOT_FOUND" : "";
+    }
+    /** What the user reads; the system's own wording goes to the log. */
+    private String messageOf(Exception e) {
+        if (e instanceof HostError) return e.getMessage();
+        android.util.Log.w("Workspace", e);
+        return text("NOT_FOUND".equals(codeOf(e)) ? R.string.err_not_found : R.string.err_unknown);
+    }
     private void fail(String id, Exception e) {
-        String msg = e instanceof FileNotFoundException || e instanceof SecurityException ? "파일을 찾을 수 없습니다. 옮겨졌거나 접근 권한이 없습니다." : (e.getMessage() != null ? e.getMessage() : "알 수 없는 오류가 발생했습니다.");
-        try { send(new JSONObject().put("id", id).put("error", msg)); } catch (Exception ignored) {}
+        String msg = messageOf(e), code = codeOf(e);
+        try { send(new JSONObject().put("id", id).put("error", msg).put("code", code)); } catch (Exception ignored) {}
     }
     private void event(String name, Object data) {
         try { send(new JSONObject().put("event", name).put("data", data == null ? JSONObject.NULL : data)); } catch (Exception ignored) {}
@@ -249,14 +267,15 @@ public final class MainActivity extends Activity {
     private void dispatch(String id, String method, JSONObject a) throws Exception {
         switch (method) {
             case "bootstrap": {
-                JSONObject app = new JSONObject().put("name", getString(R.string.app_name)).put("kind", "workspace").put("version", VERSION);
+                speak(a.optString("lang"));
+                JSONObject app = new JSONObject().put("name", text(R.string.app_name)).put("kind", "workspace").put("version", Updater.current(this));
                 JSONObject r = new JSONObject().put("app", app).put("platform", "android").put("theme", dark() ? "dark" : "light").put("openFiles", new JSONArray());
                 r.put("autoUpdate", Recents.prefs(this).getBoolean(Updater.PREF_AUTO, true));
                 if (pendingNewKind != null && pendingOpen == null) { r.put("newKind", pendingNewKind); pendingNewKind = null; }
                 if (pendingOpen != null) {
                     Uri u = pendingOpen; pendingOpen = null;
                     io.execute(() -> {
-                        try { r.getJSONArray("openFiles").put(fileObject(u)); } catch (Exception e) { try { r.put("openError", e.getMessage()); } catch (Exception ignored) {} }
+                        try { r.getJSONArray("openFiles").put(fileObject(u)); } catch (Exception e) { try { r.put("openError", messageOf(e)); } catch (Exception ignored) {} }
                         reply(id, r);
                     });
                     return;
@@ -268,9 +287,9 @@ public final class MainActivity extends Activity {
                 Recents.prefs(this).edit().putBoolean(Updater.PREF_AUTO, a.getBoolean("enabled")).apply();
                 reply(id, true); return;
             case "update.check":
-                Updater.check((release, err) -> {
+                Updater.check(this, (release, err) -> {
                     if (isFinishing() || isDestroyed()) return;
-                    if (err != null) { fail(id, new Exception("업데이트를 확인하지 못했어요")); return; }
+                    if (err != null) { fail(id, new HostError("UPDATE", text(R.string.upd_check_failed))); return; }
                     reply(id, release != null);
                     if (release != null) Updater.offer(this, release);
                 });
@@ -296,18 +315,18 @@ public final class MainActivity extends Activity {
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), REQ_PDF);
                 return;
             }
-            case "print": case "exportPdf": print(id, a.optString("name", "문서").replaceAll("\\.pdf$", "")); return;
+            case "print": case "exportPdf": print(id, a.optString("name", text(R.string.untitled)).replaceAll("\\.pdf$", "")); return;
             case "share": {
                 Uri u = Uri.parse(a.optString("path"));
-                Intent send = new Intent(Intent.ACTION_SEND).setType(mimeOf(a.optString("name"))).putExtra(Intent.EXTRA_STREAM, u)
+                Intent send = new Intent(Intent.ACTION_SEND).setType(Spec.get(this).mimeOf(a.optString("name"))).putExtra(Intent.EXTRA_STREAM, u)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 send.setClipData(ClipData.newRawUri(a.optString("name"), u));
-                startActivity(Intent.createChooser(send, "공유"));
+                startActivity(Intent.createChooser(send, text(R.string.share)));
                 reply(id, true);
                 return;
             }
-            case "openUrl": { Uri u = Uri.parse(a.optString("url")); if (!"https".equals(u.getScheme()) && !"mailto".equals(u.getScheme())) throw new Exception("열 수 없는 주소입니다."); openExternal(u); reply(id, true); return; }
-            case "setTheme": { boolean d = a.optBoolean("dark"); applyBars(d); web.setBackgroundColor(d ? 0xFF131314 : 0xFFF8FAFD); reply(id, true); return; }
+            case "openUrl": { Uri u = Uri.parse(a.optString("url")); if (!"https".equals(u.getScheme()) && !"mailto".equals(u.getScheme())) throw new HostError("BAD_URL", text(R.string.err_url)); openExternal(u); reply(id, true); return; }
+            case "setTheme": { boolean d = a.optBoolean("dark"); applyBars(d); web.setBackgroundColor(surface(d)); reply(id, true); return; }
             case "setDirty": dirty = a.optBoolean("dirty"); reply(id, true); return;
             case "setTitle": reply(id, true); return;
             case "fullscreen": {
@@ -321,9 +340,9 @@ public final class MainActivity extends Activity {
             }
             case "exit": reply(id, true); finish(); return;
             case "pdfOpen": { String data = a.optString("data"); background(id, () -> pdfOpen(data)); return; }
-            case "pdfPage": { String pid = a.optString("id"); int index = a.optInt("index"), width = a.optInt("width", 1200); background(id, () -> pdfPage(pid, index, width)); return; }
+            case "pdfPage": { String pid = a.optString("id"); int index = a.optInt("index"), width = a.getInt("width"); background(id, () -> pdfPage(pid, index, width)); return; }
             case "pdfClose": { PdfDoc d = pdfs.remove(a.optString("id")); if (d != null) io.execute(() -> closePdf(d)); reply(id, true); return; }
-            default: throw new Exception("지원하지 않는 작업입니다: " + method);
+            default: throw new HostError("UNSUPPORTED", text(R.string.err_unsupported, method));
         }
     }
 
@@ -338,7 +357,7 @@ public final class MainActivity extends Activity {
             if (c != null && c.moveToFirst()) name = c.getString(0);
         } catch (Exception ignored) {}
         if (name == null) name = u.getLastPathSegment();
-        if (name == null) name = "파일";
+        if (name == null) name = text(R.string.file);
         if (!name.contains(".")) {
             String ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(getContentResolver().getType(u));
             if (ext != null) name += "." + ext;
@@ -357,7 +376,7 @@ public final class MainActivity extends Activity {
     private JSONObject fileObject(Uri u) throws Exception {
         String name = nameOf(u);
         long size = sizeOf(u);
-        String kind = Recents.kindOf(name);
+        String kind = Spec.get(this).kindOf(name);
         JSONObject r = new JSONObject().put("name", name).put("path", u.toString()).put("size", size);
         if ("media".equals(kind)) {
             try (InputStream probe = getContentResolver().openInputStream(u)) { if (probe == null) throw new FileNotFoundException(); }
@@ -365,7 +384,7 @@ public final class MainActivity extends Activity {
             synchronized (served) { served.put(token, u); }
             r.put("url", "https://" + FILE_HOST + "/" + token + "/" + Uri.encode(name));
         } else {
-            if (size > MAX_INLINE) throw new Exception("300MB보다 큰 파일은 열 수 없습니다.");
+            if (size > Spec.get(this).openBytes) throw tooBig();
             r.put("data", Base64.encodeToString(readAll(u), Base64.NO_WRAP));
         }
         Recents.add(this, u.toString(), name, kind);
@@ -373,63 +392,46 @@ public final class MainActivity extends Activity {
         return r;
     }
 
+    // messages follow the language chosen in the page's settings, which may not be the one of the phone
+    private Context words;
+    private void speak(String lang) {
+        if (lang.isEmpty()) return;
+        Configuration c = new Configuration(getResources().getConfiguration()); c.setLocale(Locale.forLanguageTag(lang)); words = createConfigurationContext(c);
+    }
+    private String text(int id, Object... with) { return (words == null ? this : words).getString(id, with); }
+
+    private HostError tooBig() { return new HostError("TOO_BIG", text(R.string.err_too_big, Spec.get(this).openMB)); }
+
     private byte[] readAll(Uri u) throws Exception {
         try (InputStream in = getContentResolver().openInputStream(u)) {
             if (in == null) throw new FileNotFoundException();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[65536];
+            long max = Spec.get(this).openBytes;
             int n; long total = 0;
-            while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); total += n; if (total > MAX_INLINE) throw new Exception("300MB보다 큰 파일은 열 수 없습니다."); }
+            while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); total += n; if (total > max) throw tooBig(); }
             return out.toByteArray();
         }
     }
 
-    private static String extOf(String name) {
-        String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
-        return n.contains(".") ? n.substring(n.lastIndexOf('.') + 1) : "";
-    }
-
-    private static String mimeOf(String name) {
-        switch (extOf(name)) {
-            case "docx": return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-            case "xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-            case "pptx": return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-            case "odt": return "application/vnd.oasis.opendocument.text";
-            case "ods": return "application/vnd.oasis.opendocument.spreadsheet";
-            case "odp": return "application/vnd.oasis.opendocument.presentation";
-            case "hwpx": return "application/hwp+zip";
-            case "rtf": return "application/rtf";
-            case "html": return "text/html";
-            case "md": return "text/markdown";
-            case "txt": return "text/plain";
-            case "csv": return "text/csv";
-            case "tsv": return "text/tab-separated-values";
-            case "pdf": return "application/pdf";
-            case "png": return "image/png";
-            case "jpg": case "jpeg": return "image/jpeg";
-            case "webp": return "image/webp";
-            default: { String m = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extOf(name)); return m != null ? m : "application/octet-stream"; }
-        }
-    }
-
     private void save(String id, JSONObject a) throws Exception {
-        String path = a.optString("path"), ext = a.optString("ext").toLowerCase(Locale.ROOT), name = a.optString("name", "제목 없음");
+        String path = a.optString("path"), ext = a.optString("ext").toLowerCase(Locale.ROOT), name = a.optString("name", text(R.string.untitled));
         byte[] bytes = Base64.decode(a.optString("data"), Base64.DEFAULT);
-        boolean inPlace = !a.optBoolean("saveAs") && path.startsWith("content://") && ext.equals(extOf(nameOf(Uri.parse(path))));
+        boolean inPlace = !a.optBoolean("saveAs") && path.startsWith("content://") && ext.equals(Spec.ext(nameOf(Uri.parse(path))));
         if (inPlace) {
             Uri u = Uri.parse(path);
             background(id, () -> {
                 try (OutputStream out = getContentResolver().openOutputStream(u, "wt")) {
-                    if (out == null) throw new Exception("저장할 수 없는 위치입니다.");
+                    if (out == null) throw new HostError("NO_ACCESS", text(R.string.err_no_access));
                     out.write(bytes);
-                } catch (SecurityException e) { throw new Exception("이 위치에는 저장할 수 없습니다. 다른 이름으로 저장해 주세요."); }
+                } catch (SecurityException | FileNotFoundException | UnsupportedOperationException e) { throw new HostError("READ_ONLY", text(R.string.err_no_access)); }
                 return new JSONObject().put("path", u.toString()).put("name", nameOf(u)).put("ext", ext);
             });
             return;
         }
         createReqId = id; createBytes = bytes;
         if (!name.toLowerCase(Locale.ROOT).endsWith("." + ext)) name = name + "." + ext;
-        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mimeOf(name)).putExtra(Intent.EXTRA_TITLE, name);
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(Spec.get(this).mimeOf(name)).putExtra(Intent.EXTRA_TITLE, name);
         startActivityForResult(i, REQ_CREATE);
     }
 
@@ -447,19 +449,20 @@ public final class MainActivity extends Activity {
             persist(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             background(id, () -> {
                 try (OutputStream out = getContentResolver().openOutputStream(u, "wt")) {
-                    if (out == null) throw new Exception("저장할 수 없는 위치입니다.");
+                    if (out == null) throw new HostError("NO_ACCESS", text(R.string.err_no_access));
                     out.write(bytes);
                 }
                 String name = nameOf(u);
-                Recents.add(this, u.toString(), name, Recents.kindOf(name));
-                return new JSONObject().put("path", u.toString()).put("name", name).put("ext", extOf(name));
+                Recents.add(this, u.toString(), name, Spec.get(this).kindOf(name));
+                return new JSONObject().put("path", u.toString()).put("name", name).put("ext", Spec.ext(name));
             });
         } else if (req == REQ_IMAGE && imageReqId != null) {
             String id = imageReqId; imageReqId = null;
             if (u == null) { reply(id, null); return; }
             background(id, () -> {
-                if (sizeOf(u) > 25L * 1024 * 1024) throw new Exception("25MB보다 큰 이미지는 넣을 수 없습니다.");
-                return new JSONObject().put("name", nameOf(u)).put("data", Base64.encodeToString(readAll(u), Base64.NO_WRAP));
+                byte[] picture = readAll(u); // the size a provider names may be missing, so the bytes decide
+                if (picture.length > Spec.get(this).imageBytes) throw new HostError("TOO_BIG", text(R.string.err_image_too_big, Spec.get(this).imageMB));
+                return new JSONObject().put("name", nameOf(u)).put("data", Base64.encodeToString(picture, Base64.NO_WRAP));
             });
         } else if (req == REQ_PDF && pdfReqId != null) {
             String id = pdfReqId; pdfReqId = null;
@@ -494,8 +497,8 @@ public final class MainActivity extends Activity {
         d.file = f;
         d.fd = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
         try { d.renderer = new PdfRenderer(d.fd); }
-        catch (SecurityException e) { closePdf(d); throw new Exception("암호가 걸린 PDF는 열 수 없습니다."); }
-        catch (Exception e) { closePdf(d); throw new Exception("PDF 파일이 손상되었거나 지원하지 않는 형식입니다."); }
+        catch (SecurityException e) { closePdf(d); throw new HostError("PASSWORD_REQUIRED", text(R.string.err_pdf_locked)); }
+        catch (Exception e) { closePdf(d); throw new HostError("BAD_PDF", text(R.string.err_pdf_broken)); }
         String pid = UUID.randomUUID().toString();
         JSONArray sizes = new JSONArray();
         for (int i = 0; i < d.renderer.getPageCount(); i++) {
@@ -507,15 +510,15 @@ public final class MainActivity extends Activity {
 
     private JSONObject pdfPage(String pid, int index, int width) throws Exception {
         PdfDoc d; synchronized (pdfs) { d = pdfs.get(pid); }
-        if (d == null) throw new Exception("PDF가 닫혔습니다.");
-        width = Math.max(100, Math.min(width, 2600));
+        if (d == null) throw new HostError("CLOSED", text(R.string.err_pdf_closed));
+        width = Math.max(PDF_MIN_WIDTH, Math.min(width, PDF_MAX_WIDTH));
         try (PdfRenderer.Page p = d.renderer.openPage(index)) {
             int height = Math.max(1, Math.round(width * (float) p.getHeight() / p.getWidth()));
             Bitmap bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
             bmp.eraseColor(Color.WHITE);
             p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            bmp.compress(Bitmap.CompressFormat.JPEG, 88, out);
+            bmp.compress(Bitmap.CompressFormat.JPEG, PDF_QUALITY, out);
             bmp.recycle();
             return new JSONObject().put("data", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)).put("type", "image/jpeg");
         }
@@ -553,8 +556,7 @@ public final class MainActivity extends Activity {
     }
 
     private static String assetMime(String p) {
-        String e = extOf(p);
-        switch (e) {
+        switch (Spec.ext(p)) { // the kinds of files the page itself is made of
             case "html": return "text/html";
             case "js": return "text/javascript";
             case "css": return "text/css";
@@ -574,7 +576,7 @@ public final class MainActivity extends Activity {
             long length = sizeOf(src);
             String range = null;
             for (Map.Entry<String, String> h : headers.entrySet()) if ("range".equalsIgnoreCase(h.getKey())) range = h.getValue();
-            String mime = mimeOf(seg.size() > 1 ? seg.get(1) : "");
+            String mime = Spec.get(this).mimeOf(seg.size() > 1 ? seg.get(1) : "");
             Map<String, String> out = new HashMap<>();
             out.put("Accept-Ranges", "bytes");
             InputStream in = getContentResolver().openInputStream(src);
@@ -582,7 +584,7 @@ public final class MainActivity extends Activity {
             if (range != null && range.startsWith("bytes=") && length > 0) {
                 String[] p = range.substring(6).split(",")[0].split("-");
                 long start = p[0].isEmpty() ? 0 : Long.parseLong(p[0].trim());
-                long end = p.length > 1 && !p[1].trim().isEmpty() ? Math.min(Long.parseLong(p[1].trim()), length - 1) : Math.min(length - 1, start + 4L * 1024 * 1024 - 1);
+                long end = p.length > 1 && !p[1].trim().isEmpty() ? Math.min(Long.parseLong(p[1].trim()), length - 1) : Math.min(length - 1, start + RANGE_CHUNK - 1);
                 if (start >= length) { in.close(); return deny(404); }
                 long skipped = 0; while (skipped < start) { long k = in.skip(start - skipped); if (k <= 0) break; skipped += k; }
                 long n = end - start + 1;

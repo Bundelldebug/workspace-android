@@ -55,12 +55,12 @@
   static async open(u8, password) {
    const p = new Pdf(); p.u8 = u8 instanceof Uint8Array ? u8 : new Uint8Array(u8); p.s = latin(p.u8); p.at = new Map(); p.done = new Map(); p.packs = new Map(); p.trailer = {};
    p.password = password || ''; let ok = false; try { await p.chain(); await p.unlock(); ok = !!(p.dictOf(await p.get(p.trailer.Root)).Pages); } catch (_) { if (_ && _.locked) throw _; ok = false; }
-   if (!ok) { await p.scan(); if (p.trailer.Encrypt && !p.key) { await p.unlock(); await p.scan(); } if (!p.trailer.Root) throw new Error('PDF의 구조를 읽지 못했습니다.'); }
-   p.pages = []; await p.walk(p.dictOf(await p.get(p.trailer.Root)).Pages, {}, new Set()); if (!p.pages.length) { await p.scan(); p.pages = []; await p.walk(p.dictOf(await p.get(p.trailer.Root)).Pages, {}, new Set()); } if (!p.pages.length) throw new Error('PDF에서 쪽을 찾지 못했습니다.'); return p;
+   if (!ok) { await p.scan(); if (p.trailer.Encrypt && !p.key) { await p.unlock(); await p.scan(); } if (!p.trailer.Root) throw new Error(WT('PDF의 구조를 읽지 못했습니다.')); }
+   p.pages = []; await p.walk(p.dictOf(await p.get(p.trailer.Root)).Pages, {}, new Set()); if (!p.pages.length) { await p.scan(); p.pages = []; await p.walk(p.dictOf(await p.get(p.trailer.Root)).Pages, {}, new Set()); } if (!p.pages.length) throw new Error(WT('PDF에서 쪽을 찾지 못했습니다.')); return p;
   }
   async unlock() {
    const e = this.trailer.Encrypt; if (!e || this.key) return; const all = async (v, n) => { v = await this.get(v); if (n < 5 && v && v.d && v.start == null) { const o = {}; for (const k in v.d) o[k] = await all(v.d[k], n + 1); return o; } return v; }, d = await all(e, 0), id = await this.deep(this.trailer.ID);
-   this.key = root.WPdfLock.open(d, bytes(id && id[0] && id[0].s || ''), this.password); this.lockAt = e.r; if (!this.key) { const x = new Error('암호로 보호된 PDF입니다.'); x.locked = true; throw x; } this.done.clear(); this.packs.clear();
+   this.key = root.WPdfLock.open(d, bytes(id && id[0] && id[0].s || ''), this.password); this.lockAt = e.r; if (!this.key) { const x = new Error(WT('암호로 보호된 PDF입니다.')); x.locked = true; throw x; } this.done.clear(); this.packs.clear();
   }
   dictOf(v) { return v && v.d || {}; }
   async chain() {
@@ -83,7 +83,7 @@
    for (const [id] of Array.from(this.at)) { let v; try { v = await this.get({ r: id }); } catch (_) { continue; } const t = v && v.d && v.d.Type && v.d.Type.n; if (t === 'Catalog') this.trailer.Root = { r: id }; if (t === 'XRef' && v.d.Encrypt) this.trailer.Encrypt = v.d.Encrypt; if (t === 'ObjStm') { const l = await this.pack(id); l.forEach((o, i) => { if (!this.at.has(o.id)) this.at.set(o.id, { pack: id, i }); if (o.v && o.v.d && o.v.d.Type && o.v.d.Type.n === 'Catalog') this.trailer.Root = { r: o.id }; }); } }
   }
   async object(p) {
-   const lx = new Lex(this.s, p), id = lx.next(), gen = lx.next(), k = lx.next(); if (!k || k.op !== 'obj') throw new Error('객체 없음'); const v = lx.next(); if (this.key && id !== this.lockAt) { const open = q => { if (Array.isArray(q)) q.forEach(open); else if (q && q.s != null) q.s = this.key.str(q.s, id, gen); else if (q && q.d) for (const z in q.d) open(q.d[z]); }; open(v); } if (!v || !v.d) return v; lx.skip(); if (this.s.substr(lx.p, 6) !== 'stream') return v;
+   const lx = new Lex(this.s, p), id = lx.next(), gen = lx.next(), k = lx.next(); if (!k || k.op !== 'obj') throw new Error(WT('객체 없음')); const v = lx.next(); if (this.key && id !== this.lockAt) { const open = q => { if (Array.isArray(q)) q.forEach(open); else if (q && q.s != null) q.s = this.key.str(q.s, id, gen); else if (q && q.d) for (const z in q.d) open(q.d[z]); }; open(v); } if (!v || !v.d) return v; lx.skip(); if (this.s.substr(lx.p, 6) !== 'stream') return v;
    let a = lx.p + 6; if (this.s[a] === '\r') a++; if (this.s[a] === '\n') a++; let n = v.d.Length; if (n && n.r != null) n = await this.get(n); if (!(n >= 0) || !/^\s*endstream/.test(this.s.substr(a + n, 14))) { let e = this.s.indexOf('endstream', a); if (e < 0) e = this.s.length; n = e - a; if (this.s[a + n - 1] === '\n') n--; if (this.s[a + n - 1] === '\r') n--; } v.start = a; v.len = n; if (this.key && (v.d.Type || {}).n !== 'XRef') v.own = [id, gen]; return v;
   }
   async pack(id) { if (!this.packs.has(id)) { const st = await this.get({ r: id }), s = latin(await this.data(st)), lx = new Lex(s), l = []; for (let i = 0; i < st.d.N; i++) l.push([lx.next(), lx.next()]); this.packs.set(id, l.map(([n, o]) => ({ id: n, v: new Lex(s, st.d.First + o).next() }))); } return this.packs.get(id); }

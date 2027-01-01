@@ -1,7 +1,7 @@
 // Makes pictures no larger than they are shown, so the file gets smaller. Used by documents and slides.
 (function (root) {
  'use strict';
- const { h, dialog, snackbar } = root.WUI, KINDS = [['220', '인쇄용 (220ppi)'], ['150', '화면용 (150ppi)'], ['96', '가장 작게 (96ppi)']];
+ const { h, dialog, snackbar } = root.WUI, KINDS = [['220', WT('인쇄용 (220ppi)')], ['150', WT('화면용 (150ppi)')], ['96', WT('가장 작게 (96ppi)')]];
  const bytes = src => Math.round((src.length - src.indexOf(',') - 1) * 3 / 4), size = n => n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)).toLocaleString() + 'KB', fit = s => /^data:image\/(png|jpe?g|webp|bmp);base64,/.test(s || '');
  // every picture once, with the largest size it is shown at
  function gather(ed) {
@@ -18,12 +18,12 @@
   return best.length < p.src.length * .95 ? best : p.src;
  }
  async function open(ed) {
-  if (ed.stopEdit) ed.stopEdit(); const pics = gather(ed); if (!pics.length) { snackbar('줄일 사진이 없습니다.'); return; } const before = pics.reduce((n, p) => n + bytes(p.src), 0), cache = {}, kind = h('select', null, KINDS.map(([v, l]) => h('option', { value: v, text: l }))), info = h('div.sr-info', { 'aria-live': 'polite' }); kind.value = '150'; let turn = 0;
+  if (ed.stopEdit) ed.stopEdit(); const pics = gather(ed); if (!pics.length) { snackbar(WT('줄일 사진이 없습니다.')); return; } const before = pics.reduce((n, p) => n + bytes(p.src), 0), cache = {}, kind = h('select', null, KINDS.map(([v, l]) => h('option', { value: v, text: l }))), info = h('div.sr-info', { 'aria-live': 'polite' }); kind.value = '150'; let turn = 0;
   const work = async k => { if (!cache[k]) cache[k] = (async () => { const out = []; for (const p of pics) out.push(await shrink(p, +k)); return out; })(); return cache[k]; };
-  const show = async () => { const me = ++turn; info.textContent = '계산하는 중…'; const got = await work(kind.value); if (me !== turn) return; const after = got.reduce((n, s) => n + bytes(s), 0), n = got.filter((s, i) => s !== pics[i].src).length; info.textContent = n ? '사진 ' + pics.length + '장 가운데 ' + n + '장 · ' + size(before) + ' → ' + size(after) : '사진 ' + pics.length + '장 · ' + size(before) + ' · 이미 충분히 작습니다.'; }; kind.addEventListener('change', show); show();
-  const ok = await dialog({ title: '사진 용량 줄이기', size: 'narrow', body: h('div.stack', null, h('p.t-body-m', { text: '보이는 크기보다 큰 사진을 다시 저장해 파일을 가볍게 만듭니다. 보이는 크기는 그대로입니다.', style: { margin: 0 } }), h('div.field', null, h('label', { text: '어디에 쓰나요' }), kind), info), actions: [{ label: '취소', value: false }, { label: '줄이기', value: true, default: true }] }); if (!ok) return;
-  const got = await work(kind.value); let n = 0, after = 0; if (ed.snapshot && !ed.slides) ed.snapshot(); got.forEach((s, i) => { after += bytes(s); if (s !== pics[i].src) { pics[i].sets.forEach(f => f(s)); n++; } }); if (!n) { snackbar('이미 충분히 작아서 바꾸지 않았습니다.'); return; }
-  if (ed.slides) { ed.renderSlide(); ed.changed(true); } else { ed.dirty(); ed.snapshot(); } snackbar('사진 ' + n + '장을 줄였습니다. ' + size(before) + ' → ' + size(after), { action: '실행 취소', onAction: () => ed.undo() });
+  const show = async () => { const me = ++turn; info.textContent = WT('계산하는 중…'); const got = await work(kind.value); if (me !== turn) return; const after = got.reduce((n, s) => n + bytes(s), 0), n = got.filter((s, i) => s !== pics[i].src).length; info.textContent = n ? WT('사진 {0}장 가운데 {1}장 · {2} → {3}', pics.length, n, size(before), size(after)) : WT('사진 {0}장 · {1} · 이미 충분히 작습니다.', pics.length, size(before)); }; kind.addEventListener('change', show); show();
+  const ok = await dialog({ title: WT('사진 용량 줄이기'), size: 'narrow', body: h('div.stack', null, h('p.t-body-m', { text: WT('보이는 크기보다 큰 사진을 다시 저장해 파일을 가볍게 만듭니다. 보이는 크기는 그대로입니다.'), style: { margin: 0 } }), h('div.field', null, h('label', { text: WT('어디에 쓰나요') }), kind), info), actions: [{ label: WT('취소'), value: false }, { label: WT('줄이기'), value: true, default: true }] }); if (!ok) return;
+  const got = await work(kind.value); let n = 0, after = 0; if (ed.snapshot && !ed.slides) ed.snapshot(); got.forEach((s, i) => { after += bytes(s); if (s !== pics[i].src) { pics[i].sets.forEach(f => f(s)); n++; } }); if (!n) { snackbar(WT('이미 충분히 작아서 바꾸지 않았습니다.')); return; }
+  if (ed.slides) { ed.renderSlide(); ed.changed(true); } else { ed.dirty(); ed.snapshot(); } snackbar(WT('사진 {0}장을 줄였습니다. {1} → {2}', n, size(before), size(after)), { action: WT('실행 취소'), onAction: () => ed.undo() });
  }
  root.WSlimPics = { open, gather, shrink };
 })(window);

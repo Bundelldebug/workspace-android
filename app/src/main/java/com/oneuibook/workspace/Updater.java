@@ -28,9 +28,15 @@ import java.util.regex.Pattern;
 final class Updater {
     private Updater() {}
 
-    static final String REPO = "Bundelldebug/workspace-android";
     static final String PREF_AUTO = "update_auto";
+    private static final int API_TIMEOUT_MS = 8000;
     private static final long DAY = 24L * 60 * 60 * 1000;
+
+    /** This build's own version name. */
+    static String current(Context c) {
+        try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); } // it is this app
+    }
 
     static final class Release {
         String version, notes, apkUrl, pageUrl;
@@ -41,30 +47,32 @@ final class Updater {
     /** Background check, at most once a day, only if the user leaves automatic checks on. */
     static void autoCheck(Activity a) {
         android.content.SharedPreferences p = Recents.prefs(a);
-        if (!p.getBoolean(PREF_AUTO, true) || "robolectric".equals(android.os.Build.FINGERPRINT)) return;
+        if (!p.getBoolean(PREF_AUTO, true)) return;
         long now = System.currentTimeMillis();
         if (now - p.getLong("update_last", 0) < DAY) return;
         p.edit().putLong("update_last", now).apply();
-        check((r, err) -> { if (r != null && !a.isFinishing() && !a.isDestroyed()) offer(a, r); });
+        check(a, (r, err) -> { if (r != null && !a.isFinishing() && !a.isDestroyed()) offer(a, r); });
     }
 
     /** Fetches the latest release; calls back on the main thread with it if it is newer than this build. */
-    static void check(Cb cb) {
+    static void check(Context context, Cb cb) {
+        final Context app = context.getApplicationContext();
+        final Spec spec = Spec.get(app);
         new Thread(() -> {
             Release r = null;
             String err = null;
             try {
-                HttpURLConnection connection = (HttpURLConnection) new URL("https://api.github.com/repos/" + REPO + "/releases/latest").openConnection();
+                HttpURLConnection connection = (HttpURLConnection) new URL("https://api.github.com/repos/" + spec.repo + "/releases/latest").openConnection();
                 connection.setInstanceFollowRedirects(false);
-                connection.setConnectTimeout(8000);
-                connection.setReadTimeout(8000);
+                connection.setConnectTimeout(API_TIMEOUT_MS);
+                connection.setReadTimeout(API_TIMEOUT_MS);
                 connection.setRequestProperty("Accept", "application/vnd.github+json");
                 connection.setRequestProperty("User-Agent", "Workspace-Android-Updater");
                 int code = connection.getResponseCode();
                 if (code != 200) throw new Exception("HTTP " + code);
                 JSONObject o = new JSONObject(read(connection.getInputStream()));
                 String tag = o.optString("tag_name").replaceFirst("^[vV]", "");
-                if (newer(tag, MainActivity.VERSION)) {
+                if (newer(tag, current(app))) {
                     r = new Release();
                     r.version = displayVersion(tag);   // "9.5 A1A1" even when the tag is "v9.5-A1A1"
                     r.notes = o.optString("body");
@@ -72,7 +80,7 @@ final class Updater {
                     JSONArray as = o.optJSONArray("assets");
                     if (as != null) for (int i = 0; i < as.length(); i++) {
                         JSONObject x = as.optJSONObject(i);
-                        if (x != null && "Workspace_Android.apk".equals(x.optString("name"))) { r.apkUrl = x.optString("browser_download_url"); break; }
+                        if (x != null && spec.apk.equals(x.optString("name"))) { r.apkUrl = x.optString("browser_download_url"); break; }
                     }
                 }
             } catch (Exception e) {
@@ -99,7 +107,7 @@ final class Updater {
     }
 
     /** Validates that release download URLs strictly belong to this project's GitHub Releases over HTTPS. */
-    static boolean isTrustedReleaseUrl(String url) {
+    static boolean isTrustedReleaseUrl(Spec spec, String url) {
         if (url == null || !url.startsWith("https://")) return false;
         try {
             Uri u = Uri.parse(url);
@@ -108,7 +116,7 @@ final class Updater {
             String h = host.toLowerCase(java.util.Locale.ROOT);
             if ("github.com".equals(h)) {
                 String p = u.getPath();
-                return p != null && p.toLowerCase(java.util.Locale.ROOT).startsWith("/" + REPO.toLowerCase(java.util.Locale.ROOT) + "/");
+                return p != null && p.toLowerCase(java.util.Locale.ROOT).startsWith("/" + spec.repo.toLowerCase(java.util.Locale.ROOT) + "/");
             }
             return "objects.githubusercontent.com".equals(h) || "release-assets.githubusercontent.com".equals(h);
         } catch (Throwable ignored) {
@@ -431,18 +439,17 @@ final class Updater {
     /** "New version" dialog: update now (download + install) or later, with formatted release notes. */
     static int dp(int v) { return Math.round(android.content.res.Resources.getSystem().getDisplayMetrics().density * v); }
     static void offer(Activity activity, Release r) {
-        boolean dark = (activity.getResources().getConfiguration().uiMode & 48) == 32;
+        AlertDialog.Builder dialog = new AlertDialog.Builder(activity);
+        Context themed = dialog.getContext(); // its text colours follow the dialog
         CharSequence notes = formatReleaseNotes(r.notes);
-        android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
-        android.widget.TextView tv = new android.widget.TextView(activity);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(themed);
+        android.widget.TextView tv = new android.widget.TextView(themed);
         tv.setText(notes);
         tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f);
         tv.setLineSpacing(0f, 1.32f);
-        tv.setTextColor(dark ? 0xFFEAEAF0 : 0xFF1C1C1E);
         tv.setPadding(dp(24), dp(12), dp(24), dp(8));
         scroll.addView(tv);
-        new AlertDialog.Builder(activity, dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
-                .setTitle(activity.getString(R.string.upd_available, r.version))
+        dialog.setTitle(activity.getString(R.string.upd_available, r.version))
                 .setView(scroll)
                 .setPositiveButton(R.string.upd_now, (d, w) -> install(activity, r))
                 .setNegativeButton(R.string.upd_later, null)
@@ -452,8 +459,9 @@ final class Updater {
 
     /** Downloads the release APK, verifies package + signing certificate, then opens the system installer. */
     static void install(Activity activity, Release r) {
-        if (!isTrustedReleaseUrl(r.apkUrl)) {
-            String safePage = isTrustedReleaseUrl(r.pageUrl) ? r.pageUrl : ("https://github.com/" + REPO + "/releases");
+        final Spec spec = Spec.get(activity);
+        if (!isTrustedReleaseUrl(spec, r.apkUrl)) {
+            String safePage = isTrustedReleaseUrl(spec, r.pageUrl) ? r.pageUrl : ("https://github.com/" + spec.repo + "/releases");
             try { activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(safePage))); } catch (Exception ignored) {}
             return;
         }
@@ -480,17 +488,17 @@ final class Updater {
                 java.io.File[] old = dir.listFiles();
                 if (old != null) for (java.io.File o : old) if (o.lastModified() < System.currentTimeMillis() - DAY) o.delete();
                 // verified inside app-private storage: the file the installer reads is the file that was checked
-                ok = downloadTrusted(r.apkUrl, dest) && verifyDownloadedApk(app, null, dest);
+                ok = downloadTrusted(Spec.get(app), r.apkUrl, dest) && verifyDownloadedApk(app, null, dest);
             } catch (Throwable ignored) {}
             final boolean good = ok;
             new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
                 if (!good) {
                     try { dest.delete(); } catch (Exception ignored) {}
-                    Toast.makeText(app, "업데이트 APK 다운로드 또는 서명 검증에 실패해 설치를 중단했습니다.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(app, R.string.upd_rejected, Toast.LENGTH_LONG).show();
                     return;
                 }
                 Intent in = new Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(UpdateProvider.uriFor(dest.getName()), "application/vnd.android.package-archive")
+                        .setDataAndType(UpdateProvider.uriFor(app, dest.getName()), "application/vnd.android.package-archive")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                 try { app.startActivity(in); } catch (Exception e) { Toast.makeText(app, R.string.upd_failed, Toast.LENGTH_LONG).show(); }
             });
@@ -500,10 +508,10 @@ final class Updater {
     private static final long MAX_APK_BYTES = 200L * 1024 * 1024;
 
     /** HTTPS download that re-validates every redirect hop against the trusted GitHub hosts (max 5 hops). */
-    static boolean downloadTrusted(String url, java.io.File dest) throws Exception {
+    static boolean downloadTrusted(Spec spec, String url, java.io.File dest) throws Exception {
         String cur = url;
         for (int hop = 0; hop <= 5; hop++) {
-            if (!isTrustedReleaseUrl(cur)) return false;
+            if (!isTrustedReleaseUrl(spec, cur)) return false;
             HttpURLConnection connection = (HttpURLConnection) new URL(cur).openConnection();
             try {
                 connection.setInstanceFollowRedirects(false);

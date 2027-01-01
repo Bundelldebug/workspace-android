@@ -55,7 +55,7 @@
    if (x.k === 'break') { if (!heads.length) cur = null; return; }
    if (!cur) {
     if (x.k === 'p' && !cover.sub && x.t.length <= 60 && slides.length === 1 && heads.length) { cover.sub = x.t; return; }
-    start(heads.length ? '개요' : cover.title);
+    start(heads.length ? WT('개요') : cover.title);
    }
    if (x.k === 'h') cur.points.push({ t: x.t, lv: 0, b: true });
    else if (x.k === 'table') { if (x.rows.length) cur.tables.push(x.rows); }
@@ -90,7 +90,7 @@
     continue;
    }
    let first = true, notes = s.notes.join('\n');
-   const title = () => { const t = first ? s.title : s.title + ' (계속)'; first = false; return t; };
+   const title = () => { const t = first ? s.title : WT('{0} (계속)', s.title); first = false; return t; };
    const push = items => { page(title(), items, notes); notes = ''; };
    const pics = []; for (const src of s.images) { const d = await size(src); if (d) pics.push({ src, d }); }
    const place = (p, x, y, w, hh) => { const k = Math.min(w / p.d.w, hh / p.d.h, 2); const iw = Math.round(p.d.w * k), ih = Math.round(p.d.h * k); return { id: uid(), type: 'image', src: p.src, x: Math.round(x + (w - iw) / 2), y: Math.round(y + (hh - ih) / 2), w: iw, h: ih }; };
@@ -117,15 +117,15 @@
   return { kind: 'slides', size: { w: W, h: H }, theme: opts.theme ? Object.assign({}, opts.theme) : undefined, slides };
  }
  async function open(ed) {
-  if (!ed.ed.textContent.trim()) { root.WUI.snackbar('먼저 문서에 내용을 써 주세요.'); return; }
+  if (!ed.ed.textContent.trim()) { root.WUI.snackbar(WT('먼저 문서에 내용을 써 주세요.')); return; }
   const themes = root.WSlidesEditor.THEMES; let pick = 0;
   const grid = h('div.sl-themes');
   const cards = themes.map((t, i) => { const c = h('button.sl-theme-card', { type: 'button', 'aria-pressed': String(!i), style: { background: '#' + t.bg, color: '#' + t.fg, borderColor: i ? 'transparent' : '#' + t.accent } }, h('span.dot', { style: { background: '#' + t.accent } }), h('span', { text: t.name })); c.onclick = () => { pick = i; cards.forEach((x, k) => { x.style.borderColor = k === i ? '#' + themes[k].accent : 'transparent'; x.setAttribute('aria-pressed', String(k === i)); }); }; grid.append(c); return c; });
-  const sw = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': 'true', 'aria-label': '긴 문단은 첫 문장만' });
+  const sw = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': 'true', 'aria-label': WT('긴 문단은 첫 문장만') });
   sw.onclick = () => sw.setAttribute('aria-checked', String(sw.getAttribute('aria-checked') !== 'true'));
   const model = ed.getModel(), name = ed.ctx.doc.name;
   const count = outline(model.html, name, { brief: true }).length;
-  const ok = await dialog({ title: '프레젠테이션으로 만들기', body: h('div.stack', null, h('p.t-body-m', { text: '제목 스타일을 쓴 단락마다 슬라이드를 만듭니다. 이 문서는 표지를 포함해 ' + count + '장 이상이 됩니다.', style: { margin: 0 } }), grid, h('div.row', null, h('span', { text: '긴 문단은 첫 문장만 넣고 전문은 노트에' }), sw)), actions: [{ label: '취소', value: false }, { label: '만들기', value: true, default: true }] });
+  const ok = await dialog({ title: WT('프레젠테이션으로 만들기'), body: h('div.stack', null, h('p.t-body-m', { text: WT('제목 스타일을 쓴 단락마다 슬라이드를 만듭니다. 이 문서는 표지를 포함해 {0}장 이상이 됩니다.', count), style: { margin: 0 } }), grid, h('div.row', null, h('span', { text: WT('긴 문단은 첫 문장만 넣고 전문은 노트에') }), sw)), actions: [{ label: WT('취소'), value: false }, { label: WT('만들기'), value: true, default: true }] });
   if (!ok) return;
   const out = await convert(model, name, { theme: themes[pick], brief: sw.getAttribute('aria-checked') === 'true' });
   ed.ctx.app.newDocument({ kind: 'slides', name, make: () => out });

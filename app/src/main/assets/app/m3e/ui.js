@@ -188,7 +188,7 @@
     setTimeout(gone, 450); // never leave a dead dialog behind if the animation is interrupted
     resolve(v);
    };
-   for (const a of opts.actions || [{ label: '확인', value: true, kind: 'text' }]) {
+   for (const a of opts.actions || [{ label: WT('확인'), value: true, kind: 'text' }]) {
     const b = button(a.label, { kind: a.kind || 'text', onclick: async () => { if (a.validate && !(await a.validate())) return; close(typeof a.value === 'function' ? a.value() : a.value); } });
     if (a.default) b.dataset.default = '1';
     foot.append(b);
@@ -207,12 +207,12 @@
    if (opts.onOpen) opts.onOpen(d, close);
   });
  }
- const confirm = (title, body, ok, opts) => dialog(Object.assign({ title, body, actions: [{ label: '취소', value: false }, { label: ok || '확인', value: true, kind: (opts && opts.danger) ? 'text danger' : 'text', default: true }] }, opts || {}));
+ const confirm = (title, body, ok, opts) => dialog(Object.assign({ title, body, actions: [{ label: WT('취소'), value: false }, { label: ok || WT('확인'), value: true, kind: (opts && opts.danger) ? 'text danger' : 'text', default: true }] }, opts || {}));
  function prompt(title, value, opts) {
   opts = opts || {};
   const input = h('input', { value: value || '', placeholder: opts.placeholder || '', type: opts.type || 'text' });
   const f = h('div.field', null, opts.label ? h('label', { text: opts.label }) : null, input);
-  return dialog({ title, body: h('div.stack', null, opts.text ? h('p', { text: opts.text, style: { margin: 0 } }) : null, f), size: 'narrow', actions: [{ label: '취소', value: null }, { label: opts.ok || '확인', default: true, value: () => input.value }] });
+  return dialog({ title, body: h('div.stack', null, opts.text ? h('p', { text: opts.text, style: { margin: 0 } }) : null, f), size: 'narrow', actions: [{ label: WT('취소'), value: null }, { label: opts.ok || WT('확인'), default: true, value: () => input.value }] });
  }
 
  // ---------- snackbar ----------
@@ -226,7 +226,7 @@
   let timer;
   const close = () => { clearTimeout(timer); openSnacks.delete(close); M().animate(s, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(12px)' }], 'fast-effects').finished.then(() => s.remove(), () => s.remove()); setTimeout(() => s.remove(), 450); };
   if (opts.action) s.append(button(opts.action, { kind: 'text', onclick: () => { close(); opts.onAction && opts.onAction(); } }));
-  if (opts.closable) s.append(iconButton('close', '닫기', close, 'sm'));
+  if (opts.closable) s.append(iconButton('close', WT('닫기'), close, 'sm'));
   snackHost.append(s);
   M().animate(s, [{ opacity: 0, transform: 'translateY(24px) scale(.96)' }, { opacity: 1, transform: 'none' }], 'default-spatial');
   timer = setTimeout(close, opts.duration || (opts.action ? 6000 : 3500));
@@ -241,7 +241,7 @@
  function radius(shape, a) { const [r, amp, n] = shape; return r * (1 - amp + amp * Math.cos(n * a)); }
  function loadingIndicator(opts) {
   opts = opts || {};
-  const wrap = h('span.loading' + (opts.contained ? '.contained' : ''), { role: 'progressbar', 'aria-label': '불러오는 중' });
+  const wrap = h('span.loading' + (opts.contained ? '.contained' : ''), { role: 'progressbar', 'aria-label': WT('불러오는 중') });
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '-1.1 -1.1 2.2 2.2');
   const path = document.createElementNS(NS, 'path'); path.setAttribute('fill', 'currentColor');
@@ -318,7 +318,7 @@
   custom.addEventListener('change', () => { pick(custom.value.toUpperCase()); closeMenus(0); });
   const extra = h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 8px 8px' } },
    opts.none ? button(opts.none, { kind: 'text xs', icon: 'format_clear', onclick: () => { pick(''); closeMenus(0); } }) : null,
-   h('span', { style: { flex: 1 } }), h('span.t-body-s.muted', { text: '직접 선택' }), custom);
+   h('span', { style: { flex: 1 } }), h('span.t-body-s.muted', { text: WT('직접 선택') }), custom);
   menu(anchor, [{ node: grid }, { node: extra }], { focus: false }).then(v => pick(null));
   return result;
  }

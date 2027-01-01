@@ -299,8 +299,16 @@
  function hashFn(alg) {
   const a = String(alg || 'SHA512').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (a === 'SHA256') return sha256;
+  if (a === 'SHA384') return sha384;
   if (a === 'SHA512') return sha512;
-  throw new Error('지원하지 않는 암호 해시 알고리즘입니다: ' + alg);
+  throw new Error(WT('지원하지 않는 암호 해시 알고리즘입니다: {0}', alg));
+ }
+
+ // RFC 2104; the block is 64 bytes for SHA-256 and 128 for SHA-384/512
+ function hmac(alg, key, msg) {
+  const H = hashFn(alg), block = H === sha256 ? 64 : 128, k = new Uint8Array(block);
+  k.set(key.length > block ? H(key) : key);
+  return H(concat(k.map(x => x ^ 0x5c), H(concat(k.map(x => x ^ 0x36), msg))));
  }
 
  function deriveKey(password, salt, spinCount, alg, blockKey, keyBytes) {
@@ -327,20 +335,21 @@
   } catch (_) { return false; }
  }
 
- async function decryptOoxml(bytes, password) {
+ // report (optional) gets intact: true, false (the contents do not match what was locked) or null (the file has nothing to compare with)
+ async function decryptOoxml(bytes, password, report) {
   const cfb = root.WCfb.open(bytes);
   const info = cfb.read('EncryptionInfo');
   const pkg = cfb.read('EncryptedPackage');
-  if (!info || !pkg) throw new Error('암호화 정보가 손상되었습니다.');
+  if (!info || !pkg) throw new Error(WT('암호화 정보가 손상되었습니다.'));
   const iv = new DataView(info.buffer, info.byteOffset, info.byteLength);
   const vMaj = iv.getUint16(0, true), vMin = iv.getUint16(2, true);
-  if (vMaj !== 4 || vMin !== 4) throw new Error('지원하지 않는 구형 Office 암호화 형식입니다 (Agile 4.4 지원).');
+  if (vMaj !== 4 || vMin !== 4) throw new Error(WT('지원하지 않는 구형 Office 암호화 형식입니다 (Agile 4.4 지원).'));
   const xmlStr = dec.decode(info.subarray(8)).replace(/\0+$/, '');
   const doc = root.WXml.parse(xmlStr).documentElement;
   const X = root.WXml;
   const kd = X.kid(doc, 'keyData');
   const ke = X.all(doc, 'encryptedKey')[0];
-  if (!kd || !ke) throw new Error('EncryptionInfo XML이 올바르지 않습니다.');
+  if (!kd || !ke) throw new Error(WT('EncryptionInfo XML이 올바르지 않습니다.'));
 
   const keyAlg = X.attr(ke, 'hashAlgorithm') || 'SHA512';
   const keySalt = b64d(X.attr(ke, 'saltValue'));
@@ -360,7 +369,7 @@
   const verExpected = Hke(verInput);
   const verActual = AES.cbcDecrypt(encVerValue, k2, fitBytes(keySalt, 16, 0)).subarray(0, verExpected.length);
   if (!eqBytes(verExpected, verActual)) {
-   const err = new Error('비밀번호가 올바르지 않습니다.');
+   const err = new Error(WT('비밀번호가 올바르지 않습니다.'));
    err.code = 'WRONG_PASSWORD';
    throw err;
   }
@@ -372,6 +381,7 @@
   const secretKey = AES.cbcDecrypt(encKeyValue, k3, fitBytes(keySalt, 16, 0)).subarray(0, dataKeyBits >>> 3);
   const Hdata = hashFn(dataAlg);
 
+  if (report) report.intact = isIntact(X.kid(doc, 'dataIntegrity'), pkg, secretKey, dataSalt, dataAlg, dataBlockSize);
   const pdv = new DataView(pkg.buffer, pkg.byteOffset, pkg.byteLength);
   const origLen = pdv.getUint32(0, true) + pdv.getUint32(4, true) * 0x100000000;
   const encBody = pkg.subarray(8);
@@ -384,6 +394,15 @@
    out.set(decSeg, off);
   }
   return out.subarray(0, Math.min(origLen, out.length));
+ }
+
+ function isIntact(el, pkg, secretKey, salt, alg, blockSize) {
+  const H = hashFn(alg), size = H(salt).length, X = root.WXml, encKey = el && X.attr(el, 'encryptedHmacKey'), encVal = el && X.attr(el, 'encryptedHmacValue');
+  if (!encKey || !encVal) return null;
+  const open = (s, bk) => AES.cbcDecrypt(b64d(s), secretKey, fitBytes(H(concat(salt, bk)), blockSize, 0)).subarray(0, size);
+  const value = open(encVal, BK_HMAC_VAL);
+  // up to 9.5 B1E5 this app wrote the plain hash of the package here instead of its HMAC; it still tells whether the contents changed
+  return eqBytes(hmac(alg, open(encKey, BK_HMAC_KEY), pkg), value) || eqBytes(H(pkg), value);
  }
 
  async function encryptOoxml(zipBytes, password) {
@@ -418,9 +437,10 @@
    pkg.set(encSeg, 8 + off);
   }
 
-  // DataIntegrity placeholders (valid base64 HMAC-sized fields for full schema compliance)
-  const hmacKeyEnc = AES.cbcEncrypt(randBytes(hashSize), secretKey, fitBytes(H(concat(dataSalt, BK_HMAC_KEY)), blockSize, 0));
-  const hmacValEnc = AES.cbcEncrypt(H(pkg), secretKey, fitBytes(H(concat(dataSalt, BK_HMAC_VAL)), blockSize, 0));
+  // data integrity (2.3.4.14): HMAC over the whole EncryptedPackage stream, its length field included
+  const hmacKey = randBytes(hashSize);
+  const hmacKeyEnc = AES.cbcEncrypt(hmacKey, secretKey, fitBytes(H(concat(dataSalt, BK_HMAC_KEY)), blockSize, 0));
+  const hmacValEnc = AES.cbcEncrypt(hmac(alg, hmacKey, pkg), secretKey, fitBytes(H(concat(dataSalt, BK_HMAC_VAL)), blockSize, 0));
 
   const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
    '<encryption xmlns="http://schemas.microsoft.com/office/2006/encryption" xmlns:p="http://schemas.microsoft.com/office/2006/keyEncryptor/password">' +
@@ -441,5 +461,5 @@
   ]);
  }
 
- root.WCrypto = { isEncryptedOoxml, decryptOoxml, encryptOoxml, sha256, sha384, sha512, aes: AES };
+ root.WCrypto = { isEncryptedOoxml, decryptOoxml, encryptOoxml, hmac, sha256, sha384, sha512, aes: AES };
 })(typeof window !== 'undefined' ? window : globalThis);

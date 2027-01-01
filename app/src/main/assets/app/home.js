@@ -2,24 +2,24 @@
 (function (root) {
  'use strict';
  const { h, icon, iconButton, button, menu, dialog } = root.WUI;
- const Store = root.WStore;
+ const Store = root.WStore, SUITE = root.WSpec.apps[0], MEMBERS = root.WSpec.apps.filter(a => a.about), KINDS = MEMBERS.map(a => a.name).join(' · ');
 
  function when(t) {
   if (!t) return '';
   const d = new Date(t), now = new Date();
   const sameDay = d.toDateString() === now.toDateString();
   const yest = new Date(now - 86400000).toDateString() === d.toDateString();
-  const hm = (d.getHours() < 12 ? '오전 ' : '오후 ') + ((d.getHours() % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0');
+  const hm = (d.getHours() < 12 ? WT('오전 ') : WT('오후 ')) + ((d.getHours() % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0');
   if (sameDay) return hm;
-  if (yest) return '어제 ' + hm;
-  if (d.getFullYear() === now.getFullYear()) return (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+  if (yest) return WT('어제 {0}', hm);
+  if (d.getFullYear() === now.getFullYear()) return WT('{0}월 {1}일', d.getMonth() + 1, d.getDate());
   return d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.';
  }
 
  // scaled previews ------------------------------------------------------
  function miniDoc(html, width) {
-  const w = width || 794;
-  const m = h('div.mini.doc', { html: html || '', style: { width: w + 'px', minHeight: Math.round(w * 1.42) + 'px', padding: Math.round(w * 0.1) + 'px ' + Math.round(w * 0.11) + 'px' } });
+  const w = width || root.WPaper.PX.A4.w;
+  const m = h('div.mini.doc', { html: html || '', style: { width: w + 'px', minHeight: Math.round(w * root.WPaper.PT.A4.h / root.WPaper.PT.A4.w) + 'px', padding: Math.round(w * 0.1) + 'px ' + Math.round(w * 0.11) + 'px' } });
   m.querySelectorAll('script, style, iframe, object').forEach(x => x.remove());
   m.dataset.w = w;
   return m;
@@ -33,7 +33,7 @@
   return m;
  }
  function miniSlide(t) {
-  const sz = t.size || { w: 960, h: 540 };
+  const sz = t.size || root.WPaper.DECK;
   const m = h('div.mini.slide', { style: { width: sz.w + 'px', height: sz.h + 'px', background: '#' + (t.bg || 'FFFFFF') } });
   for (const it of t.items || []) {
    const el = h('div.it', { style: { left: it.x + 'px', top: it.y + 'px', width: it.w + 'px', height: it.h + 'px' } });
@@ -58,7 +58,7 @@
  }
  function previewFor(model, box) {
   if (!model) return;
-  if (model.kind === 'docs') fit(box, miniDoc(model.html, model.page && model.page.w ? Math.round(model.page.w * 4 / 3) : 794));
+  if (model.kind === 'docs') fit(box, miniDoc(model.html, model.page && model.page.w ? root.WPaper.px(model.page.w) : root.WPaper.PX.A4.w));
   else if (model.kind === 'sheets') fit(box, miniSheet(root.WApp.thumbOf(model).cells));
   else if (model.kind === 'slides') fit(box, miniSlide(root.WApp.thumbOf(model)));
  }
@@ -80,19 +80,19 @@
  }
 
  function create(App) {
-  const kindLock = App.info.app.kind !== 'workspace' && App.info.app.kind ? App.info.app.kind : null;
+  const kindLock = App.info.app.kind !== SUITE.kind && App.info.app.kind ? App.info.app.kind : null;
   const state = { filter: kindLock || 'all', q: '', view: Store.settings.homeView, sort: Store.settings.homeSort };
   const el = h('section.screen.home');
 
   // search app bar
-  const search = h('input', { type: 'search', placeholder: kindLock ? App.KIND_NAME[kindLock] + ' 검색' : '타이핑 · 그래프즈 · 프레젠트 검색', 'aria-label': '검색' });
-  const clear = iconButton('close', '지우기', () => { search.value = ''; state.q = ''; renderFiles(); search.focus(); });
+  const search = h('input', { type: 'search', placeholder: kindLock ? WT('{0} 검색', App.KIND_NAME[kindLock]) : WT('{0} 검색', KINDS), 'aria-label': WT('검색') });
+  const clear = iconButton('close', WT('지우기'), () => { search.value = ''; state.q = ''; renderFiles(); search.focus(); });
   clear.hidden = true;
   search.addEventListener('input', () => { state.q = search.value.trim().toLowerCase(); clear.hidden = !state.q; renderFiles(); });
-  const settingsBtn = iconButton('settings', '설정', () => openSettings(App));
+  const settingsBtn = iconButton('settings', WT('설정'), () => openSettings(App));
   settingsBtn.classList.add('home-settings');
   const bar = h('header.home-bar', { 'data-drag': '' },
-   h('div.brand', null, App.appMark(kindLock), h('span.name', { text: App.info.app.name || '워크스페이스' })),
+   h('div.brand', null, App.appMark(kindLock), h('span.name', { text: App.info.app.name || SUITE.name })),
    h('label.search', null, h('span.lead', { html: icon('search') }), search, clear),
    settingsBtn, App.windowControls());
   const main = h('main.home-main');
@@ -104,7 +104,7 @@
   const hero = h('section.hero');
   const heroWrap = h('div.wrap');
   const createRow = h('div.create-row');
-  const SUB = { docs: '빈 문서', sheets: '빈 스프레드시트', slides: '빈 프레젠테이션' };
+  const SUB = Object.fromEntries(MEMBERS.map(a => [a.kind, WT('빈 {0}', a.about)]));
   blanks.forEach(t => {
    const shape = h('span.cshape', { html: icon(App.KIND_ICON[t.kind], 30) });
    root.WShapes.apply(shape, KIND_SHAPE[t.kind]);
@@ -112,10 +112,10 @@
    b.addEventListener('click', () => App.newDocument(t, b));
    createRow.append(b);
   });
-  const showAll = button('모두 보기', { kind: 'text', icon: 'grid_view' });
+  const showAll = button(WT('모두 보기'), { kind: 'text', icon: 'grid_view' });
   const row = h('div.tpl-row.one-line');
   let expanded = false;
-  showAll.addEventListener('click', () => { expanded = !expanded; row.classList.toggle('one-line', !expanded); showAll.querySelector('span').textContent = expanded ? '접기' : '모두 보기'; root.WMotion.animate(row, [{ opacity: .6, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], 'default-spatial'); });
+  showAll.addEventListener('click', () => { expanded = !expanded; row.classList.toggle('one-line', !expanded); showAll.querySelector('span').textContent = expanded ? WT('접기') : WT('모두 보기'); root.WMotion.animate(row, [{ opacity: .6, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], 'default-spatial'); });
   others.forEach(t => {
    const thumb = h('div.thumb');
    const b = h('button.tpl' + (t.kind === 'slides' ? '.wide' : ''), { type: 'button', 'aria-label': t.name }, thumb, h('span.label', { text: t.name }), h('span.sub', { text: App.KIND_NAME[t.kind] }));
@@ -123,15 +123,15 @@
    b.addEventListener('click', () => App.newDocument(t, thumb));
    row.append(b);
   });
-  heroWrap.append(h('h1.hero-title', { text: '새로 만들기' }), createRow);
-  if (others.length) heroWrap.append(h('div.band-head', null, h('h2', { text: '템플릿' }), others.length > 5 ? showAll : null), row);
+  heroWrap.append(h('h1.hero-title', { text: WT('새로 만들기') }), createRow);
+  if (others.length) heroWrap.append(h('div.band-head', null, h('h2', { text: WT('템플릿') }), others.length > 5 ? showAll : null), row);
   hero.append(heroWrap);
   main.append(hero);
 
   // recent
   const rec = h('section.recent.wrap');
-  const kinds = kindLock ? [] : [['all', '전체'], ['docs', '타이핑'], ['sheets', '그래프즈'], ['slides', '프레젠트'], ['pdf', 'PDF']];
-  const chips = h('div.cbg.filters', { role: 'group', 'aria-label': '종류' });
+  const kinds = kindLock ? [] : [['all', WT('전체')], ...MEMBERS.map(a => [a.kind, a.name]), ['pdf', root.WSpec.views.pdf]];
+  const chips = h('div.cbg.filters', { role: 'group', 'aria-label': WT('종류') });
   const chipEls = kinds.map(([k, label]) => {
    const c = h('button.btn.sl', { type: 'button', 'data-k': k, 'aria-pressed': String(k === state.filter) });
    c.innerHTML = icon('check', 18) + '<span></span>';
@@ -141,22 +141,22 @@
   });
   const syncChips = () => chipEls.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.k === state.filter)));
   chips.append(...chipEls);
-  const sortBtn = iconButton('sort', '정렬', () => menu(sortBtn, [{ header: '정렬' }, { label: '최근에 연 순서', check: state.sort === 'time', value: 'time' }, { label: '이름순', check: state.sort === 'name', value: 'name' }, { label: '종류별', check: state.sort === 'kind', value: 'kind' }]).then(v => { if (v) { state.sort = v; Store.setSetting('homeSort', v); renderFiles(); } }), 'tonal');
-  const viewGrid = h('button.ib.sl', { 'aria-label': '격자 보기', 'data-tip': '격자 보기', html: icon('grid_view'), 'aria-pressed': String(state.view === 'grid') });
-  const viewList = h('button.ib.sl', { 'aria-label': '목록 보기', 'data-tip': '목록 보기', html: icon('list_view'), 'aria-pressed': String(state.view === 'list') });
+  const sortBtn = iconButton('sort', WT('정렬'), () => menu(sortBtn, [{ header: WT('정렬') }, { label: WT('최근에 연 순서'), check: state.sort === 'time', value: 'time' }, { label: WT('이름순'), check: state.sort === 'name', value: 'name' }, { label: WT('종류별'), check: state.sort === 'kind', value: 'kind' }]).then(v => { if (v) { state.sort = v; Store.setSetting('homeSort', v); renderFiles(); } }), 'tonal');
+  const viewGrid = h('button.ib.sl', { 'aria-label': WT('격자 보기'), 'data-tip': WT('격자 보기'), html: icon('grid_view'), 'aria-pressed': String(state.view === 'grid') });
+  const viewList = h('button.ib.sl', { 'aria-label': WT('목록 보기'), 'data-tip': WT('목록 보기'), html: icon('list_view'), 'aria-pressed': String(state.view === 'list') });
   const setView = v => { state.view = v; Store.setSetting('homeView', v); viewGrid.setAttribute('aria-pressed', String(v === 'grid')); viewList.setAttribute('aria-pressed', String(v === 'list')); renderFiles(true); };
   viewGrid.onclick = () => setView('grid'); viewList.onclick = () => setView('list');
   const restore = h('div');
   const files = h('div.files');
-  rec.append(h('div.sec-head', null, h('h2', { text: kindLock ? '최근 ' + App.KIND_NAME[kindLock] : '최근 문서' }), sortBtn, h('div.cbg.views', null, viewGrid, viewList)), kinds.length ? chips : null, restore, files);
+  rec.append(h('div.sec-head', null, h('h2', { text: kindLock ? WT('최근 {0}', App.KIND_NAME[kindLock]) : WT('최근 문서') }), sortBtn, h('div.cbg.views', null, viewGrid, viewList)), kinds.length ? chips : null, restore, files);
   main.append(rec);
 
   // FAB menu: the FAB turns into a close button and the actions rise above it
   const fabWrap = h('div.fab-menu');
-  const fab = h('button.fab.home-fab.sl', { type: 'button', 'aria-label': '열기', 'aria-expanded': 'false' });
-  fab.innerHTML = '<span class="ic-open">' + icon('folder_open') + '</span><span class="label">열기</span><span class="ic-close">' + icon('close') + '</span>';
+  const fab = h('button.fab.home-fab.sl', { type: 'button', 'aria-label': WT('열기'), 'aria-expanded': 'false' });
+  fab.innerHTML = WT('<span class="ic-open">{0}</span><span class="label">열기</span><span class="ic-close">{1}</span>', icon('folder_open'), icon('close'));
   const items = h('div.fab-items', { role: 'menu' });
-  const fabActions = [{ label: '파일 열기', icon: 'folder_open', run: () => App.openDialog(kindLock) }]
+  const fabActions = [{ label: WT('파일 열기'), icon: 'folder_open', run: () => App.openDialog(kindLock) }]
    .concat(blanks.map(t => ({ label: App.KIND_NAME[t.kind] + ' · ' + (SUB[t.kind] || t.name), icon: App.KIND_ICON[t.kind], run: () => App.newDocument(t) })));
   fabActions.forEach((a, i) => {
    const b = h('button.fab-item.sl', { type: 'button', role: 'menuitem', style: { '--i': String(fabActions.length - 1 - i) } });
@@ -165,7 +165,7 @@
    b.addEventListener('click', () => { setFab(false); a.run(); });
    items.append(b);
   });
-  const setFab = open => { fabWrap.classList.toggle('open', open); fab.setAttribute('aria-expanded', String(open)); fab.setAttribute('aria-label', open ? '닫기' : '열기'); };
+  const setFab = open => { fabWrap.classList.toggle('open', open); fab.setAttribute('aria-expanded', String(open)); fab.setAttribute('aria-label', open ? WT('닫기') : WT('열기')); };
   fab.addEventListener('click', () => setFab(!fabWrap.classList.contains('open')));
   document.addEventListener('pointerdown', e => { if (!fabWrap.contains(e.target)) setFab(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') setFab(false); });
@@ -189,11 +189,11 @@
   }
   function itemMenu(btn, r) {
    menu(btn, [
-    { label: '열기', icon: 'open_new', run: () => App.openRecent(r) },
-    { label: r.pinned ? '고정 해제' : '맨 위에 고정', icon: 'pin', run: () => { Store.pin(r, !r.pinned); renderFiles(); } },
-    r.path && App.platform === 'windows' ? { label: '폴더에서 보기', icon: 'folder_open', run: () => root.WHost.call('reveal', { path: r.path }) } : null,
+    { label: WT('열기'), icon: 'open_new', run: () => App.openRecent(r) },
+    { label: r.pinned ? WT('고정 해제') : WT('맨 위에 고정'), icon: 'pin', run: () => { Store.pin(r, !r.pinned); renderFiles(); } },
+    r.path && App.platform === 'windows' ? { label: WT('폴더에서 보기'), icon: 'folder_open', run: () => root.WHost.call('reveal', { path: r.path }) } : null,
     '-',
-    { label: '목록에서 빼기', icon: 'remove', run: () => { Store.forget(r); if (r.draftOnly) Store.dropDraft(r.id); renderFiles(); } }
+    { label: WT('목록에서 빼기'), icon: 'remove', run: () => { Store.forget(r); if (r.draftOnly) Store.dropDraft(r.id); renderFiles(); } }
    ].filter(Boolean));
   }
   function renderFiles(animate) {
@@ -202,23 +202,23 @@
    files.innerHTML = '';
    if (!list.length) {
     files.className = 'files';
-    const empty = state.q ? ['search', 'softBurst', '찾는 문서가 없습니다', '다른 이름으로 찾아보세요.'] : ['recent', 'cookie12', '최근 문서가 없습니다', '새로 만들거나 파일을 열면 여기에 표시됩니다.' + (App.platform === 'windows' ? ' 창에 파일을 끌어다 놓아도 됩니다.' : '')];
+    const empty = state.q ? ['search', 'softBurst', WT('찾는 문서가 없습니다'), WT('다른 이름으로 찾아보세요.')] : ['recent', 'cookie12', WT('최근 문서가 없습니다'), WT('새로 만들거나 파일을 열면 여기에 표시됩니다.{0}', App.platform === 'windows' ? WT(' 창에 파일을 끌어다 놓아도 됩니다.') : '')];
     const art = h('div.art', { html: icon(empty[0]) });
     root.WShapes.apply(art, empty[1]);
     files.append(h('div.empty', null, art, h('h3', { text: empty[2] }), h('span', { text: empty[3] })));
     return;
    }
    list.forEach((r, i) => {
-    const more = iconButton('more_vert', '더보기', e => { e.stopPropagation(); itemMenu(more, r); });
+    const more = iconButton('more_vert', WT('더보기'), e => { e.stopPropagation(); itemMenu(more, r); });
     const nameText = r.name + (r.ext && !r.draftOnly ? '.' + r.ext : '');
     let node;
     if (state.view === 'grid') {
      const thumb = h('div.thumb');
-     node = h('div.file-card.' + (r.kind || 'docs'), { role: 'button', tabindex: '0', title: r.path || r.name }, thumb, h('div.meta', null, kindMark(App, r, 32), h('span.name', { text: nameText }), more, h('span.when', { text: (r.draftOnly ? '임시 보관 · ' : '') + when(r.time) })));
+     node = h('div.file-card.' + (r.kind || 'docs'), { role: 'button', tabindex: '0', title: r.path || r.name }, thumb, h('div.meta', null, kindMark(App, r, 32), h('span.name', { text: nameText }), more, h('span.when', { text: (r.draftOnly ? WT('임시 보관 · ') : '') + when(r.time) })));
      if (r.pinned) { const pm = h('span.pinmark', { html: icon('pin') }); root.WShapes.apply(pm, 'cookie4'); node.append(pm); }
      requestAnimationFrame(() => previewThumb(r, thumb));
     } else {
-     node = h('div.file-row', { role: 'button', tabindex: '0' }, kindMark(App, r, 40), h('div', { style: { minWidth: 0 } }, h('div.name', { text: nameText }), h('div.path', { text: r.draftOnly ? '임시 보관된 새 문서' : (r.path || '') })), h('span.when', { text: when(r.time) }), h('span.size', { text: r.size ? App.fmtSize(r.size) : '' }), more);
+     node = h('div.file-row', { role: 'button', tabindex: '0' }, kindMark(App, r, 40), h('div', { style: { minWidth: 0 } }, h('div.name', { text: nameText }), h('div.path', { text: r.draftOnly ? WT('임시 보관된 새 문서') : (r.path || '') })), h('span.when', { text: when(r.time) }), h('span.size', { text: r.size ? App.fmtSize(r.size) : '' }), more);
      if (r.pinned) node.querySelector('.name').prepend(h('span', { html: icon('pin', 14), style: { display: 'inline-block', verticalAlign: '-2px', marginRight: '6px', color: 'var(--tertiary)' } }));
     }
     const open = () => App.openRecent(r, node.querySelector('.thumb') || node);
@@ -230,11 +230,11 @@
    });
   }
   async function renderRestore() {
-   const drafts = (await Store.drafts()).filter(d => d && d.model && !Store.recent().some(r => (r.path && r.path === d.id) || (r.draftOnly && r.id === d.id)));
    restore.innerHTML = '';
+   const drafts = (await Store.drafts().catch(e => { console.warn('draft', e); restore.append(h('p.t-body-s.muted', { text: WT('임시 보관한 문서를 읽지 못했습니다.') })); return []; })).filter(d => d && d.model && !Store.recent().some(r => (r.path && r.path === d.id) || (r.draftOnly && r.id === d.id)));
    if (!drafts.length) return;
-   const card = h('div.restore-card', null, h('span.rs-ic', { html: icon('history') }), h('span', { text: '저장하지 않고 닫힌 문서 ' + drafts.length + '개가 있습니다.' }),
-    button('살펴보기', { kind: 'tonal', onclick: () => menu(card.querySelector('.btn'), drafts.map(d => ({ label: d.name, icon: App.KIND_ICON[d.kind], run: () => App.openDraft(d) })).concat(['-', { label: '모두 버리기', icon: 'delete', danger: true, run: () => { drafts.forEach(d => Store.dropDraft(d.id)); restore.innerHTML = ''; } }])) }));
+   const card = h('div.restore-card', null, h('span.rs-ic', { html: icon('history') }), h('span', { text: WT('저장하지 않고 닫힌 문서 {0}개가 있습니다.', drafts.length) }),
+    button(WT('살펴보기'), { kind: 'tonal', onclick: () => menu(card.querySelector('.btn'), drafts.map(d => ({ label: d.name, icon: App.KIND_ICON[d.kind], run: () => App.openDraft(d) })).concat(['-', { label: WT('모두 버리기'), icon: 'delete', danger: true, run: () => { drafts.forEach(d => Store.dropDraft(d.id)); restore.innerHTML = ''; } }])) }));
    root.WShapes.apply(card.querySelector('.rs-ic'), 'cookie6');
    restore.append(card);
   }
@@ -251,7 +251,7 @@
  function openSettings(App) {
   const s = Store.settings;
   const themeGroup = h('div.cbg');
-  [['system', '시스템'], ['light', '밝게'], ['dark', '어둡게']].forEach(([v, l]) => {
+  [['system', WT('시스템')], ['light', WT('밝게')], ['dark', WT('어둡게')]].forEach(([v, l]) => {
    const b = h('button.btn.xs.sl', { type: 'button', text: l, 'aria-pressed': String(s.theme === v) });
    b.addEventListener('click', () => { Store.setSetting('theme', v); themeGroup.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); document.dispatchEvent(new Event('ws-theme')); });
    themeGroup.append(b);
@@ -262,37 +262,44 @@
     if (key === 'autoUpdate' && App.platform === 'android')
      root.WHost.call('update.auto', { enabled: v }).catch(() => {
       Store.setSetting(key, !v); t.setAttribute('aria-checked', String(!v));
-      root.WUI.snackbar('설정을 저장하지 못했어요');
+      root.WUI.snackbar(WT('설정을 저장하지 못했어요'));
      }); });
    return h('div.row', null, h('span', null, h('div', { text: label }), desc ? h('div.t-body-s.muted', { text: desc }) : null), t);
   };
-  const appSummary = (App.info.app.name || '워크스페이스') + (!App.info.app.kind || App.info.app.kind === 'workspace' ? ' · 타이핑 · 그래프즈 · 프레젠트' : '') + (App.info.app.version ? ' · ' + App.info.app.version : '') + ' · Book Project';
+  const appSummary = (App.info.app.name || SUITE.name) + (!App.info.app.kind || App.info.app.kind === SUITE.kind ? ' · ' + KINDS : '') + (App.info.app.version ? ' · ' + App.info.app.version : '') + ' · ' + root.WSpec.company;
   const keymapGroup = h('div.cbg');
-  [['standard', '표준'], ['hancom', '한컴오피스']].forEach(([v, l]) => {
+  [['standard', WT('표준')], ['hancom', WT('한컴오피스')]].forEach(([v, l]) => {
    const b = h('button.btn.xs.sl', { type: 'button', text: l, 'aria-pressed': String((s.keymap || 'standard') === v) });
    b.addEventListener('click', () => { Store.setSetting('keymap', v); keymapGroup.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
    keymapGroup.append(b);
   });
+  const langGroup = h('div.cbg'); // every text is read when the page loads, so a change loads it again; the settings open only from the home screen, where no document is open
+  [['system', WT('시스템')]].concat(root.WLang.LANGS).forEach(([v, l]) => {
+   const on = (s.lang || 'system') === v, b = h('button.btn.xs.sl', { type: 'button', text: l, lang: v === 'system' ? null : v, 'aria-pressed': String(on) });
+   b.addEventListener('click', () => { if (!on && Store.setSetting('lang', v) !== false) location.reload(); });
+   langGroup.append(b);
+  });
   const prefList = h('div.seg.settings-list', null,
-   h('div.row', null, h('span', null, h('div.t-title-s', { text: '테마' })), themeGroup),
-   h('div.row', null, h('span', null, h('div.t-title-s', { text: '단축키 프리셋' }), h('div.t-body-s.muted', { text: '한컴오피스 모드: Alt+L 글자 모양, Alt+T 문단 모양' })), keymapGroup),
-   sw('ruler', '문서 눈금자 표시'),
-   sw('autosave', '파일에 자동 저장', '저장한 적 있는 파일은 고칠 때마다 같은 형식으로 다시 씁니다. 끄면 변경 사항은 저장할 때까지 이 기기에 임시 보관됩니다.'),
-   sw('history', '버전 기록 보관', '열거나 저장한 내용을 이 기기에 60일까지 보관해 되돌릴 수 있게 합니다. 암호를 건 문서는 보관하지 않습니다.'),
-   sw('spell', '브라우저 맞춤법 표시'));
+   h('div.row', null, h('span', null, h('div.t-title-s', { text: WT('언어') })), langGroup),
+   h('div.row', null, h('span', null, h('div.t-title-s', { text: WT('테마') })), themeGroup),
+   h('div.row', null, h('span', null, h('div.t-title-s', { text: WT('단축키 프리셋') }), h('div.t-body-s.muted', { text: WT('한컴오피스 모드: Alt+L 글자 모양, Alt+T 문단 모양') })), keymapGroup),
+   sw('ruler', WT('문서 눈금자 표시')),
+   sw('autosave', WT('파일에 자동 저장'), WT('저장한 적 있는 파일은 고칠 때마다 같은 형식으로 다시 씁니다. 끄면 변경 사항은 저장할 때까지 이 기기에 임시 보관됩니다.')),
+   sw('history', WT('버전 기록 보관'), WT('열거나 저장한 내용을 이 기기에 {0}일까지 보관해 되돌릴 수 있게 합니다. 암호를 건 문서는 보관하지 않습니다.', Store.KEEP_DAYS)),
+   sw('spell', WT('브라우저 맞춤법 표시')));
   const body = h('div.settings-body', null, prefList);
   if (App.platform !== 'web') {
    const status = h('span.t-body-s.muted', { role: 'status', text: App.updateStatus || '' });
-   const check = h('button.btn.tonal.xs.sl', { type: 'button', text: '업데이트 확인', onclick: () => App.update(false) });
+   const check = h('button.btn.tonal.xs.sl', { type: 'button', text: WT('업데이트 확인'), onclick: () => App.update(false) });
    App.showUpdate = text => { status.textContent = text; check.disabled = App.updating; };
    check.disabled = !!App.updating;
    body.append(h('div.seg.settings-list', null,
-    sw('autoUpdate', App.platform === 'android' ? '자동 업데이트 확인' : '자동 업데이트',
-     App.platform === 'android' ? '하루 한 번 새 버전을 확인합니다.' : '문서를 열지 않은 상태에서 설치하고 다시 시작합니다.'),
+    sw('autoUpdate', App.platform === 'android' ? WT('자동 업데이트 확인') : WT('자동 업데이트'),
+     App.platform === 'android' ? WT('하루 한 번 새 버전을 확인합니다.') : WT('문서를 열지 않은 상태에서 설치하고 다시 시작합니다.')),
     h('div.row', null, status, check)));
   }
   body.append(h('div.settings-foot.t-body-s.muted', { text: appSummary }));
-  dialog({ title: '설정', body, actions: [{ label: '닫기', value: true, default: true }] });
+  dialog({ title: WT('설정'), body, actions: [{ label: WT('닫기'), value: true, default: true }] });
  }
  document.addEventListener('ws-theme', () => { const pref = root.WStore.settings.theme; const dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.classList.toggle('dark', dark); root.WHost.call('setTheme', { dark }).catch(() => {}); });
 

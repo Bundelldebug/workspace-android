@@ -11,7 +11,8 @@
  const PRE = new RegExp('^\\s*(제\\s?\\d{1,3}[장절]\\.?|\\d{1,2}(?:\\.\\d{1,2})+\\.?|\\d{1,2}[.)]|[' + GA + '][.)]|(?:[Ⅰ-Ⅻ]|[IVX]{1,5})\\.)\\s+');
  const label = (id, lvl, c) => id === 'dec' ? (lvl ? c.slice(0, lvl + 1).map(n => n || 1).join('.') : c[0] + '.') : SCHEMES.find(s => s[0] === id)[2][Math.min(3, lvl)](c[lvl]);
  const heads = ed => Array.from(ed.ed.querySelectorAll('h1, h2, h3, h4')).filter(x => !x.closest('nav, td, th') && x.textContent.trim());
- const isToc = x => /^\s*((그림|표|수식)\s)?목차\s*$/.test(x.textContent);
+ const TOC = new RegExp('^\\s*((' + root.WLang.pattern('그림', '표', '수식') + ')\\s)?(' + root.WLang.pattern('목차') + ')\\s*$');
+ const isToc = x => TOC.test(x.textContent);
  function read(x) { const run = root.WSearch.runs(x)[0], m = run && PRE.exec(run.text); return { x, run, lvl: +x.tagName[1] - 1, pre: m ? m[0] : '', tag: m ? m[1] : '' }; }
  // the numbers these headings should carry
  function plan(list, id) {
@@ -36,7 +37,7 @@
  }
  function apply(ed, id) {
   const list = heads(ed).filter(x => !isToc(x)).map(read).filter(i => i.run);
-  if (!list.length) { root.WUI.snackbar('제목 1~4 스타일을 쓴 단락이 없습니다.'); return; }
+  if (!list.length) { root.WUI.snackbar(WT('제목 1~4 스타일을 쓴 단락이 없습니다.')); return; }
   if (id) { const p = plan(list, id); list.forEach((i, k) => put(i, p[k] + ' ')); } else list.forEach(i => i.pre && put(i, ''));
   ed.headNum = id; ed.dirty(); ed.snapshot(); ed.renderOutline();
  }
@@ -46,12 +47,12 @@
   const i = read(x); if (i.run && !i.pre) { put(i, '0. '); renumber(ed); }
  }
  function toggleOne(ed) {
-  const x = ed.closest('h1, h2, h3, h4'); if (!x || !x.textContent.trim()) { root.WUI.snackbar('번호를 바꿀 제목 안에 커서를 놓아 주세요.'); return; }
+  const x = ed.closest('h1, h2, h3, h4'); if (!x || !x.textContent.trim()) { root.WUI.snackbar(WT('번호를 바꿀 제목 안에 커서를 놓아 주세요.')); return; }
   const i = read(x); if (i.pre) put(i, ''); else { ed.headNum = ed.headNum || 'dec'; put(i, '0. '); }
   ed.dirty(); ed.snapshot(); ed.renderOutline();
  }
  const menu = ed => SCHEMES.map(([id, l]) => ({ label: l, check: ed.headNum === id, run: () => apply(ed, id) })).concat(['-',
-  { label: '이 제목만 번호 넣기 / 빼기', run: () => toggleOne(ed) },
-  { label: '번호 모두 지우기', icon: 'format_clear', run: () => apply(ed, null) }]);
+  { label: WT('이 제목만 번호 넣기 / 빼기'), run: () => toggleOne(ed) },
+  { label: WT('번호 모두 지우기'), icon: 'format_clear', run: () => apply(ed, null) }]);
  root.WHeadNum = { menu, apply, renumber, join, toggleOne, detect };
 })(window);

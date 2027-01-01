@@ -4,7 +4,7 @@
  const X = () => root.WXml;
  const guid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; return '{' + Array.from(b, (x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join('').toUpperCase() + '}'; };
  function sectionXml(slides) {
-  if (!slides.some(s => typeof s.section === 'string')) return ''; const list = []; slides.forEach((s, i) => { if (typeof s.section === 'string' || !list.length) list.push({ n: typeof s.section === 'string' ? s.section : '기본 구역', ids: [] }); list[list.length - 1].ids.push(256 + i); });
+  if (!slides.some(s => typeof s.section === 'string')) return ''; const list = []; slides.forEach((s, i) => { if (typeof s.section === 'string' || !list.length) list.push({ n: typeof s.section === 'string' ? s.section : WT('기본 구역'), ids: [] }); list[list.length - 1].ids.push(256 + i); });
   return '<p:extLst><p:ext uri="{521415D9-36F7-43E2-AB2F-B90AF26B5E84}"><p14:sectionLst xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main">' + list.map(g => '<p14:section name="' + root.WXml.esc(g.n) + '" id="' + guid() + '"><p14:sldIdLst>' + g.ids.map(x => '<p14:sldId id="' + x + '"/>').join('') + '</p14:sldIdLst></p14:section>').join('') + '</p14:sectionLst></p:ext></p:extLst>';
  }
  const EMU = 9525;
@@ -24,6 +24,13 @@
   cloud: 'cloud', heart: 'heart', plus: 'plus', callout: 'wedgeRectCallout', roundCallout: 'wedgeRoundRectCallout', connector: 'bentConnector3'
  };
 
+ const LEVEL = Math.round(root.WPaper.SLIDE.size * root.WPaper.SLIDE.step * 12700); // a list level in EMU
+ // PowerPoint counts depths in 1/100000 of the shorter side
+ function adjust(it) {
+  const D = root.WPaper.SHAPE, s = Math.min(it.w, it.h) || 1, a = (part, side) => Math.round(part * side / s * 1e5), arrow = side => [['adj1', a(D.shaft, s)], ['adj2', a(D.head, side)]];
+  const list = { roundRect: [['adj', a(D.corner, s)]], pentagon: [['adj', a(D.pentagon, it.w)]], hexagon: [['adj', a(D.hexagon, it.w)], ['vf', 115470]], chevron: [['adj', a(D.chevron, it.w)]], arrow: arrow(it.w), arrowLeft: arrow(it.w), arrowUp: arrow(it.h), arrowDown: arrow(it.h) }[it.shape] || [];
+  return list.length ? `<a:avLst>${list.map(([k, v]) => `<a:gd name="${k}" fmla="val ${v}"/>`).join('')}</a:avLst>` : '<a:avLst/>';
+ }
  const animOf = f => /wipe\((?:left|right)\)/i.test(f) ? 'slideLeft' : /wipe|fly|slide/i.test(f) ? 'slideUp' : /barn|zoom|box/i.test(f) ? 'zoom' : 'fade';
 
  // ================= READ =================
@@ -45,7 +52,7 @@
   const slides = [], ids = {};
   let loadedTheme = null;
   // section names go to the first slide of each; empty sections have no slide and are left out
-  const secOf = {}; for (const sec of X().all(pres, 'section')) { const f = X().all(sec, 'sldId')[0]; if (f) secOf[X().attr(f, 'id')] = X().attr(sec, 'name') || '제목 없는 구역'; }
+  const secOf = {}; for (const sec of X().all(pres, 'section')) { const f = X().all(sec, 'sldId')[0]; if (f) secOf[X().attr(f, 'id')] = X().attr(sec, 'name') || WT('제목 없는 구역'); }
   for (const id of X().kids(X().kid(pres, 'sldIdLst'), 'sldId')) {
    const rel = rels[X().rid(id)];
    if (!rel) continue;
@@ -94,7 +101,7 @@
     const adv = +X().attr(tr, 'advTm'); if (adv > 0) s.advance = Math.max(1, Math.round(adv / 1000));
     const xmlStr = tr.outerHTML || '';
     if (/morph/i.test(xmlStr)) s.transition = 'morph';
-    else { const k = X().kids(tr)[0]; s.transition = !k && s.advance ? '' : k ? ({ fade: 'fade', push: 'slide', wipe: 'slide', cover: 'slide', zoom: 'zoom' }[X().ln(k)] || 'fade') : 'fade'; }
+    else { const k = X().kids(tr)[0]; s.transition = !k && s.advance ? '' : k ? ({ fade: 'fade', push: 'slide', wipe: 'slide', cover: 'slide', zoom: 'zoom' }[X().ln(k)] || 'fade') : ''; /* an empty transition changes nothing */ }
    }
    // Read basic object animations from <p:timing>
    const timing = X().kid(slide.doc, 'timing');
@@ -118,7 +125,7 @@
    const notesRel = Object.values(slide.rels).find(r => r.type === 'notesSlide');
    if (notesRel) {
     const notes = await loadPart(notesRel.target);
-    if (notes) for (const sp of X().all(notes.doc, 'sp')) { const ph = X().all(sp, 'ph')[0]; if (ph && X().attr(ph, 'type') === 'body') s.notes = X().all(sp, 'p').map(p => X().all(p, 't').map(t => t.textContent).join('')).join('\n').trim(); }
+    if (notes) for (const sp of X().all(notes.doc, 'sp')) { const ph = X().all(sp, 'ph')[0]; if (ph && /^(body|obj)?$/.test(X().attr(ph, 'type') || '')) /* a box without a type is one for words */ s.notes = X().all(sp, 'p').map(p => X().all(p, 't').map(t => t.textContent).join('')).join('\n').trim(); }
    }
    slides.push(s);
   }
@@ -149,6 +156,22 @@
   return hex;
  }
  function mix(a, b, t) { return [0, 2, 4].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('').toUpperCase(); }
+ // dashes by name, or as pairs of a stroke and a gap in 1/100000 of the line width
+ function dashOf(ln) {
+  const name = X().attr(X().kid(ln, 'prstDash'), 'val'), ds = X().kid(X().kid(ln, 'custDash'), 'ds');
+  if (ds) return parseFloat(X().attr(ds, 'd')) > 150000 ? 'dash' : 'dot';
+  return name && name !== 'solid' ? (/dash/i.test(name) ? 'dash' : 'dot') : '';
+ }
+ // LibreOffice writes ready-made shapes as drawn outlines: corners in halves of the box, D for a depth that can vary
+ const OUTLINES = { chevron: '0,0 D,0 1,.5 D,1 0,1 D,.5', pentagon: '0,0 D,0 1,.5 D,1 0,1', triangle: '.5,0 1,1 0,1', diamond: '.5,0 1,.5 .5,1 0,.5', hexagon: 'D,0 D,0 1,.5 D,1 D,1 0,.5' };
+ function outlineOf(geom) {
+  if (!geom) return null;
+  const paths = X().all(geom, 'path'), path = paths[0], w = +X().attr(path, 'w'), h = +X().attr(path, 'h'), steps = X().kids(path);
+  if (paths.length !== 1 || !w || !h || steps.some(s => !/^(moveTo|lnTo|close)$/.test(X().ln(s)))) return 'rect';
+  let pts = X().all(path, 'pt').map(p => [+X().attr(p, 'x') / w, +X().attr(p, 'y') / h]); if (pts.length > 1 && String(pts[0]) === String(pts[pts.length - 1])) pts = pts.slice(0, -1);
+  const fits = want => { const q = want.split(' ').map(s => s.split(',')); return q.length === pts.length && pts.some((_, from) => q.every((c, i) => { const p = pts[(from + i) % pts.length]; return c.every((v, k) => v === 'D' ? p[k] > .02 && p[k] < .98 : Math.abs(p[k] - v) < .02); })); };
+  return Object.keys(OUTLINES).find(k => fits(OUTLINES[k])) || 'rect';
+ }
  function lum(hex, mod, off) {
   let [r, g, b] = [0, 2, 4].map(i => parseInt(hex.substr(i, 2), 16) / 255);
   const max = Math.max(r, g, b), min = Math.min(r, g, b); let h = 0, s = 0, l = (max + min) / 2;
@@ -273,8 +296,8 @@
     if (picLn && !X().kid(picLn, 'noFill')) {
      const sc = colorFrom(X().kid(picLn, 'solidFill'), ctx);
      if (sc) item.stroke = sc;
-     const pd = X().attr(X().kid(picLn, 'prstDash'), 'val'); if (pd && pd !== 'solid') item.strokeDash = /dash/i.test(pd) ? 'dash' : 'dot';
-     const lw = +X().attr(picLn, 'w'); if (lw) item.strokeW = Math.max(1, Math.round(lw / 12700));
+     const pd = dashOf(picLn); if (pd) item.strokeDash = pd;
+     const lw = +X().attr(picLn, 'w'); if (lw) item.strokeW = Math.round(lw / 1270) / 10;
     }
     const amt = X().all(blip, 'alphaModFix')[0], op = amt ? Math.round(+X().attr(amt, 'amt') / 1000) / 100 : 1; if (op > 0 && op < 1) item.opacity = op;
     if (X().kid(X().kid(picSpPr, 'effectLst'), 'outerShdw')) item.shadow = true;
@@ -289,7 +312,7 @@
       if (X().attr(tc, 'hMerge') === '1' || X().attr(tc, 'vMerge') === '1') return { skip: true };
       const span = +(X().attr(tc, 'gridSpan') || 1), rs = +(X().attr(tc, 'rowSpan') || 1);
       const fill = colorFrom(X().kid(X().kid(tc, 'tcPr'), 'solidFill'), ctx);
-      const cell = { html: textBody(X().kid(tc, 'txBody'), ctx, null, 14) || '<p><br></p>' };
+      const cell = { html: textBody(X().kid(tc, 'txBody'), ctx, null, root.WPaper.SLIDE.table) || '<p><br></p>' };
       if (fill) cell.bg = fill;
       if (span > 1) cell.colspan = span;
       if (rs > 1) cell.rowspan = rs;
@@ -300,7 +323,7 @@
     continue;
    }
    const spPr = X().kid(sp, 'spPr');
-   const prst = X().attr(X().kid(spPr, 'prstGeom'), 'prst') || (X().kid(spPr, 'custGeom') ? 'rect' : null);
+   const prst = X().attr(X().kid(spPr, 'prstGeom'), 'prst') || outlineOf(X().kid(spPr, 'custGeom'));
    let fill = null;
    const fillEl = X().kid(spPr, 'solidFill') || (X().kid(spPr, 'gradFill') && X().all(X().kid(spPr, 'gradFill'), 'gs')[0]);
    if (fillEl) {
@@ -312,8 +335,8 @@
    const ln = X().kid(spPr, 'ln');
    if (ln && !X().kid(ln, 'noFill')) {
     stroke = colorFrom(X().kid(ln, 'solidFill'), ctx);
-    const lw = +X().attr(ln, 'w'); if (lw) item.strokeW = Math.max(1, Math.round(lw / 12700));
-    const dash = X().attr(X().kid(ln, 'prstDash'), 'val'); if (dash && dash !== 'solid') item.strokeDash = /dash/i.test(dash) ? 'dash' : 'dot';
+    const lw = +X().attr(ln, 'w'); if (lw) item.strokeW = Math.round(lw / 1270) / 10;
+    const dash = dashOf(ln); if (dash) item.strokeDash = dash;
    } else if (!ln && !ph) { const style = X().kid(sp, 'style'); const lr = style && X().kid(style, 'lnRef'); if (lr && +X().attr(lr, 'idx') > 0) stroke = colorFrom(lr, ctx); }
    const eff = X().kid(spPr, 'effectLst');
    if (eff && X().kid(eff, 'outerShdw')) item.shadow = true;
@@ -327,6 +350,7 @@
    if (!html.replace(/<[^>]+>/g, '').trim() && !isShape) continue;
    if (!isShape && item.opacity == null) { const al = X().all(tb, 'rPr').map(r => X().all(r, 'alpha')[0]).filter(Boolean)[0], op = al ? Math.round(+X().attr(al, 'val') / 1000) / 100 : 1; if (op > 0 && op < 1) item.opacity = op; }
    const boxed = X().attr(X().all(sp, 'cNvSpPr')[0], 'txBox') === '1' && (!prst || prst === 'rect') && html.replace(/<[^>]+>/g, '').trim(); // a text box with a colour or a line is still a text box
+   if (isShape && !boxed) html = html.replace(/<(p|li)>/g, '<$1 style="text-align:left">'); // files begin on the left when nothing is said, our shapes in the middle
    if (boxed && isShape) out.push(Object.assign(item, { type: 'text', html }, fill ? { fill } : null, stroke ? { stroke } : null));
    else if (isShape) out.push(Object.assign(item, { type: 'shape', shape: mapShape(prst), fill: fill || '', stroke: stroke || '', html }));
    else out.push(Object.assign(item, { type: 'text', html }));
@@ -380,9 +404,11 @@
     const sz = X().attr(rpr, 'sz');
     css.push('font-size:' + Math.round((sz ? +sz / 100 : defSize) * scale * 10) / 10 + 'pt');
     const col = colorFrom(X().kid(rpr, 'solidFill'), ctx) || lvlDef.color;
-    if (col) css.push('color:#' + col);
+    if (col && '#' + col !== root.WPaper.INK.text) css.push('color:#' + col);
     const latin = X().attr(X().kid(rpr, 'ea'), 'typeface') || X().attr(X().kid(rpr, 'latin'), 'typeface');
     if (latin && !/^\+/.test(latin)) css.push("font-family:'" + latin + "'");
+    const spc = +X().attr(rpr, 'spc') || 0;
+    if (Math.abs(spc) >= 15) css.push('letter-spacing:' + (Math.round(spc / 10) / 10) + 'pt');
     const mark = colorFrom(X().kid(rpr, 'highlight'), ctx); if (mark) css.push('background-color:#' + mark);
     const up = +X().attr(rpr, 'baseline') || 0; if (up) s = up > 0 ? '<sup>' + s + '</sup>' : '<sub>' + s + '</sub>';
     if (X().attr(rpr, 'b') === '1') s = '<b>' + s + '</b>';
@@ -419,7 +445,7 @@
  // a list item holding another list is split: its own words first, then the inner list
  function flat(li) { const own = li.cloneNode(false), kids = []; for (const c of Array.from(li.childNodes)) { if (c.nodeType === 1 && /^(UL|OL)$/.test(c.tagName)) kids.push(c); else if (c.nodeType === 1 && /^(P|DIV)$/.test(c.tagName) && !c.querySelector('p,div,ul,ol')) { if (own.childNodes.length) own.append(li.ownerDocument.createElement('br')); own.append(...Array.from(c.childNodes)); } else own.append(c); } return { own, kids }; }
  const SHADOW = it => it.shadow ? '<a:effectLst><a:outerShdw blurRad="63500" dist="25400" dir="5400000" algn="ctr"><a:srgbClr val="000000"><a:alpha val="25000"/></a:srgbClr></a:outerShdw></a:effectLst>' : '';
- function paragraphsXml(html, defaultSize, alpha) {
+ function paragraphsXml(html, defaultSize, alpha, defAlign) {
   const doc = new DOMParser().parseFromString('<body>' + (html || '') + '</body>', 'text/html');
   const paras = []; let from = 1;
   const walk = (el, list, lvl) => {
@@ -446,7 +472,7 @@
    const css = node && node.style || {}, pt = v => X().toPt(v) || 0, ml = p.list ? 0 : pt(css.marginLeft), ti = p.list ? 0 : pt(css.textIndent), lh = parseFloat(css.lineHeight), room = (ml ? ` marL="${Math.round(ml * 12700)}"` : '') + (ti ? ` indent="${Math.round(ti * 12700)}"` : '');
    const spc = (lh > 0 && !/[a-z%]/i.test(css.lineHeight) ? `<a:lnSpc><a:spcPct val="${Math.round(lh * 100000)}"/></a:lnSpc>` : '') + (pt(css.marginTop) ? `<a:spcBef><a:spcPts val="${Math.round(pt(css.marginTop) * 100)}"/></a:spcBef>` : '') + (pt(css.marginBottom) ? `<a:spcAft><a:spcPts val="${Math.round(pt(css.marginBottom) * 100)}"/></a:spcAft>` : '');
    let ppr = '';
-   const attrs = (algn ? ` algn="${algn}"` : '') + (p.list ? ` marL="${342900 + (p.lvl || 0) * 342900}" indent="-342900"${p.lvl ? ` lvl="${Math.min(8, p.lvl)}"` : ''}` : room);
+   const attrs = ((algn || defAlign) ? ` algn="${algn || defAlign}"` : '') + (p.list ? ` marL="${LEVEL * (1 + (p.lvl || 0))}" indent="${-LEVEL}"${p.lvl ? ` lvl="${Math.min(8, p.lvl)}"` : ''}` : room);
    const bu = p.list === 'OL' ? '<a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod"' + (p.from > 1 ? ' startAt="' + p.from + '"' : '') + '/>' : p.list === 'UL' ? '<a:buFont typeface="Arial"/><a:buChar char="•"/>' : '<a:buNone/>';
    ppr = `<a:pPr${attrs}>${spc}${bu}</a:pPr>`;
    const runs = [];
@@ -469,6 +495,7 @@
      if (n.style.fontWeight && (n.style.fontWeight === 'bold' || +n.style.fontWeight >= 600)) s.b = 1;
      if (n.style.fontStyle === 'italic') s.i = 1;
      if (n.style.fontFamily) s.font = n.style.fontFamily.split(',')[0].replace(/["']/g, '').trim();
+     if (n.style.letterSpacing) { const ls = X().toPt(n.style.letterSpacing); if (ls && Math.abs(ls) >= 0.15) s.ls = Math.round(ls * 10) / 10; }
      if (/underline/.test(n.style.textDecoration || '')) s.u = 1;
     }
     if (tg === 'FONT' && n.getAttribute('color')) s.color = X().toHex(n.getAttribute('color'));
@@ -481,8 +508,8 @@
  }
  function runXml(t, s, def) {
   const a = [`lang="ko-KR"`, `sz="${Math.round((s.size || def) * 100)}"`];
-  if (s.b) a.push('b="1"'); if (s.i) a.push('i="1"'); if (s.u) a.push('u="sng"'); if (s.s) a.push('strike="sngStrike"'); if (s.up) a.push(`baseline="${s.up}"`);
-  const see = s.alpha ? `<a:alpha val="${Math.round(s.alpha * 100000)}"/>` : '', fill = (s.color ? `<a:solidFill><a:srgbClr val="${s.color}">${see}</a:srgbClr></a:solidFill>` : see ? `<a:solidFill><a:schemeClr val="tx1">${see}</a:schemeClr></a:solidFill>` : '') + (s.bg ? `<a:highlight><a:srgbClr val="${s.bg}"/></a:highlight>` : '');
+  if (s.b) a.push('b="1"'); if (s.i) a.push('i="1"'); if (s.u) a.push('u="sng"'); if (s.s) a.push('strike="sngStrike"'); if (s.up) a.push(`baseline="${s.up}"`); if (s.ls && Math.abs(s.ls) >= 0.15) a.push(`spc="${Math.round(s.ls * 100)}"`);
+  const see = s.alpha ? `<a:alpha val="${Math.round(s.alpha * 100000)}"/>` : '', fill = (s.color ? `<a:solidFill><a:srgbClr val="${s.color}">${see}</a:srgbClr></a:solidFill>` : s.href ? '' : `<a:solidFill><a:srgbClr val="${root.WPaper.INK.text.slice(1)}">${see}</a:srgbClr></a:solidFill>`) /* said aloud: LibreOffice turns unsaid colours white on dark shapes */ + (s.bg ? `<a:highlight><a:srgbClr val="${s.bg}"/></a:highlight>` : '');
   const font = s.font ? `<a:latin typeface="${e(s.font)}"/><a:ea typeface="${e(s.font)}"/>` : '';
   return `<a:r><a:rPr ${a.join(' ')} dirty="0">${fill}${font}${s.href && outRels ? `<a:hlinkClick r:id="${relFor(s.href)}"/>` : ''}</a:rPr><a:t>${e(t)}</a:t></a:r>`;
  }
@@ -492,16 +519,35 @@
   const rowH = Math.max(24, Math.round(it.h / Math.max(1, rows.length)));
   const colWs = (it.colW && it.colW.length === nCols) ? it.colW : Array(nCols).fill(Math.round(it.w / nCols));
   const grid = colWs.map(w => `<a:gridCol w="${emu(w)}"/>`).join('');
-  const trs = rows.map(r => {
+  const occ = rows.map(() => Array(nCols).fill(null));
+  rows.forEach((r, ri) => {
+   for (let c = 0; c < nCols; c++) {
+    const cell = r[c];
+    if (!cell || cell.skip) continue;
+    const cs = cell.colspan || 1, rs = cell.rowspan || 1;
+    for (let dr = 0; dr < rs; dr++) for (let dc = 0; dc < cs; dc++) {
+     if (!dr && !dc) continue;
+     if (occ[ri + dr]) {
+      const prev = occ[ri + dr][c + dc] || { h: false, v: false };
+      occ[ri + dr][c + dc] = { h: prev.h || dc > 0, v: prev.v || dr > 0 };
+     }
+    }
+   }
+  });
+  const trs = rows.map((r, ri) => {
    const tcs = [];
    for (let c = 0; c < nCols; c++) {
     const cell = r[c];
-    if (!cell || cell.skip) { tcs.push(`<a:tc hMerge="1"><a:txBody><a:bodyPr/><a:lstStyle/><a:p/></a:txBody><a:tcPr/></a:tc>`); continue; }
+    if (!cell || cell.skip) {
+     const m = occ[ri][c] || { h: true, v: false };
+     tcs.push(`<a:tc${m.h ? ' hMerge="1"' : ''}${m.v ? ' vMerge="1"' : ''}><a:txBody><a:bodyPr/><a:lstStyle/><a:p/></a:txBody><a:tcPr/></a:tc>`);
+     continue;
+    }
     const cs = cell.colspan > 1 ? ` gridSpan="${cell.colspan}"` : '';
     const rs = cell.rowspan > 1 ? ` rowSpan="${cell.rowspan}"` : '';
     const fill = cell.bg ? `<a:solidFill><a:srgbClr val="${cell.bg}"/></a:solidFill>` : '';
     const bd = '<a:lnL w="12700"><a:solidFill><a:srgbClr val="C4C7C5"/></a:solidFill></a:lnL><a:lnR w="12700"><a:solidFill><a:srgbClr val="C4C7C5"/></a:solidFill></a:lnR><a:lnT w="12700"><a:solidFill><a:srgbClr val="C4C7C5"/></a:solidFill></a:lnT><a:lnB w="12700"><a:solidFill><a:srgbClr val="C4C7C5"/></a:solidFill></a:lnB>';
-    tcs.push(`<a:tc${cs}${rs}><a:txBody><a:bodyPr wrap="square" lIns="76200" rIns="76200" tIns="38100" bIns="38100"/><a:lstStyle/>${paragraphsXml(cell.html || '', 14)}</a:txBody><a:tcPr>${bd}${fill}</a:tcPr></a:tc>`);
+    tcs.push(`<a:tc${cs}${rs}><a:txBody><a:bodyPr wrap="square" lIns="76200" rIns="76200" tIns="38100" bIns="38100"/><a:lstStyle/>${paragraphsXml(cell.html || '', root.WPaper.SLIDE.table)}</a:txBody><a:tcPr>${bd}${fill}</a:tcPr></a:tc>`);
    }
    return `<a:tr h="${emu(rowH)}">${tcs.join('')}</a:tr>`;
   }).join('');
@@ -555,7 +601,7 @@
      st.slideRels[si].push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${name}"/>`);
      parts.push(`<p:pic><p:nvPicPr><p:cNvPr id="${nid}" name="${nmPrefix}차트 ${nid}" descr="${e(descr)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`);
     } else {
-     parts.push(`<p:sp><p:nvSpPr><p:cNvPr id="${nid}" name="${nmPrefix}차트 ${nid}" descr="${e(descr)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="F8F9FA"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="C4C7C5"/></a:solidFill></a:ln></p:spPr><p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/><a:p><a:r><a:rPr lang="ko-KR" sz="1400"/><a:t>${e((it.chart && it.chart.title) || '차트')}</a:t></a:r></a:p></p:txBody></p:sp>`);
+     parts.push(`<p:sp><p:nvSpPr><p:cNvPr id="${nid}" name="${nmPrefix}차트 ${nid}" descr="${e(descr)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="F8F9FA"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="C4C7C5"/></a:solidFill></a:ln></p:spPr><p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/><a:p><a:r><a:rPr lang="ko-KR" sz="1400"/><a:t>${e((it.chart && it.chart.title) || WT('차트'))}</a:t></a:r></a:p></p:txBody></p:sp>`);
     }
     continue;
    }
@@ -568,21 +614,21 @@
     st.slideRels[si].push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${name}"/>`);
     const adjVal = it.radius > 0 ? Math.min(50000, Math.round((it.radius / Math.max(1, Math.min(it.w, it.h))) * 100000)) : 0;
     const geom = it.radius > 0 ? `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${adjVal}"/></a:avLst></a:prstGeom>` : '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>';
-    const picLn = it.stroke ? `<a:ln w="${Math.round((it.strokeW || 2) * 12700)}"><a:solidFill><a:srgbClr val="${it.stroke}"/></a:solidFill>${it.strokeDash && it.strokeDash !== 'solid' ? `<a:prstDash val="${it.strokeDash}"/>` : ''}</a:ln>` : '';
+    const picLn = it.stroke ? `<a:ln w="${Math.round((it.strokeW || root.WPaper.SLIDE.line) * 12700)}"><a:solidFill><a:srgbClr val="${it.stroke}"/></a:solidFill>${it.strokeDash && it.strokeDash !== 'solid' ? `<a:prstDash val="${it.strokeDash}"/>` : ''}</a:ln>` : '';
     parts.push(`<p:pic><p:nvPicPr><p:cNvPr id="${nid}" name="${nmPrefix}그림 ${nid}"${hid}/><p:cNvPicPr><a:picLocks noChangeAspect="1"${it.locked ? ' noMove="1" noResize="1"' : ''}/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}">${it.opacity != null && it.opacity < 1 ? `<a:alphaModFix amt="${Math.round(it.opacity * 100000)}"/>` : ''}</a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm}${geom}${picLn}${SHADOW(it)}</p:spPr></p:pic>`);
     continue;
    }
    const shape = it.type === 'shape' ? (PRST[it.shape] || 'rect') : 'rect';
    const alphaXml = it.opacity != null && it.opacity < 1 ? `<a:alpha val="${Math.round(Math.max(0, Math.min(1, it.opacity)) * 100000)}"/>` : '';
    const fill = it.type === 'shape' && it.fill ? `<a:solidFill><a:srgbClr val="${it.fill}">${alphaXml}</a:srgbClr></a:solidFill>` : (it.type === 'text' && it.fill ? `<a:solidFill><a:srgbClr val="${it.fill}">${alphaXml}</a:srgbClr></a:solidFill>` : '<a:noFill/>');
-   const lw = (it.strokeW || 1.5) * 12700;
+   const lw = (it.strokeW || root.WPaper.SLIDE.line) * 12700;
    const dashXml = it.strokeDash && it.strokeDash !== 'solid' ? `<a:prstDash val="${it.strokeDash}"/>` : '';
    const ln = it.stroke ? `<a:ln w="${Math.round(lw)}"><a:solidFill><a:srgbClr val="${it.stroke}"/></a:solidFill>${dashXml}</a:ln>` : (it.type === 'shape' && (shape === 'line' || shape === 'bentConnector3') ? `<a:ln w="${Math.round(lw)}"><a:solidFill><a:srgbClr val="000000"/></a:solidFill>${dashXml}</a:ln>` : '<a:ln><a:noFill/></a:ln>');
    const eff = SHADOW(it);
    const anchor = it.valign === 'middle' ? 'ctr' : it.valign === 'bottom' ? 'b' : it.valign === 'top' ? 't' : (it.type === 'shape' ? 'ctr' : 't');
-   const body = `<p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" rtlCol="0" anchor="${anchor}"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paragraphsXml(it.html || '', it.fontSize || 18, it.type === 'text' && !it.fill && it.opacity != null ? it.opacity : 1)}</p:txBody>`;
+   const body = `<p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" rtlCol="0" anchor="${anchor}"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paragraphsXml(it.html || '', it.fontSize || 18, it.type === 'text' && !it.fill && it.opacity != null ? it.opacity : 1, it.type === 'shape' ? 'ctr' : '')}</p:txBody>`;
    const isText = it.type !== 'shape';
-   parts.push(`<p:sp><p:nvSpPr><p:cNvPr id="${nid}" name="${nmPrefix}${isText ? 'TextBox' : 'Shape'} ${nid}"${diaXml(it) || (isText && it.placeholder ? ` descr="${e('ws-ph:' + JSON.stringify([it.placeholder, String(it.html || '').replace(/<[^>]+>|&nbsp;/g, '').trim() ? '' : it.html || '']))}"` : '')}${hid}/><p:cNvSpPr${isText ? ' txBox="1"' : ''}>${it.locked ? '<a:spLocks noMove="1" noResize="1"/>' : ''}</p:cNvSpPr><p:nvPr/></p:nvSpPr><p:spPr>${xfrm}<a:prstGeom prst="${shape}"><a:avLst/></a:prstGeom>${fill}${ln}${eff}</p:spPr>${body}</p:sp>`);
+   parts.push(`<p:sp><p:nvSpPr><p:cNvPr id="${nid}" name="${nmPrefix}${isText ? 'TextBox' : 'Shape'} ${nid}"${diaXml(it) || (isText && it.placeholder ? ` descr="${e('ws-ph:' + JSON.stringify([it.placeholder, String(it.html || '').replace(/<[^>]+>|&nbsp;/g, '').trim() ? '' : it.html || '']))}"` : '')}${hid}/><p:cNvSpPr${isText ? ' txBox="1"' : ''}>${it.locked ? '<a:spLocks noMove="1" noResize="1"/>' : ''}</p:cNvSpPr><p:nvPr/></p:nvSpPr><p:spPr>${xfrm}<a:prstGeom prst="${shape}">${it.type === 'shape' ? adjust(it) : '<a:avLst/>'}</a:prstGeom>${fill}${ln}${eff}</p:spPr>${body}</p:sp>`);
   }
   for (let i = 0; i < parts.length; i++) parts[i] = parts[i].replace(/<p:cNvPr id="(\d+)"((?:[^">]|"[^"]*")*?)\/>/, (m, id, rest) => links[id] ? `<p:cNvPr id="${id}"${rest}>${links[id]}</p:cNvPr>` : m);
   let bg = '';
@@ -601,12 +647,13 @@
   if (s.advance) trans = trans ? trans.replace(/<p:transition /g, '<p:transition advTm="' + s.advance * 1000 + '" ') : '<p:transition advTm="' + s.advance * 1000 + '"/>';
   let timing = '';
   if (animItems.length) {
-   let tid = 2;
+   let tid = 3;
    const pars = animItems.map(ai => {
     const eff = ai.anim === 'slideUp' ? 'wipe(down)' : ai.anim === 'slideLeft' ? 'wipe(left)' : ai.anim === 'zoom' ? 'barn(inVertical)' : 'fade';
-    return `<p:par><p:cTn id="${tid++}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${tid++}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="${tid++}" dur="1" fill="hold"/><p:tgtEl><p:spTgt spid="${ai.nid}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="${eff}"><p:cBhvr><p:cTn id="${tid++}" dur="500"/><p:tgtEl><p:spTgt spid="${ai.nid}"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`;
+    const p1 = tid++, p2 = tid++, p3 = tid++, s1 = tid++, a1 = tid++;
+    return `<p:par><p:cTn id="${p1}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${p2}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${p3}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="${s1}" dur="1" fill="hold"/><p:tgtEl><p:spTgt spid="${ai.nid}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="${eff}"><p:cBhvr><p:cTn id="${a1}" dur="500"/><p:tgtEl><p:spTgt spid="${ai.nid}"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`;
    }).join('');
-   timing = `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="${tid++}" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${pars}</p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
+   timing = `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${pars}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
   }
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"${s.skip ? ' show="0"' : ''}><p:cSld>${bg}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${parts.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trans}${timing}</p:sld>`;
  }
@@ -617,16 +664,16 @@
   if (theme && theme.fg) s.dk1 = theme.fg.replace('#', '').toUpperCase();
   if (theme && theme.accent) s.accent1 = theme.accent.replace('#', '').toUpperCase();
   const nm = e((theme && theme.name) || 'Workspace');
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="${nm}"><a:themeElements><a:clrScheme name="${nm}"><a:dk1><a:srgbClr val="${s.dk1}"/></a:dk1><a:lt1><a:srgbClr val="${s.lt1}"/></a:lt1><a:dk2><a:srgbClr val="${s.dk2}"/></a:dk2><a:lt2><a:srgbClr val="${s.lt2}"/></a:lt2><a:accent1><a:srgbClr val="${s.accent1}"/></a:accent1><a:accent2><a:srgbClr val="${s.accent2}"/></a:accent2><a:accent3><a:srgbClr val="${s.accent3}"/></a:accent3><a:accent4><a:srgbClr val="${s.accent4}"/></a:accent4><a:accent5><a:srgbClr val="${s.accent5}"/></a:accent5><a:accent6><a:srgbClr val="${s.accent6}"/></a:accent6><a:hlink><a:srgbClr val="${s.hlink}"/></a:hlink><a:folHlink><a:srgbClr val="${s.folHlink}"/></a:folHlink></a:clrScheme><a:fontScheme name="${nm}"><a:majorFont><a:latin typeface="Malgun Gothic"/><a:ea typeface="Malgun Gothic"/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Malgun Gothic"/><a:ea typeface="Malgun Gothic"/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="${nm}"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="${nm}"><a:themeElements><a:clrScheme name="${nm}"><a:dk1><a:srgbClr val="${s.dk1}"/></a:dk1><a:lt1><a:srgbClr val="${s.lt1}"/></a:lt1><a:dk2><a:srgbClr val="${s.dk2}"/></a:dk2><a:lt2><a:srgbClr val="${s.lt2}"/></a:lt2><a:accent1><a:srgbClr val="${s.accent1}"/></a:accent1><a:accent2><a:srgbClr val="${s.accent2}"/></a:accent2><a:accent3><a:srgbClr val="${s.accent3}"/></a:accent3><a:accent4><a:srgbClr val="${s.accent4}"/></a:accent4><a:accent5><a:srgbClr val="${s.accent5}"/></a:accent5><a:accent6><a:srgbClr val="${s.accent6}"/></a:accent6><a:hlink><a:srgbClr val="${s.hlink}"/></a:hlink><a:folHlink><a:srgbClr val="${s.folHlink}"/></a:folHlink></a:clrScheme><a:fontScheme name="${nm}"><a:majorFont><a:latin typeface="${root.WPaper.BODY.font}"/><a:ea typeface="${root.WPaper.BODY.font}"/><a:cs typeface=""/><a:font script="Hang" typeface="${root.WPaper.BODY.font}"/></a:majorFont><a:minorFont><a:latin typeface="${root.WPaper.BODY.font}"/><a:ea typeface="${root.WPaper.BODY.font}"/><a:cs typeface=""/><a:font script="Hang" typeface="${root.WPaper.BODY.font}"/></a:minorFont></a:fontScheme><a:fmtScheme name="${nm}"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
  }
 
- const THEME_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Workspace"><a:themeElements><a:clrScheme name="Workspace"><a:dk1><a:srgbClr val="1F1F1F"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="041E49"/></a:dk2><a:lt2><a:srgbClr val="F0F4F9"/></a:lt2><a:accent1><a:srgbClr val="0B57D0"/></a:accent1><a:accent2><a:srgbClr val="EA4335"/></a:accent2><a:accent3><a:srgbClr val="FBBC04"/></a:accent3><a:accent4><a:srgbClr val="34A853"/></a:accent4><a:accent5><a:srgbClr val="9334E6"/></a:accent5><a:accent6><a:srgbClr val="00897B"/></a:accent6><a:hlink><a:srgbClr val="0B57D0"/></a:hlink><a:folHlink><a:srgbClr val="681DA8"/></a:folHlink></a:clrScheme><a:fontScheme name="Workspace"><a:majorFont><a:latin typeface="Malgun Gothic"/><a:ea typeface="Malgun Gothic"/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Malgun Gothic"/><a:ea typeface="Malgun Gothic"/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Workspace"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
+ const THEME_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Workspace"><a:themeElements><a:clrScheme name="Workspace"><a:dk1><a:srgbClr val="1F1F1F"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="041E49"/></a:dk2><a:lt2><a:srgbClr val="F0F4F9"/></a:lt2><a:accent1><a:srgbClr val="0B57D0"/></a:accent1><a:accent2><a:srgbClr val="EA4335"/></a:accent2><a:accent3><a:srgbClr val="FBBC04"/></a:accent3><a:accent4><a:srgbClr val="34A853"/></a:accent4><a:accent5><a:srgbClr val="9334E6"/></a:accent5><a:accent6><a:srgbClr val="00897B"/></a:accent6><a:hlink><a:srgbClr val="0B57D0"/></a:hlink><a:folHlink><a:srgbClr val="681DA8"/></a:folHlink></a:clrScheme><a:fontScheme name="Workspace"><a:majorFont><a:latin typeface="${root.WPaper.BODY.font}"/><a:ea typeface="${root.WPaper.BODY.font}"/><a:cs typeface=""/><a:font script="Hang" typeface="${root.WPaper.BODY.font}"/></a:majorFont><a:minorFont><a:latin typeface="${root.WPaper.BODY.font}"/><a:ea typeface="${root.WPaper.BODY.font}"/><a:cs typeface=""/><a:font script="Hang" typeface="${root.WPaper.BODY.font}"/></a:minorFont></a:fontScheme><a:fmtScheme name="Workspace"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
  const NSP = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
  const EMPTY_TREE = '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree>';
  const CLRMAP = '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>';
 
  async function write(model) {
-  const size = model.size || { w: 960, h: 540 };
+  const size = model.size || root.WPaper.DECK;
   const slides = model.slides && model.slides.length ? model.slides : [{ items: [] }];
   const st = { media: [], slideRels: slides.map(() => []), ids: slides.map(s => s.id) };
   const files = [];
@@ -645,7 +692,7 @@
   const n = slides.length;
   const presRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>${slides.map((s, i) => `<Relationship Id="rId${i + 10}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${i + 1}.xml"/>`).join('')}<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>${hasNotes ? '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster" Target="notesMasters/notesMaster1.xml"/>' : ''}<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/presProps" Target="presProps.xml"/><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/viewProps" Target="viewProps.xml"/><Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/tableStyles" Target="tableStyles.xml"/></Relationships>`;
   const pres = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation ${NSP} saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>${hasNotes ? '<p:notesMasterIdLst><p:notesMasterId r:id="rId3"/></p:notesMasterIdLst>' : ''}<p:sldIdLst>${slides.map((s, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 10}"/>`).join('')}</p:sldIdLst><p:sldSz cx="${emu(size.w)}" cy="${emu(size.h)}"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle><a:lvl1pPr><a:defRPr sz="1800"><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/></a:defRPr></a:lvl1pPr></p:defaultTextStyle>${sectionXml(slides)}</p:presentation>`;
-  const master = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster ${NSP}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg>${EMPTY_TREE}</p:cSld>${CLRMAP}<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz="4000"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mj-lt"/><a:ea typeface="+mj-ea"/></a:defRPr></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz="2400"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/></a:defRPr></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill></a:defRPr></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>`;
+  const master = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster ${NSP}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg>${EMPTY_TREE}</p:cSld>${CLRMAP}<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz="4000"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mj-lt"/><a:ea typeface="+mj-ea"/></a:defRPr></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz="2400"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/></a:defRPr></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/></a:defRPr></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>`;
   const layout = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout ${NSP} type="blank" preserve="1"><p:cSld name="Blank">${EMPTY_TREE}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
   const notesMaster = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:notesMaster ${NSP}><p:cSld>${EMPTY_TREE}</p:cSld>${CLRMAP}</p:notesMaster>`;
   const exts = new Set(st.media.map(m => m.ext));

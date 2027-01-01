@@ -4,7 +4,7 @@
  function parse(text) {
   const doc = new DOMParser().parseFromString(String(text || '').replace(/^﻿/, ''), 'application/xml');
   const err = doc.getElementsByTagName('parsererror')[0];
-  if (err && !doc.documentElement) throw new Error('XML을 읽지 못했습니다.');
+  if (err && !doc.documentElement) throw new Error(WT('XML을 읽지 못했습니다.'));
   return doc;
  }
  const ln = el => el && (el.localName || String(el.nodeName).replace(/^.*:/, ''));
@@ -23,6 +23,11 @@
   let cur = el;
   for (const n of names) { cur = kid(cur, n); if (!cur) return null; }
   return cur;
+ }
+ // files that say one thing for the program that wrote them and another for everybody else: keep what everybody else reads
+ function plain(el) {
+  for (const a of all(el, 'AlternateContent')) { const f = kid(a, 'Fallback') || kid(a, 'Choice'); a.replaceWith(...(f ? Array.from(f.childNodes) : [])); }
+  return el;
  }
  // all descendants with local name
  function all(el, name) {
@@ -109,5 +114,5 @@
    default: return n;
   }
  }
- root.WXml = { parse, ln, kids, kid, path, all, attr, rid, esc, escHtml, relsMap, resolve, mimeOf, dataUrl, parseDataUrl, toHex, toPt };
+ root.WXml = { plain, parse, ln, kids, kid, path, all, attr, rid, esc, escHtml, relsMap, resolve, mimeOf, dataUrl, parseDataUrl, toHex, toPt };
 })(typeof window !== 'undefined' ? window : globalThis);

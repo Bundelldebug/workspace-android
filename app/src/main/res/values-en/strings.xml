@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="untitled">Untitled</string>
+    <string name="file">File</string>
+    <string name="share">Share</string>
+    <string name="widget_desc">Create documents and open recent ones.</string>
+    <string name="widget_recent_title">Recent documents</string>
+    <string name="widget_empty">No recent documents</string>
+    <string name="widget_open">Open</string>
+    <string name="widget_create">Create a document</string>
+    <string name="widget_add">+ New</string>
+    <string name="widget_ws_full">Recent documents (4×3)</string>
+    <string name="widget_ws_quick">Quick create (4×1)</string>
+    <string name="widget_ws_compact">Summary (2×2)</string>
+    <string name="err_not_found">The file was moved, deleted or can no longer be accessed.</string>
+    <string name="err_unknown">An unknown error occurred.</string>
+    <string name="err_url">This address can\'t be opened.</string>
+    <string name="err_unsupported">Not supported: %1$s</string>
+    <string name="err_too_big">Files larger than %1$d MB can\'t be opened.</string>
+    <string name="err_image_too_big">Pictures larger than %1$d MB can\'t be inserted.</string>
+    <string name="err_no_access">Can\'t save here. Save it somewhere else.</string>
+    <string name="err_pdf_locked">This PDF is protected by a password.</string>
+    <string name="err_pdf_broken">This PDF is damaged or not supported.</string>
+    <string name="err_pdf_closed">The PDF was closed.</string>
+    <string name="upd_available">New version %1$s</string>
+    <string name="upd_now">Update</string>
+    <string name="upd_later">Later</string>
+    <string name="upd_allow">Allow this app to install apps, then try again.</string>
+    <string name="upd_downloading">Downloading the update</string>
+    <string name="upd_failed">The update can\'t be installed</string>
+    <string name="upd_check_failed">Couldn\'t check for updates</string>
+    <string name="upd_rejected">The download could not be verified, so it was not installed</string>
+    <plurals name="widget_documents">
+        <item quantity="one">%d document</item>
+        <item quantity="other">%d documents</item>
+    </plurals>
+</resources>

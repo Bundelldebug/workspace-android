@@ -114,7 +114,7 @@
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, '<< /Type /Pages /Count ' + pageIds.length + ' /Kids [' + pageIds.map(i => i + ' 0 R').join(' ') + '] >>');
   for (const x of prepared) {
-   const pw = +(x.p.pw || 595.28).toFixed(2), ph = +(x.p.ph || 841.89).toFixed(2);
+   const pw = +(x.p.pw || root.WPaper.PT.A4.w).toFixed(2), ph = +(x.p.ph || root.WPaper.PT.A4.h).toFixed(2);
    const iw = Math.max(1, Math.round(x.p.w)), ih = Math.max(1, Math.round(x.p.h));
    const jpg = x.p.jpeg;
    obj(x.imgId, `<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`, jpg);

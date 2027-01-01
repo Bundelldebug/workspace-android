@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- m3_* are written by build.ps1 from app/m3e/m3e.css (light and night), so the widgets and the page share one palette -->
 <resources>
-    <color name="window_bg">#FFF2F2F7</color>
-    <color name="widget_fg">#FFFFFFFF</color>
-    <color name="widget_fg2">#CCFFFFFF</color>
-    <color name="widget_divider">#2EFFFFFF</color>
+    <color name="widget_fg">@color/m3_on_secondary_container</color>
+    <color name="widget_fg2">@color/m3_on_surface_variant</color>
+    <color name="widget_button">@color/m3_secondary_container</color>
+    <color name="widget_divider">@color/m3_outline_variant</color>
 </resources>

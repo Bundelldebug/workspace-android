@@ -21,15 +21,15 @@
   for (const s of ed.slides) { if (!s.bgImage) sw(s, 'bg', 'FFFFFF'); for (const it of s.items) { sw(it, 'fill'); sw(it, 'stroke'); for (const r of it.type === 'table' ? it.rows || [] : []) for (const c of r) if (c) sw(c, 'bg'); } for (const x of holders(s)) { const t = dom(x.html); let hit = 0; t.querySelectorAll('[style]').forEach(e => { for (const k of ['color', 'backgroundColor']) if (hex(e.style[k]) === from) { e.style[k] = '#' + to; hit++; } }); if (hit) { x.html = t.innerHTML; n += hit; } } } return n;
  }
  function open(ed) {
-  ed.stopEdit(); const box = h('div.dc-proof'), done = (n, t) => { if (!n) { snackbar('바꿀 곳이 없습니다.'); return; } ed.renderStrip(); ed.renderSlide(); ed.changed(true); render(); snackbar(n + '곳의 ' + t + ' 바꿨습니다.', { action: '실행 취소', onAction: () => { ed.undo(); render(); } }); };
-  const pick = (e, from) => menu(e.currentTarget, FONTS.map(f => ({ label: f, style: 'font-family:"' + f + '"', check: f === from, run: () => { ed.stopEdit(); done(setFont(ed, from, f), '글꼴을'); } })));
+  ed.stopEdit(); const box = h('div.dc-proof'), done = (n, t) => { if (!n) { snackbar(WT('바꿀 곳이 없습니다.')); return; } ed.renderStrip(); ed.renderSlide(); ed.changed(true); render(); snackbar(WT('{0}곳의 {1} 바꿨습니다.', n, t), { action: WT('실행 취소'), onAction: () => { ed.undo(); render(); } }); };
+  const pick = (e, from) => menu(e.currentTarget, FONTS.map(f => ({ label: f, style: 'font-family:"' + f + '"', check: f === from, run: () => { ed.stopEdit(); done(setFont(ed, from, f), WT('글꼴을')); } })));
   const render = () => {
-   const q = collect(ed); box.innerHTML = ''; box.append(h('h4.ds-head', { text: '글꼴' })); if (!q.fonts.length) box.append(h('p.t-body-m.muted', { text: '글이 없습니다.' }));
-   q.fonts.forEach(([f, n]) => box.append(h('div.sk-row', null, h('span.nm', { text: f, style: { fontFamily: '"' + f + '"' } }), h('span.t-body-s.muted', { text: n.toLocaleString() + '자' }), button('바꾸기', { kind: 'tonal xs', onclick: e => pick(e, f) })))); if (q.fonts.length > 1) box.append(button('모두 한 글꼴로', { kind: 'filled xs', onclick: e => pick(e, null) }));
-   box.append(h('h4.ds-head', { text: '색' })); q.colors.slice(0, 40).forEach(([c, n]) => { const i = h('input', { type: 'color', value: '#' + c.toLowerCase(), 'aria-label': '#' + c + ' 바꾸기', onchange: () => { ed.stopEdit(); done(setColor(ed, c, i.value), '색을'); } }); box.append(h('label.sk-row', null, i, h('span.nm.tabular', { text: '#' + c }), h('span.t-body-s.muted', { text: n + '곳' }))); });
-   box.append(h('p.t-body-s.muted', { text: '색을 누르면 모든 슬라이드에서 그 색을 한꺼번에 바꿉니다. 차트와 그림 속 색은 바뀌지 않습니다.' }));
+   const q = collect(ed); box.innerHTML = ''; box.append(h('h4.ds-head', { text: WT('글꼴') })); if (!q.fonts.length) box.append(h('p.t-body-m.muted', { text: WT('글이 없습니다.') }));
+   q.fonts.forEach(([f, n]) => box.append(h('div.sk-row', null, h('span.nm', { text: f, style: { fontFamily: '"' + f + '"' } }), h('span.t-body-s.muted', { text: WT('{0}자', n.toLocaleString()) }), button(WT('바꾸기'), { kind: 'tonal xs', onclick: e => pick(e, f) })))); if (q.fonts.length > 1) box.append(button(WT('모두 한 글꼴로'), { kind: 'filled xs', onclick: e => pick(e, null) }));
+   box.append(h('h4.ds-head', { text: WT('색') })); q.colors.slice(0, 40).forEach(([c, n]) => { const i = h('input', { type: 'color', value: '#' + c.toLowerCase(), 'aria-label': WT('#{0} 바꾸기', c), onchange: () => { ed.stopEdit(); done(setColor(ed, c, i.value), WT('색을')); } }); box.append(h('label.sk-row', null, i, h('span.nm.tabular', { text: '#' + c }), h('span.t-body-s.muted', { text: WT('{0}곳', n) }))); });
+   box.append(h('p.t-body-s.muted', { text: WT('색을 누르면 모든 슬라이드에서 그 색을 한꺼번에 바꿉니다. 차트와 그림 속 색은 바뀌지 않습니다.') }));
   };
-  render(); ed.panel('글꼴 · 색 바꾸기', box);
+  render(); ed.panel(WT('글꼴 · 색 바꾸기'), box);
  }
  root.WSlideLook = { open, collect, setFont, setColor };
 })(window);

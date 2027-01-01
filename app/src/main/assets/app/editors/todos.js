@@ -1,7 +1,7 @@
 // Gathers what is still to be done: checklist lines and sentences with a deadline, as a table in the document or a new sheet.
 (function (root) {
  'use strict';
- const { h, dialog, snackbar } = root.WUI, esc = s => root.WXml.escHtml(s), squash = s => String(s).replace(/[\s\u00a0]+/g, ' ').trim(), HEAD = ['할 일', '담당', '기한', '상태'];
+ const { h, dialog, snackbar } = root.WUI, esc = s => root.WXml.escHtml(s), squash = s => String(s).replace(/[\s\u00a0]+/g, ' ').trim(), HEAD = [WT('할 일'), WT('담당'), WT('기한'), WT('상태')];
  const DAY = '(?:\\d{4}\\s*[.\\-/년]\\s*\\d{1,2}\\s*[.\\-/월]\\s*\\d{1,2}\\s*[.일]?|\\d{1,2}월\\s*\\d{1,2}일|\\d{1,2}/\\d{1,2}|\\d{1,2}일|(?:이번|다음)\\s?(?:주|달)(?:\\s?[월화수목금토일]요일)?|[월화수목금토일]요일|오늘|내일|모레|이달 말|월말|연말)(?:\\s*\\([월화수목금토일]\\))?(?:\\s*(?:오전|오후)?\\s*\\d{1,2}(?:시(?:\\s*\\d{1,2}분)?|:\\d{2}))?';
  const DUE = new RegExp('(' + DAY + ')\\s*(?:까지|마감|전까지|이내)'), ANY = new RegExp(DAY), LABEL = /^(?:할 일|할일|TODO|To-?do|액션 아이템)\s*[:：]\s*/i;
  function read(text, done) {
@@ -23,15 +23,15 @@
   return out;
  }
  async function open(ed) {
-  const spot = ed.range(), all = find(ed); if (!all.length) { snackbar('할 일을 찾지 못했습니다. 체크리스트나 “6월 3일까지 …”처럼 기한이 있는 문장을 모읍니다.'); return; }
-  const rows = all.map(x => { const on = h('input', { type: 'checkbox', 'aria-label': '넣기' }), f = (v, l) => h('input', { value: v, 'aria-label': l, placeholder: l, autocomplete: 'off' }), task = f(x.task, '할 일'), who = f(x.who, '담당'), due = f(x.due, '기한'); on.checked = !x.done; return { x, on, task, who, due, el: h('div.td-row' + (x.done ? '.done' : ''), null, on, task, who, due) }; });
-  const where = h('select', { 'aria-label': '넣을 곳' }, [['cursor', '커서 아래'], ['end', '문서 맨 끝'], ['sheet', '새 스프레드시트']].map(([v, l]) => h('option', { value: v, text: l }))), done = all.filter(x => x.done).length;
-  const ok = await dialog({ title: '할 일 모으기', size: 'wide', body: h('div.stack', null, h('p.t-body-m', { text: '체크리스트와 기한이 적힌 문장에서 ' + all.length + '개를 찾았습니다.' + (done ? ' 이미 끝낸 ' + done + '개는 빼 두었습니다.' : ''), style: { margin: 0 } }), h('div.td-list', null, rows.map(r => r.el)), h('div.field', null, h('label', { text: '넣을 곳' }), where)), actions: [{ label: '취소', value: false }, { label: '넣기', value: true, default: true }] });
-  if (!ok) return; const got = rows.filter(r => r.on.checked && r.task.value.trim()).map(r => [r.task.value.trim(), r.who.value.trim(), r.due.value.trim(), r.x.done ? '완료' : '예정']); if (!got.length) { snackbar('넣을 할 일을 골라 주세요.'); return; }
-  if (where.value === 'sheet') { const cells = {}, S = { b: 1, bg: 'E8F0FE' }; [HEAD].concat(got).forEach((r, i) => r.forEach((v, c) => { if (v) cells[root.WFormula.addr(i, c)] = i ? { v: /^[=+\-@]/.test(v) ? "'" + v : v } : { v, s: S }; })); root.WApp.newDocument({ kind: 'sheets', name: '할 일', make: () => ({ kind: 'sheets', active: 0, sheets: [{ name: '할 일', cells, cols: { A: 320, B: 90, C: 130, D: 80 }, rows: {}, merges: [], freeze: { r: 1, c: 0 } }] }) }); return; }
-  const td = (v, s) => '<td' + (s ? ' style="' + s + '"' : '') + '>' + (v ? esc(v) : '<br>') + '</td>', html = '<table><tbody><tr>' + HEAD.map(t => '<td style="background-color:#E8F0FE"><b>' + t + '</b></td>').join('') + '</tr>' + got.map(r => '<tr>' + r.map(v => td(v)).join('') + '</tr>').join('') + '</tbody></table><p><br></p>';
+  const spot = ed.range(), all = find(ed); if (!all.length) { snackbar(WT('할 일을 찾지 못했습니다. 체크리스트나 “6월 3일까지 …”처럼 기한이 있는 문장을 모읍니다.')); return; }
+  const rows = all.map(x => { const on = h('input', { type: 'checkbox', 'aria-label': WT('넣기') }), f = (v, l) => h('input', { value: v, 'aria-label': l, placeholder: l, autocomplete: 'off' }), task = f(x.task, WT('할 일')), who = f(x.who, WT('담당')), due = f(x.due, WT('기한')); on.checked = !x.done; return { x, on, task, who, due, el: h('div.td-row' + (x.done ? '.done' : ''), null, on, task, who, due) }; });
+  const where = h('select', { 'aria-label': WT('넣을 곳') }, [['cursor', WT('커서 아래')], ['end', WT('문서 맨 끝')], ['sheet', WT('새 스프레드시트')]].map(([v, l]) => h('option', { value: v, text: l }))), done = all.filter(x => x.done).length;
+  const ok = await dialog({ title: WT('할 일 모으기'), size: 'wide', body: h('div.stack', null, h('p.t-body-m', { text: WT('체크리스트와 기한이 적힌 문장에서 {0}개를 찾았습니다.{1}', all.length, done ? WT(' 이미 끝낸 {0}개는 빼 두었습니다.', done) : ''), style: { margin: 0 } }), h('div.td-list', null, rows.map(r => r.el)), h('div.field', null, h('label', { text: WT('넣을 곳') }), where)), actions: [{ label: WT('취소'), value: false }, { label: WT('넣기'), value: true, default: true }] });
+  if (!ok) return; const got = rows.filter(r => r.on.checked && r.task.value.trim()).map(r => [r.task.value.trim(), r.who.value.trim(), r.due.value.trim(), r.x.done ? WT('완료') : WT('예정')]); if (!got.length) { snackbar(WT('넣을 할 일을 골라 주세요.')); return; }
+  if (where.value === 'sheet') { const cells = {}, S = { b: 1, bg: 'E8F0FE' }; [HEAD].concat(got).forEach((r, i) => r.forEach((v, c) => { if (v) cells[root.WFormula.addr(i, c)] = i ? { v: /^[=+\-@]/.test(v) ? "'" + v : v } : { v, s: S }; })); root.WApp.newDocument({ kind: 'sheets', name: WT('할 일'), make: () => ({ kind: 'sheets', active: 0, sheets: [{ name: WT('할 일'), cells, cols: { A: 320, B: 90, C: 130, D: 80 }, rows: {}, merges: [], freeze: { r: 1, c: 0 } }] }) }); return; }
+  const td = (v, s) => '<td' + (s ? ' style="' + s + '"' : '') + '>' + (v ? esc(v) : '<br>') + '</td>', html = '<table><tbody><tr>' + HEAD.map(t => '<td style="background-color:' + root.WPaper.INK.head + '"><b>' + t + '</b></td>').join('') + '</tr>' + got.map(r => '<tr>' + r.map(v => td(v)).join('') + '</tr>').join('') + '</tbody></table><p><br></p>';
   let at = where.value === 'cursor' && spot && spot.startContainer; while (at && at !== ed.ed && at.parentNode !== ed.ed) at = at.parentNode; if (!at || at === ed.ed || !ed.ed.contains(at)) at = null; if (at && at.nodeType !== 1) at = null;
-  ed.snapshot(); if (at) at.insertAdjacentHTML('afterend', html); else ed.ed.insertAdjacentHTML('beforeend', html); ed.dirty(); ed.snapshot(); snackbar('할 일 ' + got.length + '개를 표로 넣었습니다.', { action: '실행 취소', onAction: () => ed.undo() });
+  ed.snapshot(); if (at) at.insertAdjacentHTML('afterend', html); else ed.ed.insertAdjacentHTML('beforeend', html); ed.dirty(); ed.snapshot(); snackbar(WT('할 일 {0}개를 표로 넣었습니다.', got.length), { action: WT('실행 취소'), onAction: () => ed.undo() });
  }
  root.WTodos = { open, find, read };
 })(window);

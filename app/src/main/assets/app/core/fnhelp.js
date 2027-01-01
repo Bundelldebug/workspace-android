@@ -271,8 +271,8 @@ NOMINAL|이율, 횟수|이름뿐인 연이율
 SLN|산값, 남는값, 햇수|해마다 똑같이 깎는 감가상각
 SYD|산값, 남는값, 햇수, 몇째해|처음에 많이 깎는 감가상각
 DDB|산값, 남는값, 햇수, 몇째해, 배율?|두 배로 빨리 깎는 감가상각` };
- const LABEL = { 합계와개수: '합계와 개수', 평균과통계: '평균과 통계', 조건과오류: '조건과 오류', 찾기와배열: '찾기와 배열', 글자: '글자', 날짜: '날짜와 시간', 수학: '수학', 돈: '돈과 이자' }, map = new Map(), groups = [];
- for (const g in GROUPS) { groups.push(LABEL[g]); for (const l of GROUPS[g].trim().split('\n')) { const [n, a, d] = l.split('|'); map.set(n, { name: n, args: a, text: d, group: LABEL[g] }); } }
+ const own = root.WFnText && root.WFnText[root.WLang.lang], LABEL = { 합계와개수: '합계와 개수', 평균과통계: '평균과 통계', 조건과오류: '조건과 오류', 찾기와배열: '찾기와 배열', 글자: '글자', 날짜: '날짜와 시간', 수학: '수학', 돈: '돈과 이자' }, map = new Map(), groups = [];
+ for (const [name, lines] of own || Object.keys(GROUPS).map(g => [LABEL[g], GROUPS[g]])) { groups.push(name); for (const l of lines.trim().split('\n')) { const [n, a, d] = l.split('|'); map.set(n, { name: n, args: a, text: d, group: name }); } }
  // the function the caret stands in: { name, arg } with arg counted from 0
  function inside(src, pos) { const st = []; let q = '', i = 0; const s = src.slice(0, pos); for (; i < s.length; i++) { const c = s[i]; if (q) { if (c === q) q = ''; continue; } if (c === '"' || c === "'") { q = c; continue; } if (c === '(') { const m = /([A-Za-z][A-Za-z0-9.]*)$/.exec(s.slice(0, i)); st.push({ name: m ? m[1].toUpperCase() : '', arg: 0 }); } else if (c === '{') st.push({ name: '{', arg: 0 }); else if (c === ')' || c === '}') st.pop(); else if ((c === ',' || c === ';') && st.length) st[st.length - 1].arg++; } if (q === '"') return null; while (st.length && !map.has(st[st.length - 1].name)) st.pop(); return st.pop() || null; }
  root.WFnHelp = { map, groups, inside, get: n => map.get(n) };

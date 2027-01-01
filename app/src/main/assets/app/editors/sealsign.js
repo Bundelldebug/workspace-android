@@ -2,7 +2,7 @@
 (function (root) {
  'use strict';
  const { h, dialog, button, snackbar } = root.WUI, KEY = 'ws-sign';
- const INK = [['#111111', '검정'], ['#174EA6', '파랑'], ['#C5221F', '빨강']], SHAPES = [['round', '동그라미'], ['oval', '타원'], ['square', '네모']], FACES = [['"Batang","바탕","Noto Serif KR",serif', '바탕체'], ['"Gungsuh","궁서","Batang",serif', '궁서체'], ['"Malgun Gothic","맑은 고딕",sans-serif', '고딕']];
+ const INK = [['#111111', WT('검정')], ['#174EA6', WT('파랑')], ['#C5221F', WT('빨강')]], SHAPES = [['round', WT('동그라미')], ['oval', WT('타원')], ['square', WT('네모')]], FACES = [['"Batang","바탕","Noto Serif KR",serif', WT('바탕체')], ['"Gungsuh","궁서","Batang",serif', WT('궁서체')], ['"Malgun Gothic","맑은 고딕",sans-serif', WT('고딕')]];
  const canvas = (w, hh) => { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; };
  // the letters of a stamp: columns run from right to left
  function layout(name, shape) {
@@ -34,31 +34,31 @@
  async function ask() {
   const kept = load(), F = (l, e) => h('div.field', null, h('label', { text: l }), e), sel = (k, l) => h('select', { 'data-k': k }, l.map(([v, t]) => h('option', { value: v, text: t })));
   let strokes = kept.strokes || [], cur = null;
-  const kind = sel('kind', [['sign', '손으로 쓴 서명'], ['seal', '이름 도장']]), ink = sel('ink', INK), wide = sel('wide', [['2', '가늘게'], ['3.2', '보통'], ['5', '굵게']]); wide.value = kept.wide || '3.2'; ink.value = kept.ink || INK[0][0];
-  const pad = h('canvas.sg-pad', { width: 960, height: 360, 'aria-label': '서명 쓰는 곳' }), name = h('input', { 'data-k': 'name', maxlength: '8', value: kept.name || '', placeholder: '예: 홍길동인' }), shape = sel('shape', SHAPES), face = sel('face', FACES), color = sel('color', [['#C5221F', '빨강'], ['#A50E0E', '진한 빨강'], ['#111111', '검정'], ['#174EA6', '파랑']]), pic = h('img', { alt: '도장 미리보기' }), keep = h('input', { type: 'checkbox', checked: !!(kept.strokes || kept.name) || null });
+  const kind = sel('kind', [['sign', WT('손으로 쓴 서명')], ['seal', WT('이름 도장')]]), ink = sel('ink', INK), wide = sel('wide', [['2', WT('가늘게')], ['3.2', WT('보통')], ['5', WT('굵게')]]); wide.value = kept.wide || '3.2'; ink.value = kept.ink || INK[0][0];
+  const pad = h('canvas.sg-pad', { width: 960, height: 360, 'aria-label': WT('서명 쓰는 곳') }), name = h('input', { 'data-k': 'name', maxlength: '8', value: kept.name || '', placeholder: WT('예: 홍길동인') }), shape = sel('shape', SHAPES), face = sel('face', FACES), color = sel('color', [['#C5221F', WT('빨강')], ['#A50E0E', WT('진한 빨강')], ['#111111', WT('검정')], ['#174EA6', WT('파랑')]]), pic = h('img', { alt: WT('도장 미리보기') }), keep = h('input', { type: 'checkbox', checked: !!(kept.strokes || kept.name) || null });
   for (const [e, k] of [[shape, 'shape'], [face, 'face'], [color, 'color'], [kind, 'kind']]) if (kept[k]) e.value = kept[k];
-  const paint = () => { const x = pad.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, pad.width, pad.height); x.strokeStyle = '#c4c7c5'; x.lineWidth = 2; x.setLineDash([8, 8]); x.beginPath(); x.moveTo(60, 270); x.lineTo(900, 270); x.stroke(); x.setLineDash([]); x.scale(2, 2); draw(x, strokes, ink.value, +wide.value); };
+  const paint = () => { const x = pad.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, pad.width, pad.height); x.strokeStyle = root.WPaper.INK.line; x.lineWidth = 2; x.setLineDash([8, 8]); x.beginPath(); x.moveTo(60, 270); x.lineTo(900, 270); x.stroke(); x.setLineDash([]); x.scale(2, 2); draw(x, strokes, ink.value, +wide.value); };
   const at = e => { const r = pad.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * 480 / r.width * 10) / 10, Math.round((e.clientY - r.top) * 180 / r.height * 10) / 10]; };
   pad.addEventListener('pointerdown', e => { e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (_) { /* a pointer that is already gone */ } strokes.push(cur = [at(e)]); paint(); });
   pad.addEventListener('pointermove', e => { if (!cur) return; for (const q of e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]) { const p = at(q), l = cur[cur.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 1.2) cur.push(p); } paint(); });
   for (const t of ['pointerup', 'pointercancel']) pad.addEventListener(t, () => { cur = null; });
-  const s1 = h('div.stack', null, pad, h('div.row', { style: { gap: '8px' } }, button('한 획 지우기', { kind: 'text', onclick: () => { strokes.pop(); paint(); } }), button('모두 지우기', { kind: 'text', onclick: () => { strokes = []; paint(); } })), h('div.sg-two', null, F('색', ink), F('굵기', wide)));
-  const s2 = h('div.sg-seal', null, h('div.stack', null, F('도장에 넣을 글자', name), F('모양', shape), h('div.sg-two', null, F('글꼴', face), F('색', color))), h('div.qr-view', null, pic));
+  const s1 = h('div.stack', null, pad, h('div.row', { style: { gap: '8px' } }, button(WT('한 획 지우기'), { kind: 'text', onclick: () => { strokes.pop(); paint(); } }), button(WT('모두 지우기'), { kind: 'text', onclick: () => { strokes = []; paint(); } })), h('div.sg-two', null, F(WT('색'), ink), F(WT('굵기'), wide)));
+  const s2 = h('div.sg-seal', null, h('div.stack', null, F(WT('도장에 넣을 글자'), name), F(WT('모양'), shape), h('div.sg-two', null, F(WT('글꼴'), face), F(WT('색'), color))), h('div.qr-view', null, pic));
   const seal = () => stamp({ name: name.value, shape: shape.value, face: face.value, color: color.value }), sync = () => { s1.hidden = kind.value !== 'sign'; s2.hidden = !s1.hidden; paint(); const p = seal(); pic.hidden = !p; if (p) pic.src = p.src; };
   [kind, ink, wide, name, shape, face, color].forEach(e => e.addEventListener('input', sync)); sync();
-  const ok = await dialog({ title: '서명 · 도장', body: h('div.stack', null, F('종류', kind), s1, s2, h('div.sh-checks', null, h('label', null, keep, h('span', { text: '이 기기에 저장해 다음에 다시 쓰기' }))), h('p.t-body-s.muted', { style: { margin: 0 }, text: '그림으로 들어갑니다. 인증서로 하는 전자서명은 아닙니다.' })), actions: [{ label: '취소', value: false }, { label: '넣기', value: true, default: true }] });
+  const ok = await dialog({ title: WT('서명 · 도장'), body: h('div.stack', null, F(WT('종류'), kind), s1, s2, h('div.sh-checks', null, h('label', null, keep, h('span', { text: WT('이 기기에 저장해 다음에 다시 쓰기') }))), h('p.t-body-s.muted', { style: { margin: 0 }, text: WT('그림으로 들어갑니다. 인증서로 하는 전자서명은 아닙니다.') })), actions: [{ label: WT('취소'), value: false }, { label: WT('넣기'), value: true, default: true }] });
   if (!ok) return null;
   const isSign = kind.value === 'sign', x = isSign ? sign(strokes, ink.value, +wide.value) : seal();
-  try { if (keep.checked) localStorage.setItem(KEY, JSON.stringify({ kind: kind.value, strokes, ink: ink.value, wide: wide.value, name: name.value, shape: shape.value, face: face.value, color: color.value })); else localStorage.removeItem(KEY); } catch (_) { /* storage is full or off */ }
-  if (!x) { snackbar(isSign ? '서명을 써 주세요.' : '도장에 넣을 글자를 적어 주세요.'); return null; }
-  return Object.assign(x, { alt: isSign ? '서명' : '도장', tall: isSign ? 48 : 64 });
+  if (keep.checked) root.WStore.write(KEY, { kind: kind.value, strokes, ink: ink.value, wide: wide.value, name: name.value, shape: shape.value, face: face.value, color: color.value }); else localStorage.removeItem(KEY);
+  if (!x) { snackbar(isSign ? WT('서명을 써 주세요.') : WT('도장에 넣을 글자를 적어 주세요.')); return null; }
+  return Object.assign(x, { alt: isSign ? WT('서명') : WT('도장'), tall: isSign ? 48 : 64 });
  }
  async function docs(ed) {
   const r = ed.range() || ed.savedRange, x = await ask(); if (!x) return; const k = Math.min(x.tall / x.h, 220 / x.w);
   if (r) ed.restoreRange(r); ed.insertHtml('<img src="' + x.src + '" width="' + Math.round(x.w * k) + '" height="' + Math.round(x.h * k) + '" alt="' + x.alt + '">'); ed.snapshot();
  }
  async function slides(ed) {
-  const x = await ask(); if (!x) return; const H = ed.size.h * (x.alt === '서명' ? .14 : .2), k = Math.min(H / x.h, ed.size.w * .4 / x.w), w = Math.round(x.w * k), hh = Math.round(x.h * k);
+  const x = await ask(); if (!x) return; const H = ed.size.h * (x.alt === WT('서명') ? .14 : .2), k = Math.min(H / x.h, ed.size.w * .4 / x.w), w = Math.round(x.w * k), hh = Math.round(x.h * k);
   ed.addItem({ id: root.WTemplates.uid(), type: 'image', x: Math.round(ed.size.w * .94 - w), y: Math.round(ed.size.h * .92 - hh), w, h: hh, src: x.src });
  }
  root.WSeal = { docs, slides, stamp, sign, layout };

@@ -5,12 +5,12 @@
 .sh-name:focus, .sh-fx:focus { outline: none; box-shadow: inset 0 0 0 2px var(--primary); background: var(--surface-lowest); }
 .sh-fxmark { color: var(--on-surface-variant); font: italic 600 15px/20px Georgia, serif; padding: 0 2px; }
 .sh-fx { flex: 1; min-width: 0; height: 32px; border: 0; border-radius: var(--r-full); padding: 0 14px; background: var(--surface-container); color: var(--on-surface); font: 400 13px/20px "Consolas", var(--font); }
-.sh-gridwrap { flex: 1; min-height: 0; position: relative; margin: 0 16px; border-radius: var(--r-lg) var(--r-lg) 0 0; overflow: hidden; background: var(--surface-lowest); box-shadow: 0 0 0 1px color-mix(in srgb, var(--outline-variant) 55%, transparent); }
+.sh-gridwrap { flex: 1; min-height: 0; position: relative; margin: 0 16px; border-radius: var(--r-lg) var(--r-lg) 0 0; overflow: hidden; background: var(--surface-lowest); letter-spacing: normal; box-shadow: 0 0 0 1px color-mix(in srgb, var(--outline-variant) 55%, transparent); }
 .sh-scroll { position: absolute; inset: 0; overflow: scroll; outline: none; }
 .sh-sticky { position: sticky; top: 0; left: 0; width: 0; height: 0; z-index: 1; }
 .sh-spacer { pointer-events: none; margin-top: -1px; }
 .sh-canvas { position: absolute; left: 0; top: 0; display: block; touch-action: pan-x pan-y; }
-.sh-input { position: absolute; z-index: 2; margin: 0; padding: 2px 4px 0; box-sizing: border-box; border: 0; outline: 2px solid var(--primary); outline-offset: -1px; resize: none; overflow: hidden; white-space: pre; background: #fff; color: #1f1f1f; line-height: 1.25; opacity: 0; pointer-events: none; caret-color: transparent; }
+.sh-input { position: absolute; z-index: 2; margin: 0; padding: 2px 4px 0; box-sizing: border-box; border: 0; outline: 2px solid var(--primary); outline-offset: -1px; resize: none; overflow: hidden; white-space: pre; background: #fff; color: #1f1f1f; line-height: 1.25; letter-spacing: normal; opacity: 0; pointer-events: none; caret-color: transparent; }
 .dark .sh-input { background: var(--surface-container-lowest, #1b1b1b); color: #e3e3e3; }
 .sh-input.on { opacity: 1; pointer-events: auto; caret-color: auto; box-shadow: var(--shadow-2); }
 .sh-ac { position: absolute; z-index: 20; min-width: 200px; max-height: 280px; overflow: auto; }
@@ -70,9 +70,9 @@
 .sm-list { display: grid; gap: 8px; max-height: 46vh; overflow: auto; }
 .sm-row { display: grid; grid-template-columns: 24px 1fr; gap: 10px; padding: 12px; border-radius: 16px; background: var(--surface-container-low); align-items: start; }
 .sm-row > input { margin: 11px 0 0; }
-.sm-row > div > input { width: 100%; height: 36px; box-sizing: border-box; border: 0; border-radius: 10px; padding: 0 12px; background: var(--surface-container-highest); color: var(--on-surface); font: 500 14px/20px var(--font-text); }
+.sm-row > div > input { width: 100%; height: 36px; box-sizing: border-box; border: 0; border-radius: 10px; padding: 0 12px; background: var(--surface-container-highest); color: var(--on-surface); font: 500 14px/20px var(--font); }
 .sm-was { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.sm-was button { display: inline-flex; gap: 6px; align-items: center; border: 0; border-radius: 8px; padding: 4px 10px; background: var(--secondary-container); color: var(--on-secondary-container); font: 400 13px/18px var(--font-text); cursor: pointer; }
+.sm-was button { display: inline-flex; gap: 6px; align-items: center; border: 0; border-radius: 8px; padding: 4px 10px; background: var(--secondary-container); color: var(--on-secondary-container); font: 400 13px/18px var(--font); cursor: pointer; }
 .sm-was small { opacity: .75; }
 
 .ln-tab { width: 100%; margin-top: 8px; border-collapse: collapse; } .ln-tab td { padding: 4px 0; } .ln-tab td + td { text-align: right; } .ln-tab .on { font-weight: 600; color: var(--primary); }

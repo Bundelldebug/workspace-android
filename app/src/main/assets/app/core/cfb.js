@@ -7,7 +7,7 @@
  const utf16 = (b, o, n) => { let s = ''; for (let i = 0; i < n && o + i * 2 + 1 < b.length; i++) s += String.fromCharCode(le16(b, o + i * 2)); return s; };
  function open(input) {
   const d = root.WZip.toU8(input);
-  if (d.length < 512 || d[0] !== 0xD0 || d[1] !== 0xCF) throw new Error('OLE 복합 문서가 아닙니다.');
+  if (d.length < 512 || d[0] !== 0xD0 || d[1] !== 0xCF) throw new Error(WT('OLE 복합 문서가 아닙니다.'));
   const ss = 1 << le16(d, 30), mss = 1 << le16(d, 32);
   const nFat = le32(d, 44), dirStart = le32(d, 48), cutoff = le32(d, 56) >>> 0;
   const miniStart = le32(d, 60), nMini = le32(d, 64);
